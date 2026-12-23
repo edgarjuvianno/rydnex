@@ -1,0 +1,21 @@
+# Changelog
+
+## [3.0.0 / 2026-12-23]
+### Added
+- **Standalone FOSS Navigation Engine (`:nav-engine`):** Replaced the Organic Maps C++ core (`app.organicmaps.*`) and Google Play Services with a pure Android + Gradle + CMake architecture.
+- **MapLibre Native OpenGL ES (`12.+`) & Offline Basemap:** Added `MapSceneController`, `LocalPmtilesServer` (`127.0.0.1` loopback HTTP Range), bundled `world-base.pmtiles` (zoom `0–8`), offline FreeType SDF glyph PBFs (`0-255`, `256-511`, `8192-8447`), Google Maps Day/Night styles with `buildings-3d` (`Light map` toggle), and NOAA `SolarCalculator` for automatic day/night switching.
+- **Dual-ABI Offline Valhalla `3.9.3` JNI (`libvalhalla_jni.so`):** Added native `arm64-v8a` & `armeabi-v7a` routing (`tile_dir` mode, `64 MB` / `128 MB` `mjolnir.max_cache_size`), motorcycle costing (`use_tolls: 0`), route profile presets (**Fastest**, **Touring**, **Adventure**), up to 2 alternate routes (`alternates: 2`) with interactive tap-to-switch (`RouteLayerRenderer`), and `GpxTraceMatcher` (`trace_route` `map_snap`) for turn-by-turn GPX imports.
+- **Ferrostar Core `0.58.0` Turn-by-Turn Navigation:** Integrated `FerrostarEngine` + `FerrostarNavigationBridge` with 35 m heading-aware offline rerouting, `SpeedLimitLookup`, `SharpBendScanner` (`100–320 m`, `>55°`), `CameraDirector`, and 60 FPS `LinearInterpolator` puck animation.
+- **Offline SQLite `3.55.0` FTS5 + R-Tree Search:** Embedded native SQLite `FTS5` + `R*Tree` (`mmap_size=64MB`) inside `libvalhalla_jni.so` (`poi_sqlite_jni.cpp`) powering `<10 ms` category chips (`SpatialRTreeQuery`), prefix BM25+distance text search (`SqlitePoiSearch`), and `SearchMerger` (`MotoOnlineRelay` deduplication within `40 m` + `MotoNameMatcher`).
+- **1-Click `.zst` Regional Pack Downloader:** Added `IslandPackManager` & `AtomicPackInstaller` with 64 KB streaming Zstd decompression, HTTP Range resume, SHA-256 verification, `nativeClose()` mmap safety, and `tools/map-packer/` pipeline for 9 Indonesian regional packs.
+- **Dual-ABI Sherpa-ONNX Piper TTS & Split APKs:** Added `armeabi-v7a` `libonnxruntime.so` + `libsherpa-onnx-jni.so` (`v1.13.8`), `splits.abi` (`arm64-v8a`, `armeabi-v7a`, `universalApk false`) across `:app` and `:motolink`, and ABI-aware `MotoUpdater`.
+
+### Changed
+- **Product Flavors & Versioning:** Renamed `:app` flavors from `fdroid` / `fdroidNoroot` to `rooted` / `noroot` (`rooted-RYDNEX-v3.0.0-<abi>.apk` & `RYDNEX-v3.0.0-<abi>.apk`, alongside `RYDNEX-LINK-v1.12.4-<abi>.apk`); raised `minSdk` to `25` (`targetSdk 36`).
+- **Cockpit UI (`MotoBar`, `MotoPanels`, `MotoSettingsActivity`):** Ported full cockpit UI (`823×387dp` baseline via `MotoUiScale`), TomTom traffic/incidents (`TrafficLayerRenderer`, `MotoTrafficOverlay`, `MotoIncidents`), `[Fast | Touring | ADV]` profile chips, alternate route cards, Google Maps route/arrow/Blue-Dot/Drop-Pin visuals, landscape-compensated `MotoCompassSensor`, 3-state `my_position` FAB, and `Choreographer`-gated `MotoSplashView`.
+- **Security Hardening:** Removed `app/deferred-tier3/`, `PackTestHook`, and gated `MotoMainActivity.handleCockpitIntent` behind `BuildConfig.DEBUG`.
+
+### Fixed
+- **Offline Tile Loading in Airplane Mode:** Set `MapLibre.setConnected(Boolean.TRUE)` in `MapSceneController` so local loopback `PMTiles` requests are not suppressed when OS connectivity is off.
+- **Navigation Location Jumping & Jitter:** Filtered coarse `NETWORK_PROVIDER` fixes while `GPS_PROVIDER` is fresh (`< 15 s`) or accuracy `> 35 m`, isolated `MotoBar.mLocationListener` during GPX simulation, added stationary `< 1.5 m/s` bearing noise masking + drift deadband, and smoothed camera/puck updates to 60 FPS.
+- **Cockpit UI & Start Navigation Flows:** Fixed `closePlacePage` / `buildPlace` state reset on Start Nav, centered `MotoSpeedCard`, styled `SwitchCompat` controls, removed MapLibre built-in compass/logo/attribution overlays, and fixed clipped oval/pill shadows on floating map buttons.

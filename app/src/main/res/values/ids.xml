@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item name="coordinator" type="id" />
+  <item name="map_container" type="id" />
+  <item name="map_buttons" type="id" />
+  <item name="zoom_buttons_container" type="id" />
+  <item name="my_position" type="id" />
+  <item name="navigation_frame" type="id" />
+  <item name="onmap_downloader" type="id" />
+  <item name="search_container_fragment" type="id" />
+  <item name="routing_container" type="id" />
+  <item name="place_page_container_fragment" type="id" />
+</resources>

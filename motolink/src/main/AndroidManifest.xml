@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
+  <uses-feature android:name="android.software.companion_device_setup" android:required="true"/>
+
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+  <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND"/>
+  <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND"/>
+  <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE"/>
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <!-- Opening short map links someone shared. -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Approximate position for the weather forecast. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <!-- Find phone: the "Found it" screen over the lock screen. -->
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+
+  <!-- App names and icons for forwarded notifications. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN"/>
+      <category android:name="android.intent.category.LAUNCHER"/>
+    </intent>
+  </queries>
+
+  <application
+    android:allowBackup="true"
+    android:dataExtractionRules="@xml/data_extraction_rules"
+    android:icon="@mipmap/ic_launcher"
+    android:label="RYDNEX LINK"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.Link">
+
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <!-- Share → RYDNEX LINK from a maps app, or a geo: link opened with it. -->
+      <intent-filter android:label="Send to RYDNEX">
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="text/plain"/>
+      </intent-filter>
+      <intent-filter android:label="Send to RYDNEX">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:scheme="geo"/>
+      </intent-filter>
+    </activity>
+
+    <activity
+      android:name=".NotificationsActivity"
+      android:exported="false"/>
+
+    <activity
+      android:name=".HeadUnitsActivity"
+      android:exported="false"/>
+
+    <activity
+      android:name=".SendTripActivity"
+      android:exported="false"/>
+
+    <activity
+      android:name=".RidesActivity"
+      android:exported="false"/>
+
+    <activity
+      android:name=".RideDetailActivity"
+      android:exported="false"/>
+
+    <activity
+      android:name=".BikeNoteActivity"
+      android:exported="false"/>
+
+    <activity
+      android:name=".FindActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleTask"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:taskAffinity=""/>
+
+    <service
+      android:name=".NotifListener"
+      android:exported="true"
+      android:label="RYDNEX LINK"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService"/>
+      </intent-filter>
+    </service>
+
+    <service
+      android:name=".LinkService"
+      android:exported="false"
+      android:foregroundServiceType="connectedDevice"/>
+
+    <!-- CompanionDeviceManager binds this while Moto Nav is in range, which also raises our process priority. -->
+    <service
+      android:name=".CompanionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+      <intent-filter>
+        <action android:name="android.companion.CompanionDeviceService"/>
+      </intent-filter>
+    </service>
+
+    <receiver
+      android:name=".LinkReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="android.bluetooth.device.action.ACL_CONNECTED"/>
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

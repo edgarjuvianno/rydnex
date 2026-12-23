@@ -1,0 +1,7 @@
+# Reference only: build_pack.sh uses Planetiler's DEFAULT profile (0.12.x).
+# EMPIRICAL layer names inside jawa.pmtiles (decoded tile 13/6544/4253, 2026-12-23):
+#   aerodrome_label, aeroway, boundary, building, landcover, landuse,
+#   mountain_peak, park, place, poi, transportation (class/subclass), transportation_name,
+#   water, waterway
+# NOTE: NOT classic OMT names (roads/buildings/places/boundaries) - Planetiler 0.12 renamed
+# them. nav-engine styles rydnex_day.json / rydnex_night.json use the names above.

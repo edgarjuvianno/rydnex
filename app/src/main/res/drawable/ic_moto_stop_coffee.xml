@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Converted from data/styles/default/light/symbols/cafe-m.svg so trip stop lists show the map's own icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#BB9342"
+      android:fillType="nonZero"
+      android:pathData="M1.0,12.0a11.0,11.0 0 1,0 22.0,0a11.0,11.0 0 1,0 -22.0,0z" />
+  <path
+      android:fillColor="#fff"
+      android:fillType="nonZero"
+      android:pathData="m15.889 7h-8.8889v5.5556c0 1.2278 0.99444 2.2222 2.2222 2.2222h3.3333c1.2278 0 2.2222-0.99444 2.2222-2.2222v-1.6667h1.1111c0.61667 0 1.1111-0.5 1.1111-1.1111v-1.6667c0-0.61667-0.49444-1.1111-1.1111-1.1111zm0 2.7778h-1.1111v-1.6667h1.1111v1.6667zm-8.8889 6.1111h8.8889v1.1111h-8.8889v-1.1111z" />
+</vector>

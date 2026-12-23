@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup (cloud + device transfer) across uninstall/reinstall: settings, paired head
+     units, features, queues and the bike/note prefs, plus the parking photo. Ride tracks under
+     files/rides/ are excluded: they are re-downloadable from the head unit and could blow the
+     25 MB backup quota. CompanionDeviceManager associations themselves are system-owned and
+     still die on uninstall; restored device entries just pair again. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="."/>
+        <include domain="file" path="bike/"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="."/>
+        <include domain="file" path="bike/"/>
+    </device-transfer>
+</data-extraction-rules>

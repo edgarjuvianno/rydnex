@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.READ_CALL_LOG"/>
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/Theme.Rydnex"
+        android:allowBackup="true"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MotoMainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name="id.moto.nav.moto.MotoAppsActivity"
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+        <activity android:name="id.moto.nav.moto.MotoTripsActivity"
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+        <activity android:name="id.moto.nav.moto.MotoMaintenanceActivity"
+            android:launchMode="singleTop" android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true" android:exported="false" />
+        <activity android:name="id.moto.nav.moto.MotoTripDetailActivity"
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+        <activity android:name="id.moto.nav.moto.MotoSettingsActivity"
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+
+        <service android:name="id.moto.nav.moto.MotoIgnitionService"
+            android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Reacts to the motorcycle ignition (charger plugged or unplugged) to wake the head unit and park it" />
+        </service>
+        <receiver android:name="id.moto.nav.moto.MotoIgnitionService$ShutdownReceiver" android:exported="false" />
+        <receiver android:name="id.moto.nav.moto.MotoIgnitionService$BluetoothOffReceiver" android:exported="false" />
+        <receiver android:name="id.moto.nav.moto.MotoUpdater$StatusReceiver" android:exported="false" />
+
+        <service android:name="id.moto.nav.moto.MotoTripService"
+            android:exported="false" android:foregroundServiceType="location" />
+
+        <service android:name="id.moto.nav.moto.MotoTtsService"
+            android:exported="true" android:label="RYDNEX voice">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <service android:name="id.moto.nav.moto.MotoCallRedirect"
+            android:exported="true" android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
+        </service>
+
+        <service android:name="id.moto.nav.moto.MotoMediaListener"
+            android:exported="true" android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.intent.action.NOTIFICATION_LISTENER_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

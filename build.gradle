@@ -1,0 +1,11 @@
+// Top-level build file. RYDNEX Standalone v3.0 knows no Organic Maps modules.
+plugins {
+    alias libs.plugins.android.application apply false
+    alias libs.plugins.android.library apply false
+}
+
+rootProject.ext {
+    versionCode = 30000
+    versionName = '3.0.0'
+    appId = 'id.moto.nav'
+}

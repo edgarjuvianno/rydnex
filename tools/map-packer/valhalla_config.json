@@ -1,0 +1,15 @@
+{
+  "mjolnir": {
+    "tile_dir": "work/PLACEHOLDER-tiles",
+    "hierarchy": true,
+    "include_driveways": false,
+    "include_bicycle": true,
+    "include_motorcycle": true,
+    "include_pedestrian": true
+  },
+  "costing_options": {
+    "motorcycle": { "use_tolls": 0.0, "use_highways": 0.5, "use_trails": 0.0 },
+    "auto": { "use_tolls": 0.0 }
+  },
+  "meili": { "default": { "costing": "motorcycle", "shape_match": "map_snap" } }
+}

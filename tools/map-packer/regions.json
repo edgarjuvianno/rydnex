@@ -1,0 +1,14 @@
+{
+  "_comment": "9 regional packs (locked product decision 2026-12-23). Bboxes overlap slightly at borders; PMTiles are CUT from one full build (go-pmtiles extract) and Valhalla .gph subsets come from one build_tiles run, so cross-border roads/ferries are never severed. Tiles intersecting a bbox are included whole.",
+  "regions": {
+    "jawa-barat":   { "bbox": [105.2, -8.0, 108.9, -5.8],  "provinces": ["Banten", "DKI Jakarta", "Jawa Barat"] },
+    "jawa-tengah":  { "bbox": [108.7, -8.3, 111.1, -6.2],  "provinces": ["Jawa Tengah", "DI Yogyakarta"] },
+    "jawa-timur":   { "bbox": [110.9, -8.8, 114.7, -6.8],  "provinces": ["Jawa Timur", "Madura"] },
+    "bali-nusa":    { "bbox": [114.4, -11.5, 125.5, -8.2], "provinces": ["Bali", "NTB", "NTT"] },
+    "sumatera-selatan": { "bbox": [99.0, -6.5, 106.6, 1.0], "provinces": ["Lampung", "Sumatera Selatan", "Bengkulu", "Jambi", "Kep. Bangka Belitung"] },
+    "sumatera-utara":   { "bbox": [94.8, 0.8, 100.6, 5.8],  "provinces": ["Sumatera Utara", "Aceh", "Sumatera Barat", "Riau", "Kep. Riau"] },
+    "kalimantan":   { "bbox": [108.8, -4.5, 119.5, 7.5],   "provinces": ["Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara"] },
+    "sulawesi":     { "bbox": [118.8, -6.2, 125.5, 2.5],   "provinces": ["Sulawesi Utara", "Gorontalo", "Sulawesi Tengah", "Sulawesi Barat", "Sulawesi Selatan", "Sulawesi Tenggara"] },
+    "maluku-papua": { "bbox": [124.5, -11.0, 141.5, 0.5],  "provinces": ["Maluku", "Maluku Utara", "Papua", "Papua Barat", "Papua Selatan", "Papua Tengah", "Papua Pegunungan", "Papua Barat Daya"] }
+  }
+}

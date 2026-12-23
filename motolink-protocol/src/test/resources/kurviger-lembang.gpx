@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:kurviger="https://kurviger.de/gpx" version="1.1" creator="Kurviger.de">
+  <metadata><name>Lembang loop</name></metadata>
+  <rte>
+    <name>Route</name>
+    <rtept lat="-6.8722" lon="107.5425"><name>Cimahi</name></rtept>
+    <rtept lat="-6.8400" lon="107.5800"><extensions><kurviger:waypoint-type>shaping</kurviger:waypoint-type></extensions></rtept>
+    <rtept lat="-6.8125" lon="107.6170"><name>Lembang</name></rtept>
+    <rtept lat="-6.9147" lon="107.6098"><name>Bandung</name></rtept>
+  </rte>
+  <trk>
+    <name>Track</name>
+    <trkseg>
+      <trkpt lat="-6.8722" lon="107.5425"/>
+      <trkpt lat="-6.8400" lon="107.5800"/>
+      <trkpt lat="-6.8125" lon="107.6170"/>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="-6.8600" lon="107.6150"/>
+      <trkpt lat="-6.9147" lon="107.6098"/>
+    </trkseg>
+  </trk>
+</gpx>

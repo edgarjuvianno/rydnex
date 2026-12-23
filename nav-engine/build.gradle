@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+    namespace = 'id.moto.nav.engine'
+    compileSdk = propCompileSdkVersion.toInteger()
+
+    // Thin Kotlin shim over Ferrostar's UniFFI API (mangled value-class signatures are not callable from Java).
+    enableKotlin = true
+
+    compileOptions {
+        coreLibraryDesugaringEnabled = true
+    }
+
+    defaultConfig {
+        minSdk = propMinSdkVersion.toInteger()
+        targetSdk = propTargetSdkVersion.toInteger()
+        // Phase 2: native Valhalla JNI, dual ABI (guardrail B3).
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        externalNativeBuild {
+            cmake {
+                cppFlags '-D_FILE_OFFSET_BITS=64'
+                arguments '-DCMAKE_BUILD_TYPE=Release'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file('src/main/cpp/CMakeLists.txt')
+            version = '3.22.1'
+        }
+    }
+}
+
+dependencies {
+    api 'org.maplibre.gl:android-sdk-opengl:12.+'
+    implementation libs.androidx.annotation
+    api libs.ferrostar.core
+    coreLibraryDesugaring libs.android.tools.desugaring
+}

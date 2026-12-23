@@ -1,0 +1,90 @@
+apply plugin: 'com.android.application'
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+apply from: "${rootProject.rootDir}/groovy/application-signing.gradle"
+
+import com.android.build.api.variant.FilterConfiguration
+
+// Moto release version (MOTO_VERSION and the RYDNEX APK file names below).
+def motoVersion = project.findProperty('motoVersion') ?: '3.0.0'
+
+android {
+  namespace = 'id.moto.nav'
+
+  compileOptions {
+    coreLibraryDesugaringEnabled = true
+  }
+
+  buildFeatures {
+    buildConfig = true
+    resValues = true
+  }
+
+  defaultConfig {
+    versionCode = rootProject.ext.versionCode
+    versionName = rootProject.ext.versionName
+    applicationId rootProject.ext.appId
+    buildConfigField 'String', 'SUPPORT_MAIL', '"edgarjuvianno2@gmail.com"'
+    buildConfigField 'String', 'MOTO_VERSION', "\"${motoVersion}\""
+    buildConfigField 'boolean', 'MOTO_ROOTED', 'true'
+    buildConfigField 'String', 'MOTO_MAPS_LATEST', "\"${project.findProperty('motoMapsLatest') ?: 'https://github.com/edgarjuvianno/rydnex/releases/download/maps-latest/latest.json'}\""
+    buildConfigField 'String', 'MOTO_UPDATE_API', "\"${project.findProperty('motoUpdateApi') ?: 'https://api.github.com/repos/edgarjuvianno/rydnex/releases/latest'}\""
+    buildConfigField 'String', 'REVIEW_URL', '""'
+    resourceConfigurations += [project.ext.supportedLocalizations]
+  }
+
+  flavorDimensions += 'default'
+
+  splits {
+    abi {
+      enable true
+      reset()
+      include 'arm64-v8a', 'armeabi-v7a'
+      universalApk false
+    }
+  }
+
+  productFlavors {
+    rooted {
+      dimension 'default'
+    }
+
+    noroot {
+      dimension 'default'
+      buildConfigField 'boolean', 'MOTO_ROOTED', 'false'
+    }
+  }
+}
+
+// Release APK names consumed by MotoUpdater on GitHub releases:
+// noroot -> RYDNEX-v<version>-<abi>.apk, rooted -> rooted-RYDNEX-v<version>-<abi>.apk.
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    def prefix = variant.flavorName == 'rooted' ? 'rooted-RYDNEX' :
+        variant.flavorName == 'noroot' ? 'RYDNEX' : null
+    if (prefix == null)
+      return
+    def typeSuffix = variant.buildType == 'debug' ? '-debug' : ''
+    variant.outputs.each { output ->
+      def abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+      output.outputFileName.set("${prefix}-v${motoVersion}${abi ? '-' + abi : ''}${typeSuffix}.apk")
+    }
+  }
+}
+
+dependencies {
+  implementation project(':nav-engine')
+  coreLibraryDesugaring libs.android.tools.desugaring
+  implementation project(':motolink-protocol')
+  implementation libs.androidx.core
+  implementation libs.androidx.annotation
+  implementation libs.androidx.appcompat
+  implementation libs.androidx.constraintlayout
+  implementation libs.androidx.fragment
+  implementation libs.androidx.preference
+  implementation libs.androidx.recyclerview
+  implementation libs.androidx.work
+  implementation libs.androidx.lifecycle
+  implementation libs.google.material
+  implementation libs.devnullorthrow.mpandroidchart
+}

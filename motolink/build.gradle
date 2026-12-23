@@ -1,0 +1,75 @@
+// Moto Link: companion app on the rider's phone that links it to Moto Nav over BLE.
+plugins {
+    id 'com.android.application'
+}
+
+apply from: "${rootProject.rootDir}/groovy/application-signing.gradle"
+
+import com.android.build.api.variant.FilterConfiguration
+
+// Release version; also used in the RYDNEX-LINK APK file names below.
+def linkVersion = "1.12.4"
+
+android {
+    namespace 'id.moto.link'
+    compileSdk = propCompileSdkVersion.toInteger()
+    enableKotlin = false
+
+    defaultConfig {
+        applicationId 'id.moto.link'
+        // CompanionDeviceManager presence, CallStyle and the Nearby devices permission start at Android 12.
+        minSdk 31
+        targetSdk = propTargetSdkVersion.toInteger()
+        versionCode 14
+        versionName linkVersion
+    }
+
+    buildTypes {
+        debug {}
+        beta {
+            matchingFallbacks = ['release', 'debug']
+        }
+        release {}
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    splits {
+        abi {
+            enable true
+            reset()
+            // arm64-v8a for modern phones, armeabi-v7a for older 32-bit ones;
+            // names match RYDNEX-LINK-v<version>-<abi>.apk (see below).
+            include 'arm64-v8a', 'armeabi-v7a'
+            universalApk false // Jangan buat APK gabungan yang bengkak
+        }
+    }
+}
+
+// Release APK names consumed by LinkUpdater on GitHub releases:
+// RYDNEX-LINK-v<version>-<abi>.apk per ABI split (no suffix for a universal APK).
+// Debug builds get a -debug suffix.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def typeSuffix = variant.buildType == 'debug' ? '-debug' : ''
+        variant.outputs.each { output ->
+            def abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            output.outputFileName.set("RYDNEX-LINK-v${linkVersion}${abi ? '-' + abi : ''}${typeSuffix}.apk")
+        }
+    }
+}
+
+dependencies {
+    implementation project(':motolink-protocol')
+    // Vector tiles so the LINK map can share the RYDNEX style (OpenStreetMap data, recoloured).
+    implementation 'org.maplibre.gl:android-sdk:12.0.0'
+    compileOnly libs.androidx.annotation
+    testImplementation libs.junit
+}

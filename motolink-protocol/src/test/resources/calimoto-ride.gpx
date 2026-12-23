@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx creator="calimoto" version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>Puncak tour</name><trkseg>
+<trkpt lat="-6.5971" lon="106.8060"><ele>260</ele><time>2026-12-02T01:00:00Z</time></trkpt>
+<trkpt lat="-6.6500" lon="106.8800"><ele>500</ele><time>2026-12-02T01:20:00Z</time></trkpt>
+<trkpt lat="-6.7030" lon="106.9930"><ele>1400</ele><time>2026-12-02T01:50:00Z</time></trkpt>
+<trkpt lat="-6.8200" lon="107.1400"><ele>450</ele><time>2026-12-02T02:40:00Z</time></trkpt>
+</trkseg></trk>
+</gpx>

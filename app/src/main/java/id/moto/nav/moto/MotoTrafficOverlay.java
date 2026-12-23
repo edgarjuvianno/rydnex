@@ -1,0 +1,689 @@
+package id.moto.nav.moto;
+
+import android.content.Context;
+import android.location.Location;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import id.moto.nav.engine.map.MapSceneController;
+import id.moto.nav.engine.map.NavSessionState;
+import id.moto.nav.engine.map.TrafficLayerRenderer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/// Traffic flow tiles from TomTom over the BLE relay, drawn via {@link TrafficLayerRenderer}.
+/// Preserves the 15-min stale guard, zoom-12 debounce (3 s stable / 15 s min interval / 30 s outside-tile),
+/// and 200 m route corridor filter while navigating.
+public final class MotoTrafficOverlay
+{
+  private static final String TAG = "MotoTrafficOverlay";
+
+  public static final int LEVEL_FREE = 0;
+  public static final int LEVEL_SLOW = 1;
+  public static final int LEVEL_JAM = 2;
+  public static final int LEVEL_CLOSED = 3;
+
+  private static final boolean DRAW_WHEN_IDLE = true;
+  private static final long VIEWPORT_POLL_MS = 1_000L;
+  private static final long TILE_STABLE_MS = 3_000L;
+  private static final long REFRESH_INTERVAL_MS = 5 * 60_000L;
+  private static final long TRAFFIC_STALE_MS = 15 * 60_000L;
+  private static final long MIN_REQUEST_INTERVAL_MS = 15_000L;
+  private static final long OUTSIDE_TILE_MAX_MS = 30_000L;
+  private static final double MAX_VIEWPORT_SPAN_DEG = 2.0 * 360.0 / 4096.0;
+  private static final double CORRIDOR_TOLERANCE_M = 200.0;
+  private static final double CORRIDOR_CELL_DEG = 0.002;
+  private static final long BACKOFF_INTERVAL_MS = 60_000L;
+  private static final long NO_TILE = Long.MIN_VALUE;
+  private static final int FLOW_ZOOM = 12;
+
+  private static volatile boolean sMenuScreenOpen;
+
+  public interface ClosureListener
+  {
+    void onRoadClosed(@NonNull String segmentId, double lat, double lon);
+  }
+
+  private final Context mContext;
+  @Nullable private MapSceneController mMapScene;
+  private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+  private ExecutorService mParseExecutor = Executors.newSingleThreadExecutor();
+
+  private final Runnable mTick = new Runnable() {
+    @Override
+    public void run()
+    {
+      if (!mSampling)
+        return;
+      checkViewport();
+      mMainHandler.postDelayed(this, VIEWPORT_POLL_MS);
+    }
+  };
+
+  @Nullable private ClosureListener mClosureListener;
+  private boolean mSampling;
+  private volatile boolean mFetchInFlight;
+  private volatile long mFetchedTile = NO_TILE;
+  private long mPendingTile = NO_TILE;
+  private long mPendingSinceMs;
+  private long mOutsideTileSinceMs;
+  private volatile long mLastSuccessMs;
+  private volatile boolean mStaleCleared;
+  private long mLastRequestMs;
+  private volatile long mNextRetryMs;
+  private boolean mZoomCleared;
+  private boolean mScreenCleared;
+
+  public MotoTrafficOverlay(@NonNull Context context)
+  {
+    this(context, null);
+  }
+
+  public MotoTrafficOverlay(@NonNull Context context, @Nullable MapSceneController mapScene)
+  {
+    mContext = context.getApplicationContext();
+    mMapScene = mapScene;
+  }
+
+  public void setMapScene(@Nullable MapSceneController mapScene)
+  {
+    mMapScene = mapScene;
+  }
+
+  public static void setMenuScreenOpen(boolean open)
+  {
+    sMenuScreenOpen = open;
+  }
+
+  public void setClosureListener(@Nullable ClosureListener listener)
+  {
+    mClosureListener = listener;
+  }
+
+  public void setSampling(boolean sampling)
+  {
+    if (mSampling == sampling)
+      return;
+    mSampling = sampling;
+    if (mSampling)
+    {
+      if (mParseExecutor.isShutdown() || mParseExecutor.isTerminated())
+        mParseExecutor = Executors.newSingleThreadExecutor();
+      mFetchedTile = NO_TILE;
+      mPendingTile = NO_TILE;
+      mOutsideTileSinceMs = 0;
+      mZoomCleared = false;
+      mScreenCleared = false;
+      mLastSuccessMs = 0;
+      mStaleCleared = false;
+      mLastRequestMs = 0;
+      mNextRetryMs = 0;
+      mMainHandler.post(mTick);
+    }
+    else
+    {
+      mMainHandler.removeCallbacksAndMessages(null);
+      clear();
+    }
+  }
+
+  public boolean isSampling()
+  {
+    return mSampling;
+  }
+
+  public void attach()
+  {
+    setSampling(true);
+  }
+
+  public void detach()
+  {
+    setSampling(false);
+    mMainHandler.removeCallbacksAndMessages(null);
+  }
+
+  private void checkViewport()
+  {
+    if (!mSampling || mFetchInFlight)
+      return;
+
+    if (sMenuScreenOpen)
+    {
+      mPendingTile = NO_TILE;
+      mOutsideTileSinceMs = 0;
+      if (!mScreenCleared)
+      {
+        mScreenCleared = true;
+        clear();
+      }
+      return;
+    }
+    if (mScreenCleared)
+    {
+      mScreenCleared = false;
+      mFetchedTile = NO_TILE;
+    }
+
+    double[] center = viewportCenter();
+    if (center == null)
+    {
+      Location loc = MotoGpsLocation.get(mContext);
+      if (loc == null)
+        return;
+      center = new double[]{loc.getLatitude(), loc.getLongitude()};
+    }
+
+    if (isZoomedFarOut())
+    {
+      mPendingTile = NO_TILE;
+      mOutsideTileSinceMs = 0;
+      if (!mZoomCleared)
+      {
+        mZoomCleared = true;
+        clear();
+      }
+      return;
+    }
+    mZoomCleared = false;
+
+    long now = SystemClock.elapsedRealtime();
+    if (!mStaleCleared && mLastSuccessMs > 0 && now - mLastSuccessMs > TRAFFIC_STALE_MS)
+    {
+      mStaleCleared = true;
+      Log.i(TAG, "Traffic data stale, clearing overlay");
+      clear();
+    }
+    if (now < mNextRetryMs || now - mLastRequestMs < MIN_REQUEST_INTERVAL_MS)
+      return;
+
+    long tile = tileKey(center[0], center[1]);
+    if (tile == mFetchedTile)
+    {
+      mPendingTile = NO_TILE;
+      mOutsideTileSinceMs = 0;
+      if (now - mLastSuccessMs >= REFRESH_INTERVAL_MS)
+        fetchTile(center, tile);
+      return;
+    }
+
+    if (mOutsideTileSinceMs == 0)
+      mOutsideTileSinceMs = now;
+    else if (now - mOutsideTileSinceMs >= OUTSIDE_TILE_MAX_MS)
+    {
+      fetchTile(center, tile);
+      return;
+    }
+
+    if (tile != mPendingTile)
+    {
+      mPendingTile = tile;
+      mPendingSinceMs = now;
+      return;
+    }
+    if (now - mPendingSinceMs >= TILE_STABLE_MS)
+      fetchTile(center, tile);
+  }
+
+  private void fetchTile(double[] center, long tile)
+  {
+    mFetchInFlight = true;
+    mPendingTile = NO_TILE;
+    mOutsideTileSinceMs = 0;
+    mLastRequestMs = SystemClock.elapsedRealtime();
+    final long fetchStartedAt = mLastRequestMs;
+    final List<ParsedSegment> collected = Collections.synchronizedList(new ArrayList<>());
+    final int[] done = {0};
+    MotoOnlineRelay.get(mContext).traffic(center[0], center[1], FLOW_ZOOM, (status, data) -> {
+      boolean ok = MotoOnlineRelay.STATUS_OK.equalsIgnoreCase(status) && data != null;
+      if (ok)
+      {
+        final JSONObject root = data;
+        try
+        {
+          mParseExecutor.execute(() -> {
+            collected.addAll(parseTomTomFlowSegments(root));
+            finishTick(collected, done, 1, fetchStartedAt, tile, true);
+          });
+        }
+        catch (java.util.concurrent.RejectedExecutionException e)
+        {
+          finishTick(collected, done, 1, fetchStartedAt, tile, false);
+        }
+      }
+      else
+      {
+        finishTick(collected, done, 1, fetchStartedAt, tile, false);
+      }
+    });
+  }
+
+  private static long tileKey(double lat, double lon)
+  {
+    int n = 1 << FLOW_ZOOM;
+    long x = (long) Math.floor((lon + 180.0) / 360.0 * n);
+    double latR = Math.toRadians(Math.max(-85.0, Math.min(85.0, lat)));
+    double y = (1.0 - Math.log(Math.tan(latR) + 1.0 / Math.cos(latR)) / Math.PI) / 2.0 * n;
+    long yi = (long) Math.floor(y);
+    x = Math.max(0, Math.min(n - 1, x));
+    yi = Math.max(0, Math.min(n - 1, yi));
+    return (x << 32) | (yi & 0xFFFFFFFFL);
+  }
+
+  private boolean isZoomedFarOut()
+  {
+    MapSceneController scene = mMapScene;
+    if (scene == null)
+      return false;
+    double[] rect = scene.getViewportRect();
+    if (rect == null || rect.length < 4)
+      return false;
+    return rect[3] - rect[1] > MAX_VIEWPORT_SPAN_DEG || rect[2] - rect[0] > MAX_VIEWPORT_SPAN_DEG;
+  }
+
+  @Nullable
+  private double[] viewportCenter()
+  {
+    MapSceneController scene = mMapScene;
+    if (scene == null)
+      return null;
+    double[] rect = scene.getViewportRect();
+    if (rect != null && rect.length >= 4)
+      return new double[]{(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0};
+    double[] c = scene.getCameraCenter();
+    return c != null && c.length >= 2 ? c : null;
+  }
+
+  private void finishTick(List<ParsedSegment> collected, int[] done, int total, long fetchStartedAt, long tile,
+                          boolean okStatus)
+  {
+    synchronized (done)
+    {
+      if (++done[0] < total)
+        return;
+    }
+    mFetchInFlight = false;
+    if (!okStatus)
+    {
+      mNextRetryMs = SystemClock.elapsedRealtime() + BACKOFF_INTERVAL_MS;
+    }
+    else
+    {
+      mFetchedTile = tile;
+      mLastSuccessMs = fetchStartedAt;
+      mStaleCleared = false;
+      mNextRetryMs = 0;
+    }
+    if (collected.isEmpty())
+    {
+      if (okStatus)
+        clear();
+      return;
+    }
+    mMainHandler.post(() -> {
+      if (!mSampling)
+        return;
+      if (sMenuScreenOpen)
+      {
+        mFetchedTile = NO_TILE;
+        mScreenCleared = true;
+        clear();
+        return;
+      }
+      if (isZoomedFarOut())
+      {
+        mFetchedTile = NO_TILE;
+        clear();
+        return;
+      }
+
+      boolean navigating = NavSessionState.get().isNavigating();
+      List<ParsedSegment> drawing;
+      double[] route = null;
+      if (navigating)
+      {
+        route = NavSessionState.get().getActiveRouteLine();
+        if (route == null || route.length < 4)
+        {
+          mFetchedTile = NO_TILE;
+          return;
+        }
+        drawing = filterNearRoute(collected, route);
+      }
+      else
+      {
+        if (!DRAW_WHEN_IDLE)
+        {
+          clear();
+          return;
+        }
+        drawing = collected;
+      }
+
+      if (drawing.isEmpty())
+      {
+        clear();
+        return;
+      }
+
+      ClosureListener listener = mClosureListener;
+      if (listener != null && navigating)
+      {
+        double riderAt = Double.NaN;
+        double[] cumulative = null;
+        Location loc = MotoGpsLocation.get(mContext);
+        if (route != null && loc != null)
+        {
+          cumulative = cumulativeMeters(route);
+          int riderIdx = nearestRouteIndex(route, loc.getLatitude(), loc.getLongitude());
+          if (riderIdx >= 0)
+            riderAt = cumulative[riderIdx];
+        }
+        for (ParsedSegment seg : drawing)
+        {
+          if (seg.level != LEVEL_CLOSED || seg.latLons.length < 2)
+            continue;
+          if (!Double.isNaN(riderAt) && cumulative != null && route != null)
+          {
+            int segIdx = nearestRouteIndex(route, seg.latLons[0], seg.latLons[1]);
+            if (segIdx >= 0 && cumulative[segIdx] < riderAt - 100.0)
+              continue;
+          }
+          listener.onRoadClosed(seg.id, seg.latLons[0], seg.latLons[1]);
+        }
+      }
+
+      List<TrafficLayerRenderer.FlowSegment> flowSegments = new ArrayList<>(drawing.size());
+      for (ParsedSegment seg : drawing)
+      {
+        if (seg.latLons.length >= 4)
+          flowSegments.add(new TrafficLayerRenderer.FlowSegment(seg.level, seg.latLons));
+      }
+      if (flowSegments.isEmpty())
+        return;
+
+      MapSceneController scene = mMapScene;
+      if (scene != null)
+      {
+        scene.getTrafficRenderer().setTrafficSegments(flowSegments);
+        mZoomCleared = false;
+      }
+    });
+  }
+
+  private static double[] cumulativeMeters(double[] route)
+  {
+    int pairs = route.length / 2;
+    double[] cumulative = new double[pairs];
+    for (int i = 1; i < pairs; i++)
+      cumulative[i] = cumulative[i - 1]
+          + distanceMeters(route[(i - 1) * 2], route[(i - 1) * 2 + 1], route[i * 2], route[i * 2 + 1]);
+    return cumulative;
+  }
+
+  private static int nearestRouteIndex(double[] route, double lat, double lon)
+  {
+    int pairs = route.length / 2;
+    int step = Math.max(1, pairs / 400);
+    int bestIdx = -1;
+    double best = Double.MAX_VALUE;
+    for (int i = 0; i < pairs; i += step)
+    {
+      double d = distanceMeters(lat, lon, route[i * 2], route[i * 2 + 1]);
+      if (d < best)
+      {
+        best = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0)
+    {
+      int lo = Math.max(0, bestIdx - step);
+      int hi = Math.min(pairs - 1, bestIdx + step);
+      for (int i = lo; i <= hi; i++)
+      {
+        double d = distanceMeters(lat, lon, route[i * 2], route[i * 2 + 1]);
+        if (d < best)
+        {
+          best = d;
+          bestIdx = i;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  private static List<ParsedSegment> filterNearRoute(List<ParsedSegment> segments, double[] route)
+  {
+    Map<Long, List<double[]>> grid = new HashMap<>();
+    double lastLat = Double.NaN;
+    double lastLon = Double.NaN;
+    for (int i = 0; i + 1 < route.length; i += 2)
+    {
+      double lat = route[i];
+      double lon = route[i + 1];
+      if (!Double.isNaN(lastLat) && distanceMeters(lastLat, lastLon, lat, lon) < 50.0)
+        continue;
+      lastLat = lat;
+      lastLon = lon;
+      double[] pt = {lat, lon};
+      grid.computeIfAbsent(cellKey(pt[0], pt[1]), k -> new ArrayList<>()).add(pt);
+    }
+    List<ParsedSegment> out = new ArrayList<>();
+    for (ParsedSegment seg : segments)
+    {
+      if (nearRoute(seg.latLons, grid))
+        out.add(seg);
+    }
+    return out;
+  }
+
+  private static long cellKey(double lat, double lon)
+  {
+    return cellKey((long) Math.floor(lat / CORRIDOR_CELL_DEG), (long) Math.floor(lon / CORRIDOR_CELL_DEG));
+  }
+
+  private static long cellKey(long cellLat, long cellLon)
+  {
+    return (cellLat << 32) | (cellLon & 0xFFFFFFFFL);
+  }
+
+  private static boolean nearRoute(double[] latLons, Map<Long, List<double[]>> grid)
+  {
+    for (int i = 0; i + 1 < latLons.length; i += 2)
+    {
+      double lat = latLons[i];
+      double lon = latLons[i + 1];
+      long cx = (long) Math.floor(lat / CORRIDOR_CELL_DEG);
+      long cy = (long) Math.floor(lon / CORRIDOR_CELL_DEG);
+      for (long dx = -1; dx <= 1; dx++)
+      {
+        for (long dy = -1; dy <= 1; dy++)
+        {
+          List<double[]> pts = grid.get(cellKey(cx + dx, cy + dy));
+          if (pts == null)
+            continue;
+          for (double[] pt : pts)
+          {
+            if (distanceMeters(lat, lon, pt[0], pt[1]) <= CORRIDOR_TOLERANCE_M)
+              return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  private static double distanceMeters(double lat1, double lon1, double lat2, double lon2)
+  {
+    double dLat = Math.toRadians(lat2 - lat1);
+    double dLon = Math.toRadians(lon2 - lon1);
+    double a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2)
+        + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6_371_000.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0.0, 1 - a)));
+  }
+
+  public void clear()
+  {
+    mMainHandler.post(() -> {
+      MapSceneController scene = mMapScene;
+      if (scene != null)
+        scene.getTrafficRenderer().clearTraffic();
+    });
+  }
+
+  public void shutdown()
+  {
+    detach();
+    clear();
+    mParseExecutor.shutdownNow();
+  }
+
+  private static List<ParsedSegment> parseTomTomFlowSegments(@NonNull JSONObject root)
+  {
+    List<ParsedSegment> out = new ArrayList<>();
+    try
+    {
+      JSONArray segs = root.optJSONArray("segments");
+      if (segs != null)
+      {
+        for (int i = 0; i < segs.length(); i++)
+        {
+          JSONObject s = segs.optJSONObject(i);
+          if (s == null)
+            continue;
+          boolean closure = s.optBoolean("roadClosure", false);
+          int level = s.has("level")
+                        ? clampLevel(s.optInt("level", 0), closure)
+                        : computeLevel(s.optDouble("currentSpeed", -1), s.optDouble("freeFlowSpeed", -1), closure);
+          if (level < 0)
+            continue;
+          double[] flat = parseLatLons(s.opt("latLons"));
+          if (flat == null || flat.length < 4)
+            continue;
+          out.add(new ParsedSegment("tile_" + flat[0] + "_" + flat[1], flat, level));
+        }
+        return out;
+      }
+
+      JSONObject data = root.optJSONObject("flowSegmentData");
+      if (data == null)
+        return out;
+      boolean roadClosure = data.optBoolean("roadClosure", false);
+      int level = computeLevel(data.optDouble("currentSpeed", -1), data.optDouble("freeFlowSpeed", -1), roadClosure);
+      if (level < 0)
+        return out;
+      JSONObject coordsObj = data.optJSONObject("coordinates");
+      if (coordsObj == null)
+        return out;
+      JSONArray coords = coordsObj.optJSONArray("coordinate");
+      if (coords == null || coords.length() < 2)
+        return out;
+      double[] flatLatLons = new double[coords.length() * 2];
+      for (int i = 0; i < coords.length(); i++)
+      {
+        JSONObject p = coords.optJSONObject(i);
+        if (p == null)
+          return out;
+        flatLatLons[i * 2] = p.getDouble("latitude");
+        flatLatLons[i * 2 + 1] = p.getDouble("longitude");
+      }
+      String frc = data.optString("frc", "seg");
+      out.add(new ParsedSegment(frc + "_" + flatLatLons[0] + "_" + flatLatLons[1], flatLatLons, level));
+    }
+    catch (Exception e)
+    {
+      Log.e(TAG, "Gagal parse JSON TomTom flowSegmentData", e);
+    }
+    return out;
+  }
+
+  @Nullable
+  private static double[] parseLatLons(@Nullable Object raw)
+  {
+    if (raw instanceof JSONArray)
+    {
+      JSONArray arr = (JSONArray) raw;
+      if (arr.length() < 4)
+        return null;
+      double[] flat = new double[arr.length()];
+      for (int i = 0; i < arr.length(); i++)
+      {
+        double v = arr.optDouble(i, Double.NaN);
+        if (Double.isNaN(v))
+          return null;
+        flat[i] = v;
+      }
+      return flat;
+    }
+    if (raw instanceof String)
+    {
+      String latLonsStr = ((String) raw).trim();
+      if (latLonsStr.isEmpty())
+        return null;
+      String[] parts = latLonsStr.split(",");
+      if (parts.length < 4)
+        return null;
+      double[] flat = new double[parts.length];
+      for (int i = 0; i < parts.length; i++)
+      {
+        try
+        {
+          flat[i] = Double.parseDouble(parts[i].trim());
+        }
+        catch (NumberFormatException nfe)
+        {
+          return null;
+        }
+      }
+      return flat;
+    }
+    return null;
+  }
+
+  private static int clampLevel(int level, boolean roadClosure)
+  {
+    if (roadClosure)
+      return LEVEL_CLOSED;
+    return Math.max(LEVEL_FREE, Math.min(LEVEL_CLOSED, level));
+  }
+
+  private static int computeLevel(double currentSpeed, double freeFlowSpeed, boolean roadClosure)
+  {
+    if (roadClosure)
+      return LEVEL_CLOSED;
+    if (currentSpeed < 0 || freeFlowSpeed <= 0)
+      return -1;
+    double ratio = currentSpeed / freeFlowSpeed;
+    if (ratio < 0.35)
+      return LEVEL_JAM;
+    if (ratio < 0.70)
+      return LEVEL_SLOW;
+    return LEVEL_FREE;
+  }
+
+  private static final class ParsedSegment
+  {
+    final String id;
+    final double[] latLons;
+    final int level;
+
+    ParsedSegment(String id, double[] latLons, int level)
+    {
+      this.id = id;
+      this.latLons = latLons;
+      this.level = level;
+    }
+  }
+}

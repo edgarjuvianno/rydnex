@@ -1,0 +1,201 @@
+{
+  "version": 1798023388,
+  "base_url": "https://github.com/edgarjuvianno/rydnex/releases/download/maps-latest",
+  "regions": {
+    "jawa-barat": {
+      "name": "Jawa Barat",
+      "provinces": [
+        "Banten",
+        "DKI Jakarta",
+        "Jawa Barat"
+      ],
+      "bbox": [
+        105.2,
+        -8.0,
+        108.9,
+        -5.8
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "jawa-barat.pmtiles",
+          "size": 216696414,
+          "sha256": "76183047f9d89ff27ff6aa3c6d987713ab7ad4c4e885bb97d4c2375b76a9a952"
+        },
+        "valhalla": {
+          "name": "jawa-barat.valhalla.tar.zst",
+          "size": 166792363,
+          "sha256": "73aebe2e14765d48df2e96cf4431937d97d92fa33def510f0e89aaac3ec6b2c9",
+          "unpacked_size": 467159040
+        },
+        "poi": {
+          "name": "jawa-barat.poi.db.zst",
+          "size": 6788132,
+          "sha256": "e41916b6b5b7175324de7e9525e1e0a2ca5d9cfc0d2d404f46e30f2b3095046f",
+          "unpacked_size": 16220160
+        }
+      }
+    },
+    "jawa-tengah": {
+      "name": "Jawa Tengah",
+      "provinces": [
+        "Jawa Tengah",
+        "DI Yogyakarta"
+      ],
+      "bbox": [
+        108.7,
+        -8.3,
+        111.1,
+        -6.2
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "jawa-tengah.pmtiles",
+          "size": 156279920,
+          "sha256": "c7373545c1f7912d4815b021537e26b187b7af042680e62e2b60c18006d9402d"
+        },
+        "valhalla": {
+          "name": "jawa-tengah.valhalla.tar.zst",
+          "size": 134750908,
+          "sha256": "85d01e7dd79efd7f6bf7c3e46c06f094431c0ba33f0f7fb7e60f5835b8728ea6",
+          "unpacked_size": 380610560
+        },
+        "poi": {
+          "name": "jawa-tengah.poi.db.zst",
+          "size": 4476050,
+          "sha256": "24b66a72cf1563b864fb37556db34ba10ae8af87410c3adbcd579295f0f8b9e5",
+          "unpacked_size": 10633216
+        }
+      }
+    },
+    "jawa-timur": {
+      "name": "Jawa Timur",
+      "provinces": [
+        "Jawa Timur",
+        "Madura"
+      ],
+      "bbox": [
+        110.9,
+        -8.8,
+        114.7,
+        -6.8
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "jawa-timur.pmtiles",
+          "size": 154452357,
+          "sha256": "a9fd99c1d1d7adc9c61affe46a1dfa8d93bc8578349e76efca1aa7140b93dee2"
+        },
+        "valhalla": {
+          "name": "jawa-timur.valhalla.tar.zst",
+          "size": 144375063,
+          "sha256": "ba144a4832e02628950f98741cc73e18aed4b6271edd0ccf8a98d074dbd532a2",
+          "unpacked_size": 405319680
+        },
+        "poi": {
+          "name": "jawa-timur.poi.db.zst",
+          "size": 3752129,
+          "sha256": "84f2a0bf5cf61aeb1cc6410256a752df75f1a8677bd5585e483aa7ffc6c2859e",
+          "unpacked_size": 8667136
+        }
+      }
+    },
+    "bali-nusa": {
+      "name": "Bali & Nusa Tenggara",
+      "provinces": [
+        "Bali",
+        "NTB",
+        "NTT"
+      ],
+      "bbox": [
+        114.4,
+        -11.5,
+        125.5,
+        -8.2
+      ]
+    },
+    "sumatera-selatan": {
+      "name": "Sumatera Selatan",
+      "provinces": [
+        "Lampung",
+        "Sumatera Selatan",
+        "Bengkulu",
+        "Jambi",
+        "Kep. Bangka Belitung"
+      ],
+      "bbox": [
+        99.0,
+        -6.5,
+        106.6,
+        1.0
+      ]
+    },
+    "sumatera-utara": {
+      "name": "Sumatera Utara",
+      "provinces": [
+        "Sumatera Utara",
+        "Aceh",
+        "Sumatera Barat",
+        "Riau",
+        "Kep. Riau"
+      ],
+      "bbox": [
+        94.8,
+        0.8,
+        100.6,
+        5.8
+      ]
+    },
+    "kalimantan": {
+      "name": "Kalimantan",
+      "provinces": [
+        "Kalimantan Barat",
+        "Kalimantan Tengah",
+        "Kalimantan Selatan",
+        "Kalimantan Timur",
+        "Kalimantan Utara"
+      ],
+      "bbox": [
+        108.8,
+        -4.5,
+        119.5,
+        7.5
+      ]
+    },
+    "sulawesi": {
+      "name": "Sulawesi",
+      "provinces": [
+        "Sulawesi Utara",
+        "Gorontalo",
+        "Sulawesi Tengah",
+        "Sulawesi Barat",
+        "Sulawesi Selatan",
+        "Sulawesi Tenggara"
+      ],
+      "bbox": [
+        118.8,
+        -6.2,
+        125.5,
+        2.5
+      ]
+    },
+    "maluku-papua": {
+      "name": "Maluku & Papua",
+      "provinces": [
+        "Maluku",
+        "Maluku Utara",
+        "Papua",
+        "Papua Barat",
+        "Papua Selatan",
+        "Papua Tengah",
+        "Papua Pegunungan",
+        "Papua Barat Daya"
+      ],
+      "bbox": [
+        124.5,
+        -11.0,
+        141.5,
+        0.5
+      ]
+    }
+  }
+}

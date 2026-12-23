@@ -1,0 +1,14 @@
+// Moto Link wire protocol shared by Moto Nav (head unit) and the Moto Link phone app.
+// Pure Java so both sides use the same codec and it can be unit-tested on the JVM.
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    testImplementation libs.junit
+}
