@@ -83,6 +83,8 @@ Each RYDNEX APK bundles its single-ABI native libraries (`libvalhalla_jni.so`, `
 
 ## 3. Offline Map Pack Pipeline (`tools/map-packer/`)
 
+For full step-by-step instructions (including full Indonesia builds, `.zst` compression, `make_manifest.py`, GitHub Releases `maps-latest` publishing, and `world-base.pmtiles` / SDF glyph regeneration), see **[tools/map-packer/README.md](tools/map-packer/README.md)**.
+
 Packs are built once from an OSM `.osm.pbf` extract and split cleanly across **9 Indonesian regions** (`regions.json`: `jawa-barat`, `jawa-tengah`, `jawa-timur`, `bali-nusa`, `sumatera-selatan`, `sumatera-utara`, `kalimantan`, `sulawesi`, `maluku-papua`) so cross-border roads and ferries are never severed.
 
 Requires `docker`, `python3`, and `sqlite3`:
