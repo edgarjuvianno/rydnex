@@ -1,5 +1,5 @@
 {
-  "version": 1798023388,
+  "version": 1798059555,
   "base_url": "https://github.com/edgarjuvianno/rydnex/releases/download/maps-latest",
   "regions": {
     "jawa-barat": {
@@ -18,20 +18,20 @@
       "files": {
         "pmtiles": {
           "name": "jawa-barat.pmtiles",
-          "size": 216696414,
-          "sha256": "76183047f9d89ff27ff6aa3c6d987713ab7ad4c4e885bb97d4c2375b76a9a952"
+          "size": 217185938,
+          "sha256": "b17f3fe1a1ac3ea87d27f531be0224f1bcc53e71da7a7dbfbb3809967b96e4c2"
         },
         "valhalla": {
           "name": "jawa-barat.valhalla.tar.zst",
-          "size": 166792363,
-          "sha256": "73aebe2e14765d48df2e96cf4431937d97d92fa33def510f0e89aaac3ec6b2c9",
-          "unpacked_size": 467159040
+          "size": 193220523,
+          "sha256": "a16de60a5b97f2f26aacef439b6a8c294b69d268e2a720732006fc8492c63259",
+          "unpacked_size": 535797760
         },
         "poi": {
           "name": "jawa-barat.poi.db.zst",
-          "size": 6788132,
-          "sha256": "e41916b6b5b7175324de7e9525e1e0a2ca5d9cfc0d2d404f46e30f2b3095046f",
-          "unpacked_size": 16220160
+          "size": 6830723,
+          "sha256": "1ba1924f0881387ec454e3ae8bbef20755a4465a033d19e0bb204652ac374412",
+          "unpacked_size": 16265216
         }
       }
     },
@@ -50,19 +50,19 @@
       "files": {
         "pmtiles": {
           "name": "jawa-tengah.pmtiles",
-          "size": 156279920,
-          "sha256": "c7373545c1f7912d4815b021537e26b187b7af042680e62e2b60c18006d9402d"
+          "size": 156348845,
+          "sha256": "9221e6d384020c6b5684db1a6828c33b180e844b849b2b5353582dcad48329f6"
         },
         "valhalla": {
           "name": "jawa-tengah.valhalla.tar.zst",
-          "size": 134750908,
-          "sha256": "85d01e7dd79efd7f6bf7c3e46c06f094431c0ba33f0f7fb7e60f5835b8728ea6",
-          "unpacked_size": 380610560
+          "size": 160196925,
+          "sha256": "59b7b0f3b9331a53d4f2c966000441e7af870fc0adbb2257b4b49fcb8ffa22f4",
+          "unpacked_size": 446976000
         },
         "poi": {
           "name": "jawa-tengah.poi.db.zst",
-          "size": 4476050,
-          "sha256": "24b66a72cf1563b864fb37556db34ba10ae8af87410c3adbcd579295f0f8b9e5",
+          "size": 4491108,
+          "sha256": "f504d7a4c246cf3146af2404886cfc4323ceedaccd303ef1d9ce9d13ef888ddd",
           "unpacked_size": 10633216
         }
       }
@@ -82,20 +82,20 @@
       "files": {
         "pmtiles": {
           "name": "jawa-timur.pmtiles",
-          "size": 154452357,
-          "sha256": "a9fd99c1d1d7adc9c61affe46a1dfa8d93bc8578349e76efca1aa7140b93dee2"
+          "size": 157782313,
+          "sha256": "217c016f6690c47255ab2085b47bc79cd097b04d6600e808d660819b57a2e8b2"
         },
         "valhalla": {
           "name": "jawa-timur.valhalla.tar.zst",
-          "size": 144375063,
-          "sha256": "ba144a4832e02628950f98741cc73e18aed4b6271edd0ccf8a98d074dbd532a2",
-          "unpacked_size": 405319680
+          "size": 170847362,
+          "sha256": "04f51d9104dc6111d21ea53053062239b7a08b91ec6c350cc1c34f6a1e24de1d",
+          "unpacked_size": 474347520
         },
         "poi": {
           "name": "jawa-timur.poi.db.zst",
-          "size": 3752129,
-          "sha256": "84f2a0bf5cf61aeb1cc6410256a752df75f1a8677bd5585e483aa7ffc6c2859e",
-          "unpacked_size": 8667136
+          "size": 3801418,
+          "sha256": "5849553c706e8797824d3b323032b7b754616f0e01c0b98afaa507eeebc94920",
+          "unpacked_size": 8753152
         }
       }
     },
@@ -111,7 +111,26 @@
         -11.5,
         125.5,
         -8.2
-      ]
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "bali-nusa.pmtiles",
+          "size": 116626771,
+          "sha256": "3281879e055ab6e6070028ba6c9e370bf6f04bbdb2b5d51264190c8c4525aa16"
+        },
+        "valhalla": {
+          "name": "bali-nusa.valhalla.tar.zst",
+          "size": 86776611,
+          "sha256": "04aa4dd7e5cb8c3250ccb7b6141cb302580f58ed52b6cef4c5976b051615c437",
+          "unpacked_size": 225812480
+        },
+        "poi": {
+          "name": "bali-nusa.poi.db.zst",
+          "size": 4098546,
+          "sha256": "8974ed4c307aecf9d832ae71e8721a2a18dc091964dcf27c5391fd33022f6658",
+          "unpacked_size": 9285632
+        }
+      }
     },
     "sumatera-selatan": {
       "name": "Sumatera Selatan",
@@ -127,7 +146,26 @@
         -6.5,
         106.6,
         1.0
-      ]
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "sumatera-selatan.pmtiles",
+          "size": 171326979,
+          "sha256": "7283b83032cd4972d71ec47c42f7f8195a437546a0b486d4d04ea2d5730dde56"
+        },
+        "valhalla": {
+          "name": "sumatera-selatan.valhalla.tar.zst",
+          "size": 176263570,
+          "sha256": "10f040ca4a10202b51c9a93f7ed9527f0db3fd5d6dc9313203881d407ca78648",
+          "unpacked_size": 478750720
+        },
+        "poi": {
+          "name": "sumatera-selatan.poi.db.zst",
+          "size": 3425392,
+          "sha256": "ce39ac15becf5136d4a048327b195ba54ad6323852fd621103a6ebd5274510b7",
+          "unpacked_size": 7766016
+        }
+      }
     },
     "sumatera-utara": {
       "name": "Sumatera Utara",
@@ -143,7 +181,26 @@
         0.8,
         100.6,
         5.8
-      ]
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "sumatera-utara.pmtiles",
+          "size": 99518697,
+          "sha256": "23e09ea2dfef4c8f30b32beda1edc2ccaacf7bfb28f78c20c492909dd5ca97b3"
+        },
+        "valhalla": {
+          "name": "sumatera-utara.valhalla.tar.zst",
+          "size": 90953905,
+          "sha256": "fdbf4e070f8e498a99f171fd15e631b7e481e96830aa0920e034fe555ebbbd97",
+          "unpacked_size": 242667520
+        },
+        "poi": {
+          "name": "sumatera-utara.poi.db.zst",
+          "size": 1770861,
+          "sha256": "efe76ccba3f94937be8e8717e3f13dccbd9d532ce035d0851746f009fd98ed4e",
+          "unpacked_size": 4063232
+        }
+      }
     },
     "kalimantan": {
       "name": "Kalimantan",
@@ -159,7 +216,26 @@
         -4.5,
         119.5,
         7.5
-      ]
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "kalimantan.pmtiles",
+          "size": 151141676,
+          "sha256": "0b1bda53b9bcb91202ce46006817086d7b364caa9162df00015df3d354b25414"
+        },
+        "valhalla": {
+          "name": "kalimantan.valhalla.tar.zst",
+          "size": 113467887,
+          "sha256": "479149c50b2f81a5a2303a6769adbd9c441ae69693e14a663186c70f9cb0cd67",
+          "unpacked_size": 296192000
+        },
+        "poi": {
+          "name": "kalimantan.poi.db.zst",
+          "size": 2543410,
+          "sha256": "09fe25fd69b744e9b12a6b3d5c06a191456a64d78bf5548ec02e6517cac0c0d9",
+          "unpacked_size": 5697536
+        }
+      }
     },
     "sulawesi": {
       "name": "Sulawesi",
@@ -176,7 +252,26 @@
         -6.2,
         125.5,
         2.5
-      ]
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "sulawesi.pmtiles",
+          "size": 121930614,
+          "sha256": "62fc976907497a4ffdab11d61248e78f5b1e9f7db23bbd40c5b53cae2ba06c16"
+        },
+        "valhalla": {
+          "name": "sulawesi.valhalla.tar.zst",
+          "size": 89143713,
+          "sha256": "29a36fcce1a2c5524b3ee6d0d94cda4ec31cbf872d9ec4186505aa8943da4c7c",
+          "unpacked_size": 232130560
+        },
+        "poi": {
+          "name": "sulawesi.poi.db.zst",
+          "size": 3174194,
+          "sha256": "ee922d47a1a9e56b27d96a3d73975ccf4c50ba65531bfcf3a379ff8614888ca2",
+          "unpacked_size": 7225344
+        }
+      }
     },
     "maluku-papua": {
       "name": "Maluku & Papua",
@@ -195,7 +290,26 @@
         -11.0,
         141.5,
         0.5
-      ]
+      ],
+      "files": {
+        "pmtiles": {
+          "name": "maluku-papua.pmtiles",
+          "size": 109421881,
+          "sha256": "fcbbf820634e5c22efd4c40bf9db5680bc425dfecbf22fad30f946ffae6af7e8"
+        },
+        "valhalla": {
+          "name": "maluku-papua.valhalla.tar.zst",
+          "size": 59783135,
+          "sha256": "df22fec239f38b97377a9d4221cc902a8b2659342e3899c82966fa63b9f3fdbe",
+          "unpacked_size": 157573120
+        },
+        "poi": {
+          "name": "maluku-papua.poi.db.zst",
+          "size": 1567357,
+          "sha256": "0d92e4df34776dd4f056cfcd2c574830696072a2d78e5142a37cc2f01430eb24",
+          "unpacked_size": 3469312
+        }
+      }
     }
   }
 }

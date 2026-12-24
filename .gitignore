@@ -4,6 +4,11 @@ local.properties
 build/
 app/build/
 */build/
+bin/
+*/bin/
+.classpath
+.project
+.settings/
 app/secure.properties
 tools/map-packer/work/
 tools/map-packer/out/
