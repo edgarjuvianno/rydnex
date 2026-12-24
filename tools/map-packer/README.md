@@ -99,9 +99,11 @@ python3 make_manifest.py
 
 ## 5. Publishing & Updating Maps on GitHub Releases (`maps-latest`)
 
-RYDNEX fetches map packs from the **`maps-latest`** release on `github.com/edgarjuvianno/rydnex` by default.
+RYDNEX fetches map packs from the rolling **`maps-latest`** release on `github.com/edgarjuvianno/rydnex` by default.
 
-1. Create or update the GitHub Release tagged **`maps-latest`** in `edgarjuvianno/rydnex`.
+### 5.1 Initial Publish (`maps-latest` GitHub Release)
+
+1. Create a GitHub Release with tag **`maps-latest`** (must use a hyphen, separate from app release tags such as `v3.0.0`).
 2. Upload **only** these files from `out/`:
    - `latest.json`
    - `SHA256SUMS`
@@ -109,16 +111,48 @@ RYDNEX fetches map packs from the **`maps-latest`** release on `github.com/edgar
    - `*.valhalla.tar.zst`
    - `*.poi.db.zst`
    > **Important:** Do **not** upload raw uncompressed `*.valhalla.tar`, `*.poi.db`, or `*.manifest` files to the release.
-3. **How In-App Updates Work:** `IslandPackManager` downloads `latest.json`, compares region timestamps/hashes, downloads updated `.pmtiles` and `.zst` files with HTTP Range resume, verifies `SHA-256`, streams `.zst` decompression (64 KB buffers), and swaps files atomically via `AtomicPackInstaller` (`nativeClose()` mmap guard).
-4. **Custom Mirror / Self-Hosting:**
-   - Set `MAPS_BASE_URL` when generating the manifest:
+3. **CRITICAL GitHub Releases Rule:** When publishing or editing `maps-latest`, **UNCHECK `"Set as the latest release"`** (or check `"Set as a pre-release"`).
+   - **Why:** `MotoUpdater` queries `/releases/latest` expecting the latest app APK release (`v3.0.0+`). Meanwhile, `IslandPackManager` fetches `.../releases/download/maps-latest/latest.json` directly by tag URL, which works regardless of the `"Latest"` badge or pre-release status.
+
+### 5.2 Updating / Regenerating Maps Later (Rolling `maps-latest` Tag)
+
+Do **not** create a new tag (`maps-v2`, `maps-2027`, etc.) and no app APK rebuild is required — keep reusing the exact same **`maps-latest`** rolling release.
+
+1. **Regenerate packs & manifest:**
+   ```bash
+   cd tools/map-packer
+   rm -f work/full.pmtiles work/full.poi.db
+   curl -L -o work/indonesia-latest.osm.pbf \
+     https://download.geofabrik.de/asia/indonesia-latest.osm.pbf
+   JAVA_TOOL_OPTIONS="-Xmx4g" bash build_pack.sh work/indonesia-latest.osm.pbf \
+     jawa-barat,jawa-tengah,jawa-timur,bali-nusa,sumatera-selatan,sumatera-utara,kalimantan,sulawesi,maluku-papua
+   for f in out/*.valhalla.tar out/*.poi.db; do
+     zstd -9 -T0 -f "$f" -o "$f.zst"
+   done
+   python3 make_manifest.py
+   ```
+   `make_manifest.py` writes a new Unix timestamp `"version"` and updated `"sha256"` hashes into `out/latest.json`.
+2. **Overwrite assets on the existing `maps-latest` release:**
+   - **GitHub CLI (`gh`) one-liner (recommended):**
      ```bash
-     MAPS_BASE_URL="https://your-cdn.example.com/rydnex-maps" python3 make_manifest.py
+     cd tools/map-packer
+     gh release upload maps-latest --clobber \
+       out/latest.json out/SHA256SUMS \
+       out/*.pmtiles out/*.valhalla.tar.zst out/*.poi.db.zst
      ```
-   - Point the Android build to your custom `latest.json` URL:
-     ```bash
-     ./gradlew :app:assembleNorootRelease -PmotoMapsLatest="https://your-cdn.example.com/rydnex-maps/latest.json"
-     ```
+   - **GitHub Web UI:** Edit the `maps-latest` release -> remove replaced assets -> upload the new files from `out/` -> keep **`"Set as the latest release"` unchecked** -> click **Update release**.
+3. **How devices react automatically:** `MotoMapsUpdater` / `IslandPackManager` compares `latest.json` `sha256` hashes against each region's `.installed.json`, surfaces an **Update** action (or auto-updates over Wi-Fi) only for changed regions, downloads with HTTP Range resume, verifies `SHA-256`, streams `.zst` decompression (64 KB buffers), and swaps files atomically via `AtomicPackInstaller` (`nativeClose()` mmap guard).
+
+### 5.3 Custom Mirror / Self-Hosting
+
+- Set `MAPS_BASE_URL` when generating the manifest:
+  ```bash
+  MAPS_BASE_URL="https://your-cdn.example.com/rydnex-maps" python3 make_manifest.py
+  ```
+- Point the Android build to your custom `latest.json` URL:
+  ```bash
+  ./gradlew :app:assembleNorootRelease -PmotoMapsLatest="https://your-cdn.example.com/rydnex-maps/latest.json"
+  ```
 
 ---
 
