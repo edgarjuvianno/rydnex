@@ -20,7 +20,7 @@ android {
         // CompanionDeviceManager presence, CallStyle and the Nearby devices permission start at Android 12.
         minSdk 31
         targetSdk = propTargetSdkVersion.toInteger()
-        versionCode 14
+        versionCode 15
         versionName linkVersion
     }
 

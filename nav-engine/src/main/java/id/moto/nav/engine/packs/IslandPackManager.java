@@ -1,6 +1,7 @@
 package id.moto.nav.engine.packs;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -17,10 +18,14 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -99,6 +104,97 @@ public final class IslandPackManager
       Log.e(TAG, "cannot read bundled catalog", e);
       mManifest = null;
     }
+    mExec.execute(this::purgeLegacyOrganicMapsIfNeeded);
+  }
+
+  private static final Set<String> LEGACY_OM_RESOURCES = new HashSet<>(Arrays.asList(
+      "packed_polygons.bin", "countries.txt", "countries_obsolete.txt",
+      "fonts_blacklist.txt", "fonts_whitelist.txt", "unicode_blocks.txt",
+      "classificator.txt", "types.txt", "categories.txt"));
+
+  /// One-time background purge of legacy Organic Maps `.mwm` and engine resource files
+  /// on upgrade, leaving `maps`, `organicmaps_trips`, `bookmarks`, and `sherpa` untouched.
+  private void purgeLegacyOrganicMapsIfNeeded()
+  {
+    try
+    {
+      SharedPreferences prefs = mContext.getSharedPreferences("island_packs", Context.MODE_PRIVATE);
+      if (prefs.getBoolean("legacy_om_purged", false))
+        return;
+
+      List<File> roots = new ArrayList<>();
+      File internal = mContext.getFilesDir();
+      if (internal != null)
+        roots.add(internal);
+      File[] externals = mContext.getExternalFilesDirs(null);
+      if (externals != null)
+      {
+        for (File ext : externals)
+        {
+          if (ext != null)
+            roots.add(ext);
+        }
+      }
+
+      long[] stats = {0L, 0L}; // [freedBytes, deletedCount]
+      for (File root : roots)
+      {
+        if (root == null || !root.isDirectory())
+          continue;
+        sweepLegacyDir(root, stats, true);
+      }
+
+      Log.i(TAG, "legacy OM map cleanup freed " + (stats[0] / (1024 * 1024))
+                 + " MB (" + stats[1] + " files)");
+      prefs.edit().putBoolean("legacy_om_purged", true).apply();
+    }
+    catch (Exception e)
+    {
+      Log.w(TAG, "legacy OM map cleanup skipped", e);
+    }
+  }
+
+  private static void sweepLegacyDir(@NonNull File dir, @NonNull long[] stats, boolean recurseVersionDirs)
+  {
+    File[] entries = dir.listFiles();
+    if (entries == null)
+      return;
+    for (File f : entries)
+    {
+      String name = f.getName();
+      if (f.isDirectory())
+      {
+        if (recurseVersionDirs && name.matches("\\d{6}"))
+        {
+          sweepLegacyDir(f, stats, false);
+          String[] remaining = f.list();
+          if (remaining != null && remaining.length == 0)
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+        continue;
+      }
+      if (f.isFile() && isLegacyOmFile(name))
+      {
+        long len = f.length();
+        if (f.delete())
+        {
+          stats[0] += len;
+          stats[1] += 1;
+        }
+      }
+    }
+  }
+
+  private static boolean isLegacyOmFile(@NonNull String name)
+  {
+    String lower = name.toLowerCase(Locale.ROOT);
+    if (lower.endsWith(".mwm") || lower.contains(".mwm."))
+      return true;
+    if (LEGACY_OM_RESOURCES.contains(lower))
+      return true;
+    return (lower.startsWith("drules_proto") || lower.startsWith("icudt"))
+        && (lower.endsWith(".bin") || lower.endsWith(".dat"));
   }
 
   @NonNull
