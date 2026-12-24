@@ -4,9 +4,12 @@ import androidx.annotation.NonNull;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -55,6 +58,7 @@ public final class ValhallaPackInstaller
       throws Exception
   {
     File tiles = tilesDir(packsDir);
+    String tilesBase = tiles.getCanonicalPath() + File.separator;
     Set<String> owned = new LinkedHashSet<>(readManifest(new File(packsDir, region + ".manifest")));
     int count = 0;
     try (InputStream in = new FileInputStream(tarFile))
@@ -68,11 +72,17 @@ public final class ValhallaPackInstaller
         long size = tarSize(header);
         if (name.endsWith(".gph") || name.endsWith("index.bin"))
         {
+          if (name.contains(".."))
+            throw new IOException("unsafe tar entry: " + name);
           File dest = new File(tiles, name);
+          if (!dest.getCanonicalPath().startsWith(tilesBase))
+            throw new IOException("tar entry escapes tiles dir: " + name);
           File parent = dest.getParentFile();
           if (parent != null)
             parent.mkdirs();
-          copyExact(in, dest, size);
+          File tmp = new File(dest.getAbsolutePath() + ".tmp");
+          copyExact(in, tmp, size);
+          atomicReplace(tmp, dest);
           owned.add(name);
           count++;
         }
@@ -131,7 +141,21 @@ public final class ValhallaPackInstaller
     StringBuilder sb = new StringBuilder();
     for (String e : entries)
       sb.append(e).append('\n');
-    java.nio.file.Files.write(manifest.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+    File tmp = new File(manifest.getAbsolutePath() + ".tmp");
+    Files.write(tmp.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+    atomicReplace(tmp, manifest);
+  }
+
+  private static void atomicReplace(@NonNull File from, @NonNull File to) throws IOException
+  {
+    try
+    {
+      Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+    catch (Exception e)
+    {
+      Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
   }
 
   private static boolean isZeroBlock(byte[] header)
@@ -158,6 +182,7 @@ public final class ValhallaPackInstaller
 
   private static void copyExact(InputStream in, File dest, long size) throws Exception
   {
+    long written = 0;
     try (OutputStream out = new FileOutputStream(dest))
     {
       byte[] buf = new byte[8192];
@@ -168,10 +193,17 @@ public final class ValhallaPackInstaller
         if (read < 0)
           break;
         out.write(buf, 0, read);
+        written += read;
         remaining -= read;
       }
-      skipPadding(in, size);
     }
+    if (written != size)
+    {
+      //noinspection ResultOfMethodCallIgnored
+      dest.delete();
+      throw new IOException("truncated tar entry: expected " + size + " bytes, got " + written);
+    }
+    skipPadding(in, size);
   }
 
   private static void skipExact(InputStream in, long size) throws Exception

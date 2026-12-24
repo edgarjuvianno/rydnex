@@ -40,6 +40,7 @@ public final class MotoCompassSensor implements SensorEventListener
   private float mHeadingDeg = Float.NaN;
   private float mLastEmittedDeg = Float.NaN;
   private long mLastEmitMs;
+  private int mLastRotation = -1;
 
   public MotoCompassSensor(@NonNull Context context, @NonNull Listener listener)
   {
@@ -109,7 +110,11 @@ public final class MotoCompassSensor implements SensorEventListener
     }
     SensorManager.getOrientation(mRotationMatrix, mOrientation);
     double rawRad = mOrientation[0];
-    double correctedRad = correctCompassAngle(getDisplayRotation(), rawRad);
+    int rotation = getDisplayRotation();
+    if (mLastRotation != -1 && rotation != mLastRotation)
+      mHasHeading = false;
+    mLastRotation = rotation;
+    double correctedRad = correctCompassAngle(rotation, rawRad);
 
     double s = Math.sin(correctedRad);
     double c = Math.cos(correctedRad);

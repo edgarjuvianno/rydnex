@@ -27,6 +27,7 @@ import org.maplibre.geojson.Point;
 public final class TrafficLayerRenderer
 {
   public static final String SOURCE_FLOW = "rydnex-traffic-flow-src";
+  public static final String LAYER_FLOW_CASING = "rydnex-traffic-flow-casing-layer";
   public static final String LAYER_FLOW = "rydnex-traffic-flow-layer";
   public static final String SOURCE_INCIDENTS = "rydnex-traffic-incidents-src";
   public static final String LAYER_INCIDENTS = "rydnex-traffic-incidents-layer";
@@ -68,6 +69,7 @@ public final class TrafficLayerRenderer
 
   @Nullable private Style mStyle;
   private float mDensity = 2.625f;
+  private boolean mNight;
   @NonNull private FeatureCollection mCachedFlow = FeatureCollection.fromFeatures(new Feature[0]);
   @NonNull private FeatureCollection mCachedIncidents = FeatureCollection.fromFeatures(new Feature[0]);
 
@@ -75,6 +77,17 @@ public final class TrafficLayerRenderer
   {
     if (density > 0f)
       mDensity = density;
+  }
+
+  public void setNightMode(boolean night)
+  {
+    mNight = night;
+    Style s = mStyle;
+    if (s == null || !s.isFullyLoaded())
+      return;
+    Layer casing = s.getLayer(LAYER_FLOW_CASING);
+    if (casing instanceof LineLayer)
+      ((LineLayer) casing).setProperties(PropertyFactory.lineColor(night ? "#D8E2F0" : "#1E293B"));
   }
 
   public void attach(@NonNull Style style)
@@ -85,19 +98,37 @@ public final class TrafficLayerRenderer
     if (style.getSource(SOURCE_FLOW) == null)
     {
       style.addSource(new GeoJsonSource(SOURCE_FLOW, mCachedFlow));
+      LineLayer casingLayer = new LineLayer(LAYER_FLOW_CASING, SOURCE_FLOW).withProperties(
+          PropertyFactory.lineColor(mNight ? "#D8E2F0" : "#1E293B"),
+          PropertyFactory.lineWidth(Expression.interpolate(
+              Expression.linear(), Expression.zoom(),
+              Expression.stop(8, 2.4f),
+              Expression.stop(11, 4.8f),
+              Expression.stop(14, 8.0f),
+              Expression.stop(17, 12.5f))),
+          PropertyFactory.lineOpacity(0.78f),
+          PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+          PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND));
+      insertTrafficLayer(style, casingLayer);
+
       LineLayer flowLayer = new LineLayer(LAYER_FLOW, SOURCE_FLOW).withProperties(
           PropertyFactory.lineColor(Expression.match(
               Expression.get("level"),
-              Expression.literal("#22C55E"),
-              Expression.stop(0, "#22C55E"),
-              Expression.stop(1, "#F59E0B"),
-              Expression.stop(2, "#EF4444"),
-              Expression.stop(3, "#7F1D1D"))),
-          PropertyFactory.lineWidth(4.5f),
-          PropertyFactory.lineOpacity(0.9f),
+              Expression.literal("#16B857"),
+              Expression.stop(0, "#16B857"),
+              Expression.stop(1, "#FF7A00"),
+              Expression.stop(2, "#E51C23"),
+              Expression.stop(3, "#6B0F1A"))),
+          PropertyFactory.lineWidth(Expression.interpolate(
+              Expression.linear(), Expression.zoom(),
+              Expression.stop(8, 1.4f),
+              Expression.stop(11, 3.0f),
+              Expression.stop(14, 5.5f),
+              Expression.stop(17, 9.0f))),
+          PropertyFactory.lineOpacity(1.0f),
           PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
           PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND));
-      addBelowPuck(style, flowLayer);
+      insertTrafficLayer(style, flowLayer);
     }
     else
     {
@@ -193,6 +224,25 @@ public final class TrafficLayerRenderer
     GeoJsonSource src = s.getSourceAs(SOURCE_INCIDENTS);
     if (src != null)
       src.setGeoJson(mCachedIncidents);
+  }
+
+  static void insertTrafficLayer(@NonNull Style style, @NonNull Layer layer)
+  {
+    for (String anchor : new String[]{
+        RouteLayerRenderer.LAYER_ALT_CASING,
+        RouteLayerRenderer.LAYER_ALT,
+        RouteLayerRenderer.LAYER_ACTIVE_CASING,
+        RouteLayerRenderer.LAYER_ACTIVE,
+        "road-labels",
+        MapSceneController.LAYER_PUCK_RING})
+    {
+      if (style.getLayer(anchor) != null)
+      {
+        style.addLayerBelow(layer, anchor);
+        return;
+      }
+    }
+    style.addLayer(layer);
   }
 
   static void addBelowPuck(@NonNull Style style, @NonNull Layer layer)

@@ -133,6 +133,11 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
   protected void onResume()
   {
     super.onResume();
+    if (mColors != null && mColors.dark != MotoThemeSwitcher.isDark())
+    {
+      recreate();
+      return;
+    }
     androidx.core.view.WindowInsetsControllerCompat bars =
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -882,7 +887,7 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     // AutoCompleteTextView everywhere: only the brand field gets an adapter.
     AutoCompleteTextView e = new AutoCompleteTextView(this);
     e.setHint(hint);
-    e.setTextSize(16);
+    e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(this, 16));
     e.setTextColor(mColors.text);
     e.setHintTextColor(mColors.textDim);
     e.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(12)));

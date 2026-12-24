@@ -3,6 +3,7 @@ package id.moto.nav.engine.packs;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import id.moto.nav.engine.routing.ValhallaEngine;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -67,6 +68,7 @@ public final class AtomicPackInstaller
   public void install(@NonNull PackManifest.Region region, @NonNull Progress progress, @NonNull AtomicBoolean cancel)
       throws Exception
   {
+    validateRegionId(region.id);
     if (!region.available())
       throw new IOException("region " + region.id + " is not published yet");
     //noinspection ResultOfMethodCallIgnored
@@ -108,17 +110,28 @@ public final class AtomicPackInstaller
     }
     checkCancel(cancel);
     progress.onProgress("installing", total, total);
-    mHooks.closeHandles();
+    ValhallaEngine.PACK_LOCK.writeLock().lock();
     try
     {
-      for (PackManifest.Asset a : region.assets)
-        installAsset(region, a);
+      mHooks.closeHandles();
+      try
+      {
+        for (PackManifest.Asset a : region.assets)
+        {
+          checkCancel(cancel);
+          installAsset(region, a);
+        }
+      }
+      finally
+      {
+        mHooks.reloadHandles();
+      }
     }
     finally
     {
-      mHooks.reloadHandles();
+      ValhallaEngine.PACK_LOCK.writeLock().unlock();
+      cleanupTemp();
     }
-    cleanupTemp();
   }
 
   private void installAsset(PackManifest.Region region, PackManifest.Asset a) throws Exception
@@ -127,13 +140,13 @@ public final class AtomicPackInstaller
     switch (a.kind)
     {
     case PackManifest.KIND_PMTILES:
-      atomicReplace(src, new File(mMapsDir, region.id + ".pmtiles"));
+      atomicReplace(src, safeDest(region.id + ".pmtiles"));
       break;
     case PackManifest.KIND_POI:
     {
       File tmp = new File(mDlDir, region.id + ".poi.db.tmp");
       ZstdDecompressor.decompressFile(src, tmp);
-      atomicReplace(tmp, new File(mMapsDir, region.id + ".poi.db"));
+      atomicReplace(tmp, safeDest(region.id + ".poi.db"));
       //noinspection ResultOfMethodCallIgnored
       src.delete();
       break;
@@ -164,21 +177,55 @@ public final class AtomicPackInstaller
   /// Ref-counted delete of a region (guarded like an install).
   public void uninstall(@NonNull String regionId) throws Exception
   {
+    uninstall(regionId, new AtomicBoolean(false));
+  }
+
+  public void uninstall(@NonNull String regionId, @NonNull AtomicBoolean cancel) throws Exception
+  {
+    validateRegionId(regionId);
     while (mHooks.isRiding())
+    {
+      checkCancel(cancel);
       Thread.sleep(2000);
-    mHooks.closeHandles();
+    }
+    checkCancel(cancel);
+    ValhallaEngine.PACK_LOCK.writeLock().lock();
     try
     {
-      //noinspection ResultOfMethodCallIgnored
-      new File(mMapsDir, regionId + ".pmtiles").delete();
-      //noinspection ResultOfMethodCallIgnored
-      new File(mMapsDir, regionId + ".poi.db").delete();
-      ValhallaPackInstaller.uninstallRegion(regionId, mMapsDir);
+      mHooks.closeHandles();
+      try
+      {
+        //noinspection ResultOfMethodCallIgnored
+        safeDest(regionId + ".pmtiles").delete();
+        //noinspection ResultOfMethodCallIgnored
+        safeDest(regionId + ".poi.db").delete();
+        ValhallaPackInstaller.uninstallRegion(regionId, mMapsDir);
+      }
+      finally
+      {
+        mHooks.reloadHandles();
+      }
     }
     finally
     {
-      mHooks.reloadHandles();
+      ValhallaEngine.PACK_LOCK.writeLock().unlock();
     }
+  }
+
+  private static void validateRegionId(@NonNull String regionId) throws IOException
+  {
+    if (!regionId.matches("[a-z0-9-]+"))
+      throw new IOException("invalid regionId: " + regionId);
+  }
+
+  @NonNull
+  private File safeDest(@NonNull String filename) throws IOException
+  {
+    File dest = new File(mMapsDir, filename);
+    String base = mMapsDir.getCanonicalPath() + File.separator;
+    if (!dest.getCanonicalPath().startsWith(base))
+      throw new IOException("path escapes mapsDir: " + filename);
+    return dest;
   }
 
   /// Cache hygiene: partial/verified downloads older than {@code maxAgeMs} and every temp file.

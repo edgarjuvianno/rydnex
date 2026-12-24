@@ -4,31 +4,48 @@ import android.content.res.AssetManager;
 
 public class OfflineTts
 {
+  private static final boolean sLibLoaded;
+
   static
   {
-    System.loadLibrary("sherpa-onnx-jni");
+    boolean ok = false;
+    try
+    {
+      System.loadLibrary("sherpa-onnx-jni");
+      ok = true;
+    }
+    catch (Throwable ignored)
+    {
+    }
+    sLibLoaded = ok;
   }
 
   private long mPtr;
 
   public OfflineTts(AssetManager assetManager, OfflineTtsConfig config)
   {
+    if (!sLibLoaded)
+      throw new IllegalStateException("sherpa-onnx-jni not loaded");
     mPtr = assetManager != null ? newFromAsset(assetManager, config) : newFromFile(config);
     if (mPtr == 0)
       throw new IllegalStateException("Invalid OfflineTtsConfig");
   }
 
-  public int sampleRate()
+  public synchronized int sampleRate()
   {
+    if (mPtr == 0)
+      return 0;
     return getSampleRate(mPtr);
   }
 
-  public GeneratedAudio generate(String text, int sid, float speed)
+  public synchronized GeneratedAudio generate(String text, int sid, float speed)
   {
+    if (mPtr == 0)
+      return null;
     return generateImpl(mPtr, text, sid, speed);
   }
 
-  public void release()
+  public synchronized void release()
   {
     if (mPtr != 0)
     {

@@ -147,22 +147,21 @@ public final class MotoAppsActivity extends AppCompatActivity
     {
       mWidgets = new LinearLayout(this);
       mWidgets.setOrientation(LinearLayout.VERTICAL);
-      mWidgets.setPadding(dp(6), 0, dp(6), dp(8));
+      mWidgets.setPadding(dp(8), 0, dp(4), dp(8));
       body.addView(mWidgets, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-      View divider = new View(this);
-      divider.setBackgroundColor(mColors.textDim);
-      divider.setAlpha(0.25f);
-      LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(1), ViewGroup.LayoutParams.MATCH_PARENT);
-      dlp.setMargins(0, dp(5), 0, dp(27));
-      body.addView(divider, dlp);
     }
     LinearLayout appsSide = new LinearLayout(this);
     appsSide.setOrientation(LinearLayout.VERTICAL);
+    appsSide.setPadding(dp(4), dp(8), dp(4), dp(4));
+    appsSide.setBackground(MotoColors.hudSolidSurface(this, mColors, 20));
+    MotoColors.applyRoundOutline(appsSide, 20);
     appsSide.addView(pages, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     mDots = new LinearLayout(this);
     mDots.setGravity(Gravity.CENTER);
     appsSide.addView(mDots, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)));
-    body.addView(appsSide, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+    LinearLayout.LayoutParams appsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+    appsLp.setMargins(picking() ? dp(12) : dp(6), dp(5), dp(12), dp(13));
+    body.addView(appsSide, appsLp);
     root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
     ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
@@ -297,7 +296,7 @@ public final class MotoAppsActivity extends AppCompatActivity
     LinearLayout w = new LinearLayout(this);
     w.setOrientation(LinearLayout.VERTICAL);
     w.setPadding(dp(12), dp(8), dp(12), dp(8));
-    w.setBackground(MotoColors.rounded(mColors.card, dp(16)));
+    w.setBackground(MotoColors.hudSolidSurface(this, mColors, 16));
     w.setOnClickListener(v -> open.run());
 
     LinearLayout head = new LinearLayout(this);
@@ -552,7 +551,7 @@ public final class MotoAppsActivity extends AppCompatActivity
     bar.setOrientation(LinearLayout.HORIZONTAL);
     bar.setGravity(Gravity.CENTER_VERTICAL);
     bar.setPadding(dp(12), 0, dp(12), 0);
-    bar.setBackground(MotoColors.rounded(mColors.card, dp(16)));
+    bar.setBackground(MotoColors.hudSolidSurface(this, mColors, 16));
     bar.setOnClickListener(v -> startActivity(new Intent(this, MotoSettingsActivity.class)));
 
     ImageView ic = new ImageView(this);
@@ -689,6 +688,11 @@ public final class MotoAppsActivity extends AppCompatActivity
   protected void onResume()
   {
     super.onResume();
+    if (mColors != null && mColors.dark != MotoThemeSwitcher.isDark())
+    {
+      recreate();
+      return;
+    }
     androidx.core.view.WindowInsetsControllerCompat bars =
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);

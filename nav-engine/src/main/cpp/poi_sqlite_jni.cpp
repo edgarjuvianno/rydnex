@@ -3,6 +3,7 @@
 #include <android/log.h>
 #include <cmath>
 #include <jni.h>
+#include <mutex>
 #include <string>
 #include <vector>
 #include "sqlite/sqlite3.h"
@@ -15,24 +16,24 @@ constexpr double kEarthRadiusM = 6371000.0;
 constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
 constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
 
+std::once_flag gPoiOnce;
 jclass gPoiClass = nullptr;
 jmethodID gPoiCtor = nullptr;
 
 bool ensurePoiJni(JNIEnv* env) {
-  if (gPoiClass != nullptr && gPoiCtor != nullptr) return true;
-  jclass local = env->FindClass("id/moto/nav/engine/search/PoiResult");
-  if (local == nullptr) return false;
-  jmethodID ctor = env->GetMethodID(
-      local, "<init>",
-      "(Ljava/lang/String;JDDLjava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZD)V");
-  if (ctor == nullptr) {
+  std::call_once(gPoiOnce, [env]() {
+    jclass local = env->FindClass("id/moto/nav/engine/search/PoiResult");
+    if (local == nullptr) return;
+    jmethodID ctor = env->GetMethodID(
+        local, "<init>",
+        "(Ljava/lang/String;JDDLjava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZD)V");
+    if (ctor != nullptr) {
+      gPoiClass = static_cast<jclass>(env->NewGlobalRef(local));
+      gPoiCtor = ctor;
+    }
     env->DeleteLocalRef(local);
-    return false;
-  }
-  gPoiClass = static_cast<jclass>(env->NewGlobalRef(local));
-  gPoiCtor = ctor;
-  env->DeleteLocalRef(local);
-  return gPoiClass != nullptr;
+  });
+  return gPoiClass != nullptr && gPoiCtor != nullptr;
 }
 
 double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
@@ -120,8 +121,10 @@ Java_id_moto_nav_engine_search_SqlitePoiSearch_nativeOpen(JNIEnv* env, jclass, j
     if (db) sqlite3_close_v2(db);
     return 0;
   }
-  sqlite3_exec(db, "PRAGMA mmap_size=67108864; PRAGMA cache_size=-8000; PRAGMA temp_store=MEMORY;",
-               nullptr, nullptr, nullptr);
+  const char* pragmas = sizeof(void*) == 4
+      ? "PRAGMA mmap_size=16777216; PRAGMA cache_size=-2000; PRAGMA temp_store=MEMORY;"
+      : "PRAGMA mmap_size=67108864; PRAGMA cache_size=-8000; PRAGMA temp_store=MEMORY;";
+  sqlite3_exec(db, pragmas, nullptr, nullptr, nullptr);
   return reinterpret_cast<jlong>(db);
 }
 

@@ -287,10 +287,12 @@ public final class LinkService extends Service implements GattClient.Callback
         new NotificationChannel(CHANNEL, "Link to RYDNEX", NotificationManager.IMPORTANCE_LOW));
     nm.createNotificationChannel(
         new NotificationChannel(CHANNEL_QUIET, "Link to RYDNEX (hidden)", NotificationManager.IMPORTANCE_MIN));
-    registerReceiver(mAdapterReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-                     Context.RECEIVER_NOT_EXPORTED);
-    Intent battery = registerReceiver(mBatteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                                      Context.RECEIVER_NOT_EXPORTED);
+    androidx.core.content.ContextCompat.registerReceiver(
+        this, mAdapterReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+        androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+    Intent battery = androidx.core.content.ContextCompat.registerReceiver(
+        this, mBatteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+        androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     if (battery != null)
       mBatteryReceiver.onReceive(this, battery);
     mTelephony = getSystemService(TelephonyManager.class);
@@ -708,6 +710,7 @@ public final class LinkService extends Service implements GattClient.Callback
     mSentSignal = -1;
     mSentNet = "";
     sendBatteryIfChanged();
+    NotifListener.syncActive();
     mHandler.removeCallbacks(mPing);
     mHandler.postDelayed(mPing, PING_INTERVAL_MS);
     updateNotification();

@@ -34,6 +34,17 @@ public final class MotoTripDetailActivity extends AppCompatActivity
   }
 
   @Override
+  protected void onResume()
+  {
+    super.onResume();
+    WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+    bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    bars.hide(WindowInsetsCompat.Type.systemBars());
+    if (mColors != null && mColors.dark != MotoThemeSwitcher.isDark())
+      recreate();
+  }
+
+  @Override
   protected void onCreate(Bundle savedInstanceState)
   {
     super.onCreate(savedInstanceState);
@@ -185,15 +196,6 @@ public final class MotoTripDetailActivity extends AppCompatActivity
       return WindowInsetsCompat.CONSUMED;
     });
     setContentView(root);
-  }
-
-  @Override
-  protected void onResume()
-  {
-    super.onResume();
-    WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-    bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-    bars.hide(WindowInsetsCompat.Type.systemBars());
   }
 
   private void showTab(int tab, @NonNull MotoChartView chart, @NonNull MotoTripSamples.Series s, long start,

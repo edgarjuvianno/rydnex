@@ -89,7 +89,7 @@ public final class MotoTtsService extends TextToSpeechService
         sVoiceId = voice.id;
         Log.i(TAG, "Engine ready with " + voice.id + ", sample rate " + sTts.sampleRate());
       }
-      catch (RuntimeException | IOException e)
+      catch (Throwable e)
       {
         Log.e(TAG, "Engine init failed", e);
         sTts = null;
@@ -149,9 +149,8 @@ public final class MotoTtsService extends TextToSpeechService
   protected void onSynthesizeText(SynthesisRequest request, SynthesisCallback callback)
   {
     mStopped = false;
-    OfflineTts tts = engine(getApplicationContext());
     String text = request.getCharSequenceText() == null ? request.getText() : request.getCharSequenceText().toString();
-    if (tts == null || text == null)
+    if (text == null)
     {
       callback.error();
       return;
@@ -161,7 +160,18 @@ public final class MotoTtsService extends TextToSpeechService
     GeneratedAudio audio;
     synchronized (sLock)
     {
+      OfflineTts tts = engine(getApplicationContext());
+      if (tts == null)
+      {
+        callback.error();
+        return;
+      }
       audio = tts.generate(text, 0, speed);
+    }
+    if (audio == null)
+    {
+      callback.error();
+      return;
     }
     if (mStopped)
       return;

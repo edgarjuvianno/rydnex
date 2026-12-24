@@ -169,6 +169,27 @@ public final class MotoLinkServer
   private id.moto.link.protocol.Gpx.Trip mPendingTrip;
   @Nullable
   private MotoTripPlans.Plan mPendingPlan;
+  private static final int MAX_PENDING_NOTIFS = 30;
+
+  private static final class PendingNotifEvent
+  {
+    @Nullable final Messages.Notif notif;
+    @Nullable final String removedId;
+
+    PendingNotifEvent(@NonNull Messages.Notif notif)
+    {
+      this.notif = notif;
+      this.removedId = null;
+    }
+
+    PendingNotifEvent(@NonNull String removedId)
+    {
+      this.notif = null;
+      this.removedId = removedId;
+    }
+  }
+
+  private final ArrayDeque<PendingNotifEvent> mPendingNotifs = new ArrayDeque<>();
   private final ArrayDeque<String> mPlaceIds = new ArrayDeque<>();
   private final Set<String> mRequestedIcons = new HashSet<>();
   private boolean mStarted;
@@ -274,9 +295,20 @@ public final class MotoLinkServer
     {
       int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
       if (state == BluetoothAdapter.STATE_ON)
+      {
         mHandler.postDelayed(MotoLinkServer.this::open, ADAPTER_SETTLE_MS);
+        changed();
+      }
       else if (state == BluetoothAdapter.STATE_TURNING_OFF || state == BluetoothAdapter.STATE_OFF)
+      {
+        boolean wasLinked = mPhone != null;
+        mPhoneBattery = -1;
+        mPhoneSignal = -1;
+        mPhoneNet = "";
         close();
+        if (!wasLinked)
+          changed();
+      }
     }
   };
 
@@ -643,6 +675,18 @@ public final class MotoLinkServer
   public void setPhoneListener(@Nullable PhoneListener listener)
   {
     mPhoneListener = listener;
+    if (listener != null && !mPendingNotifs.isEmpty())
+    {
+      List<PendingNotifEvent> queued = new ArrayList<>(mPendingNotifs);
+      mPendingNotifs.clear();
+      for (PendingNotifEvent ev : queued)
+      {
+        if (ev.notif != null)
+          listener.onPhoneNotification(ev.notif);
+        else if (ev.removedId != null)
+          listener.onPhoneNotificationRemoved(ev.removedId);
+      }
+    }
     Messages.Place place = mPendingPlace;
     if (listener != null && place != null)
     {
@@ -746,14 +790,14 @@ public final class MotoLinkServer
     mStarted = true;
     mHidLink.start();
     mHandler.postDelayed(mBikePosTick, BIKE_POS_MS);
-    ContextCompat.registerReceiver(mContext, mAdapterReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-                                   ContextCompat.RECEIVER_NOT_EXPORTED);
     Intent battery =
         ContextCompat.registerReceiver(mContext, mBatteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
                                        ContextCompat.RECEIVER_NOT_EXPORTED);
     if (battery != null)
       mBatteryReceiver.onReceive(mContext, battery);
     ContextCompat.registerReceiver(mContext, mBondReceiver, new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                                   ContextCompat.RECEIVER_NOT_EXPORTED);
+    ContextCompat.registerReceiver(mContext, mAdapterReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
                                    ContextCompat.RECEIVER_NOT_EXPORTED);
     open();
   }
@@ -763,9 +807,9 @@ public final class MotoLinkServer
     if (!mStarted)
       return;
     mStarted = false;
-    mContext.unregisterReceiver(mAdapterReceiver);
     mContext.unregisterReceiver(mBatteryReceiver);
     mContext.unregisterReceiver(mBondReceiver);
+    mContext.unregisterReceiver(mAdapterReceiver);
     mHidLink.stop();
     mHandler.removeCallbacks(mBikePosTick);
     close();
@@ -781,9 +825,15 @@ public final class MotoLinkServer
     return pairedAddress() != null;
   }
 
+  public boolean isBluetoothEnabled()
+  {
+    BluetoothAdapter adapter = adapter();
+    return adapter != null && adapter.isEnabled();
+  }
+
   public boolean isLinked()
   {
-    return mPhone != null;
+    return mStarted && mPhone != null && isBluetoothEnabled();
   }
 
   @Nullable
@@ -998,6 +1048,8 @@ public final class MotoLinkServer
   {
     if (mServer != null || !mStarted)
       return;
+    mHandler.removeCallbacks(mBikePosTick);
+    mHandler.postDelayed(mBikePosTick, BIKE_POS_MS);
     BluetoothManager manager = (BluetoothManager) mContext.getSystemService(Context.BLUETOOTH_SERVICE);
     BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
     if (adapter == null || !adapter.isEnabled())
@@ -1073,7 +1125,7 @@ public final class MotoLinkServer
 
   private void close()
   {
-    mHandler.removeCallbacksAndMessages(null);
+    mHandler.removeCallbacks(mPairingTimeout);
     if (mPairingUntil > 0)
       mHandler.postDelayed(mPairingTimeout, pairingRemainingMs());
     stopAdvertising();
@@ -1103,7 +1155,10 @@ public final class MotoLinkServer
     mPhone = null;
     mPhoneMinor = 0;
     if (wasLinked)
+    {
+      mPendingNotifs.clear();
       changed();
+    }
   }
 
   private boolean shouldAdvertise()
@@ -1213,6 +1268,7 @@ public final class MotoLinkServer
       mPhoneBattery = -1;
       mPhoneSignal = -1;
       mPhoneNet = "";
+      mPendingNotifs.clear();
       if (mFinding)
       {
         mFinding = false;
@@ -1326,11 +1382,28 @@ public final class MotoLinkServer
         Messages.Notif n = Messages.parseNotif(m);
         if (mPhoneListener != null)
           mPhoneListener.onPhoneNotification(n);
+        else
+        {
+          mPendingNotifs.removeIf(ev -> ev.notif != null && n.id.equals(ev.notif.id));
+          while (mPendingNotifs.size() >= MAX_PENDING_NOTIFS)
+            mPendingNotifs.removeFirst();
+          mPendingNotifs.addLast(new PendingNotifEvent(n));
+        }
         break;
       case Protocol.NOTIF_REMOVED:
         String id = Messages.parseNotifRemoved(m);
         if (mPhoneListener != null)
           mPhoneListener.onPhoneNotificationRemoved(id);
+        else
+        {
+          boolean removedQueued = mPendingNotifs.removeIf(ev -> ev.notif != null && id.equals(ev.notif.id));
+          if (!removedQueued)
+          {
+            while (mPendingNotifs.size() >= MAX_PENDING_NOTIFS)
+              mPendingNotifs.removeFirst();
+            mPendingNotifs.addLast(new PendingNotifEvent(id));
+          }
+        }
         break;
       case Protocol.CALL:
         Messages.Call call = Messages.parseCall(m);

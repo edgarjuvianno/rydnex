@@ -94,7 +94,7 @@ final class MapPreview extends FrameLayout
   {
     MapLibre.getInstance(context.getApplicationContext());
 
-    int bgColor = backdrop != 0 ? backdrop : (mDark ? DARK_BG : LIGHT_BG);
+    int bgColor = backdrop != 0 ? backdrop : LIGHT_BG;
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(bgColor);
     bg.setCornerRadius(dp(16));
@@ -121,8 +121,8 @@ final class MapPreview extends FrameLayout
 
     String styleJson = readAsset(
         context,
-        "mapstyle/" + (mDark ? "rydnex-dark.json" : "rydnex-light.json"),
-        mDark);
+        "mapstyle/rydnex-light.json",
+        false);
 
     mapView.getMapAsync(new OnMapReadyCallback()
     {
@@ -143,7 +143,7 @@ final class MapPreview extends FrameLayout
         ui.setLogoEnabled(false);
         ui.setAttributionEnabled(false);
 
-        int casing = casingColor(mDark);
+        int casing = Color.WHITE;
         Style.Builder builder = new Style.Builder().fromJson(styleJson);
 
         if (mTrip != null && mTrip.line != null && mTrip.line.length >= 4)

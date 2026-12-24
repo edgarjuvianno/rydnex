@@ -112,6 +112,8 @@ public final class SqlitePoiSearch
   /// Closes all open SQLite handles so map pack files can be swapped safely.
   public void closeAll()
   {
+    if (!sLibLoaded)
+      return;
     mLock.writeLock().lock();
     try
     {
@@ -126,9 +128,10 @@ public final class SqlitePoiSearch
 
   private void closeHandlesLocked()
   {
-    for (PackHandle h : mHandles)
-      nativeClose(h.handle);
+    List<PackHandle> snapshot = new ArrayList<>(mHandles);
     mHandles.clear();
+    for (PackHandle h : snapshot)
+      nativeClose(h.handle);
   }
 
   <T> T withHandles(@NonNull HandleVisitor<T> visitor)

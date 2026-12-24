@@ -137,16 +137,19 @@ public final class IslandPackManager
       }
 
       long[] stats = {0L, 0L}; // [freedBytes, deletedCount]
+      boolean[] allOk = {true};
       for (File root : roots)
       {
         if (root == null || !root.isDirectory())
           continue;
-        sweepLegacyDir(root, stats, true);
+        String rootBase = root.getCanonicalPath() + File.separator;
+        sweepLegacyDir(root, rootBase, stats, allOk, true);
       }
 
       Log.i(TAG, "legacy OM map cleanup freed " + (stats[0] / (1024 * 1024))
-                 + " MB (" + stats[1] + " files)");
-      prefs.edit().putBoolean("legacy_om_purged", true).apply();
+                 + " MB (" + stats[1] + " files, complete=" + allOk[0] + ")");
+      if (allOk[0])
+        prefs.edit().putBoolean("legacy_om_purged", true).apply();
     }
     catch (Exception e)
     {
@@ -154,34 +157,51 @@ public final class IslandPackManager
     }
   }
 
-  private static void sweepLegacyDir(@NonNull File dir, @NonNull long[] stats, boolean recurseVersionDirs)
+  private static void sweepLegacyDir(@NonNull File dir, @NonNull String rootBase, @NonNull long[] stats,
+                                     @NonNull boolean[] allOk, boolean recurseVersionDirs)
   {
     File[] entries = dir.listFiles();
     if (entries == null)
       return;
     for (File f : entries)
     {
-      String name = f.getName();
-      if (f.isDirectory())
+      try
       {
-        if (recurseVersionDirs && name.matches("\\d{6}"))
+        if (Files.isSymbolicLink(f.toPath()))
+          continue;
+        String canonical = f.getCanonicalPath();
+        if (!canonical.startsWith(rootBase))
+          continue;
+        String name = f.getName();
+        if (f.isDirectory())
         {
-          sweepLegacyDir(f, stats, false);
-          String[] remaining = f.list();
-          if (remaining != null && remaining.length == 0)
-            //noinspection ResultOfMethodCallIgnored
-            f.delete();
+          if (recurseVersionDirs && name.matches("\\d{6}"))
+          {
+            sweepLegacyDir(f, rootBase, stats, allOk, false);
+            String[] remaining = f.list();
+            if (remaining != null && remaining.length == 0)
+              //noinspection ResultOfMethodCallIgnored
+              f.delete();
+          }
+          continue;
         }
-        continue;
+        if (f.isFile() && isLegacyOmFile(name))
+        {
+          long len = f.length();
+          if (f.delete())
+          {
+            stats[0] += len;
+            stats[1] += 1;
+          }
+          else
+          {
+            allOk[0] = false;
+          }
+        }
       }
-      if (f.isFile() && isLegacyOmFile(name))
+      catch (Exception e)
       {
-        long len = f.length();
-        if (f.delete())
-        {
-          stats[0] += len;
-          stats[1] += 1;
-        }
+        allOk[0] = false;
       }
     }
   }

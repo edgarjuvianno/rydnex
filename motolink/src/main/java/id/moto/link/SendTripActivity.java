@@ -236,7 +236,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     name.setTypeface(Fonts.condensedBold(this));
     card.addView(name);
     card.addView(text(summary(), 15, false, mDim));
-    MapPreview shape = new MapPreview(this, mTrip, mDark ? 0xFF1C2A3A : 0xFFC9D3DD, mAccent, mOk, mDark);
+    MapPreview shape = new MapPreview(this, mTrip, 0xFFE8EEF5, mAccent, mOk, mDark);
     LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(200));
     slp.topMargin = dp(10);
     card.addView(shape, slp);

@@ -366,14 +366,7 @@ public final class RouteLayerRenderer
     LatLngBounds.Builder b = new LatLngBounds.Builder();
     for (ValhallaOfflineRouter.LatLon p : shape)
       b.include(new LatLng(p.lat, p.lon));
-    try
-    {
-      mMap.animateCamera(CameraUpdateFactory.newLatLngBounds(
-          b.build(), mPadLeft + 80, mPadTop + 80, mPadRight + 80, mPadBottom + 80));
-    }
-    catch (Exception ignored)
-    {
-    }
+    fitBounds(b.build());
   }
 
   private void fitToRoutes()
@@ -388,10 +381,16 @@ public final class RouteLayerRenderer
       }
     if (n < 2)
       return;
+    fitBounds(b.build());
+  }
+
+  private void fitBounds(@NonNull LatLngBounds bounds)
+  {
     try
     {
+      int pad = 64;
       mMap.animateCamera(CameraUpdateFactory.newLatLngBounds(
-          b.build(), mPadLeft + 80, mPadTop + 80, mPadRight + 80, mPadBottom + 80));
+          bounds, mPadLeft + pad, mPadTop + pad, mPadRight + pad, mPadBottom + pad));
     }
     catch (Exception ignored)
     {

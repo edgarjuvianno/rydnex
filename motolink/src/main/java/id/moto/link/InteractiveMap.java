@@ -182,7 +182,7 @@ final class InteractiveMap
       Context ctx = getActivity();
       int surface = dark ? 0xFF1F252D : 0xFFFFFFFF;
       int text = dark ? 0xFFF2F4F7 : 0xFF171B21;
-      int casing = casingColor(dark);
+      int casing = Color.WHITE;
 
       LinearLayout root = new LinearLayout(ctx);
       root.setOrientation(LinearLayout.VERTICAL);
@@ -224,6 +224,7 @@ final class InteractiveMap
       root.addView(head);
 
       mMapView = new MapView(ctx);
+      mMapView.setBackgroundColor(LIGHT_BG);
       mMapView.onCreate(savedInstanceState);
       root.addView(mMapView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -232,7 +233,7 @@ final class InteractiveMap
       int pin = a.getInt("pin");
       int startColor = a.getInt("startColor", DEFAULT_START);
       int endColor = a.getInt("endColor", pin != 0 ? pin : VIA);
-      String styleJson = readAsset(ctx, "mapstyle/" + (dark ? "rydnex-dark.json" : "rydnex-light.json"), dark);
+      String styleJson = readAsset(ctx, "mapstyle/rydnex-light.json", false);
       mMapView.getMapAsync(new OnMapReadyCallback() {
         @Override
         public void onMapReady(MapLibreMap map)

@@ -149,8 +149,6 @@ final class LinkUpdater
       Release universal = byAbi.get("universal");
       if (universal != null)
         return universal;
-      if (!byAbi.isEmpty())
-        return byAbi.values().iterator().next();
     }
     return null;
   }

@@ -23,6 +23,7 @@ public final class MotoTtsController
   private boolean mTriedFallback;
   private int mSpoken;
   private long mSerial;
+  private long mGen;
 
   public MotoTtsController(@NonNull Context context)
   {
@@ -31,16 +32,24 @@ public final class MotoTtsController
     init(piper ? mContext.getPackageName() : null);
   }
 
-  private void init(String engine)
+  private synchronized void init(String engine)
   {
+    if (mTts != null)
+    {
+      try { mTts.stop(); mTts.shutdown(); } catch (Exception ignored) {}
+      mTts = null;
+    }
     mUsingPiper = engine != null;
     mReady = false;
-    TextToSpeech.OnInitListener l = status -> onInit(status);
+    final long gen = ++mGen;
+    TextToSpeech.OnInitListener l = status -> onInit(status, gen);
     mTts = engine != null ? new TextToSpeech(mContext, l, engine) : new TextToSpeech(mContext, l);
   }
 
-  private synchronized void onInit(int status)
+  private synchronized void onInit(int status, long gen)
   {
+    if (gen != mGen || mTts == null)
+      return;
     if (status != TextToSpeech.SUCCESS)
     {
       Log.w(TAG, "TTS init failed (piper=" + mUsingPiper + ")");
@@ -110,6 +119,7 @@ public final class MotoTtsController
   {
     mPending.clear();
     mReady = false;
+    mGen++;
     if (mTts != null)
     {
       mTts.stop();

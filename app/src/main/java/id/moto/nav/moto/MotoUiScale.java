@@ -2,18 +2,17 @@ package id.moto.nav.moto;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.util.DisplayMetrics;
 import androidx.annotation.NonNull;
 
-/// Responsive cockpit scaling relative to the 823x387dp reference display.
-/// Layout geometry (dp) stays conservative so panels never overflow, while typography (sp)
-/// scales dynamically on high-resolution displays (e.g. ~1.17x on 2340x1080).
+/// Proportional cockpit scaling relative to the 823x387dp reference head-unit display (1.00f on Asus).
+/// Both dp and sp share the exact same scale factor, and sp normalizes OS fontScale >= 1f so text and
+/// layout bounds never diverge.
 public final class MotoUiScale
 {
   private static final float REF_W_DP = 823f;
   private static final float REF_H_DP = 387f;
-  private static final float MIN_SCALE = 0.95f;
-  private static final float MAX_SCALE = 1.45f;
+  private static final float MIN_SCALE = 0.80f;
+  private static final float MAX_SCALE = 1.35f;
 
   private MotoUiScale() {}
 
@@ -28,11 +27,7 @@ public final class MotoUiScale
 
   public static float textScale(@NonNull Context context)
   {
-    Configuration cfg = context.getResources().getConfiguration();
-    DisplayMetrics dm = context.getResources().getDisplayMetrics();
-    float wDp = cfg.screenWidthDp > 0 ? cfg.screenWidthDp : REF_W_DP;
-    float minSidePx = Math.min(dm.widthPixels, dm.heightPixels);
-    return Math.max(scale(context), Math.min(1.30f, Math.max(wDp / 770f, minSidePx / 920f)));
+    return scale(context);
   }
 
   public static int dp(@NonNull Context context, float v)
@@ -42,6 +37,17 @@ public final class MotoUiScale
 
   public static float sp(@NonNull Context context, float v)
   {
-    return v * textScale(context);
+    Configuration cfg = context.getResources().getConfiguration();
+    float fontScale = cfg.fontScale;
+    if (!(fontScale > 0f))
+      fontScale = 1f;
+    return v * scale(context) / fontScale;
+  }
+
+  /// Autosize floor: the effective sp value for {@code v} sp (10sp by default at call sites),
+  /// so autosize never drops below a legible 10sp effective size.
+  public static float minSp(@NonNull Context context, float v)
+  {
+    return sp(context, v);
   }
 }

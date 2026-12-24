@@ -82,6 +82,68 @@ public final class NotifListener extends NotificationListenerService
     return flat != null && flat.contains(new ComponentName(context, NotifListener.class).flattenToString());
   }
 
+  /// Pushes active phone notifications (and any ringing call) as soon as the BLE link comes up.
+  static void syncActive()
+  {
+    NotifListener l = sInstance;
+    if (l == null)
+      return;
+    l.mHandler.post(l::doSyncActive);
+  }
+
+  private void doSyncActive()
+  {
+    if (!LinkService.isLinked() || !Features.isOn(this, Features.FORWARD))
+      return;
+    StatusBarNotification[] active;
+    RankingMap rankings;
+    try
+    {
+      active = getActiveNotifications();
+      rankings = getCurrentRanking();
+    }
+    catch (RuntimeException e)
+    {
+      return;
+    }
+    java.util.Set<String> prevKeys = new java.util.HashSet<>(mSent.keySet());
+    mSent.clear();
+    mRingingKey = null;
+    java.util.Set<String> nextKeys = new java.util.HashSet<>();
+    java.util.List<StatusBarNotification> list = new java.util.ArrayList<>();
+    if (active != null && active.length > 0)
+    {
+      java.util.Arrays.sort(active, java.util.Comparator.comparingLong(StatusBarNotification::getPostTime));
+      int start = Math.max(0, active.length - 10);
+      for (int i = start; i < active.length; i++)
+      {
+        list.add(active[i]);
+        nextKeys.add(active[i].getKey());
+      }
+    }
+    for (String oldKey : prevKeys)
+    {
+      if (!nextKeys.contains(oldKey))
+        LinkService.forward(Messages.notifRemoved(oldKey));
+    }
+    for (int i = 0; i < list.size(); i++)
+    {
+      final StatusBarNotification sbn = list.get(i);
+      mHandler.postDelayed(() -> {
+        if (!LinkService.isLinked() || !Features.isOn(this, Features.FORWARD))
+          return;
+        try
+        {
+          onPosted(sbn, rankings, false);
+        }
+        catch (RuntimeException e)
+        {
+          Log.w(TAG, "Skipping active notification from " + sbn.getPackageName(), e);
+        }
+      }, i * 40L);
+    }
+  }
+
   @Override
   public void onCreate()
   {
@@ -122,6 +184,7 @@ public final class NotifListener extends NotificationListenerService
       if (!pkg.equals(getPackageName()) && sbn.getUser().equals(Process.myUserHandle()) && !isCall(n) && isMessage(n))
         mPrefs.markSeen(pkg);
     }
+    syncActive();
   }
 
   @Override
@@ -160,6 +223,11 @@ public final class NotifListener extends NotificationListenerService
 
   private void onPosted(StatusBarNotification sbn, RankingMap rankings)
   {
+    onPosted(sbn, rankings, true);
+  }
+
+  private void onPosted(StatusBarNotification sbn, RankingMap rankings, boolean throttleBurst)
+  {
     String pkg = sbn.getPackageName();
     if (pkg.equals(getPackageName()) || !sbn.getUser().equals(Process.myUserHandle()))
       return;
@@ -191,7 +259,7 @@ public final class NotifListener extends NotificationListenerService
     String digest = title + '\n' + text;
     if (digest.equals(mSent.get(key)))
       return;
-    if (!mBurst.allow(pkg, System.currentTimeMillis()))
+    if (throttleBurst && !mBurst.allow(pkg, System.currentTimeMillis()))
     {
       // The first held one schedules the summary; later ones just add to the count.
       if (mBurstPending.add(pkg))

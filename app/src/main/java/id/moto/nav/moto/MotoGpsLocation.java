@@ -29,6 +29,7 @@ public final class MotoGpsLocation implements LocationListener
   private static volatile boolean sSimActive;
   private static volatile long sLastGpsFixElapsedMs;
   private static MotoGpsLocation sInstance;
+  @Nullable private static Context sAppContext;
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
   private static final CopyOnWriteArrayList<Listener> LISTENERS = new CopyOnWriteArrayList<>();
 
@@ -37,11 +38,15 @@ public final class MotoGpsLocation implements LocationListener
   public static void addListener(@NonNull Listener listener)
   {
     LISTENERS.addIfAbsent(listener);
+    if (sAppContext != null && !sActive)
+      resumeInForeground(sAppContext);
   }
 
   public static void removeListener(@NonNull Listener listener)
   {
     LISTENERS.remove(listener);
+    if (LISTENERS.isEmpty() && sAppContext != null)
+      stop(sAppContext);
   }
 
   public static void updateLast(@NonNull Location location)
@@ -64,6 +69,7 @@ public final class MotoGpsLocation implements LocationListener
   @Nullable
   public static Location get(@NonNull Context context)
   {
+    sAppContext = context.getApplicationContext();
     Location last = sLast;
     if (last != null)
       return last;
@@ -92,6 +98,7 @@ public final class MotoGpsLocation implements LocationListener
 
   public static void resumeInForeground(@NonNull Context context)
   {
+    sAppContext = context.getApplicationContext();
     LocationManager lm = manager(context);
     if (lm == null || sActive)
       return;

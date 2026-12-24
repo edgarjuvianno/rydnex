@@ -133,6 +133,13 @@ public final class MotoIgnitionService extends Service
       cancelShutdown(context);
   }
 
+  public static void startFromBoot(@NonNull Context context)
+  {
+    if (!isEnabled(context))
+      return;
+    startService(context.getApplicationContext());
+  }
+
   public static void start(@NonNull Context context)
   {
     if (!isEnabled(context))
@@ -177,16 +184,22 @@ public final class MotoIgnitionService extends Service
     IntentFilter filter = new IntentFilter();
     filter.addAction(Intent.ACTION_POWER_CONNECTED);
     filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
-    ContextCompat.registerReceiver(this, mPowerReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+    ContextCompat.registerReceiver(this, mPowerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
     IntentFilter bt = new IntentFilter();
     bt.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
     bt.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
     bt.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
-    ContextCompat.registerReceiver(this, mBluetoothReceiver, bt, ContextCompat.RECEIVER_EXPORTED);
+    ContextCompat.registerReceiver(this, mBluetoothReceiver, bt, ContextCompat.RECEIVER_NOT_EXPORTED);
     if (isPlugged(this))
       watchBluetoothIdle(this);
     Log.i(TAG, "Ignition service started");
-    MotoRoot.run("id -u");
+    MotoRoot.check(granted -> {
+      if (!granted)
+      {
+        Log.w(TAG, "Root unavailable; stopping ignition service");
+        stopSelf();
+      }
+    });
   }
 
   @Override

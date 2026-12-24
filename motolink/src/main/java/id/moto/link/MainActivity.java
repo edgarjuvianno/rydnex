@@ -431,7 +431,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
     coords.setTypeface(Fonts.mono(this));
     coords.setPadding(0, dp(8), 0, dp(12));
     mShare.addView(coords);
-    MapPreview map = new MapPreview(this, r.lat, r.lon, mDark ? 0xFF1C2A3A : 0xFFC9D3DD, mAccent, mDark);
+    MapPreview map = new MapPreview(this, r.lat, r.lon, 0xFFE8EEF5, mAccent, mDark);
     LinearLayout.LayoutParams mapLp = fill(0);
     mapLp.height = dp(170);
     mapLp.bottomMargin = dp(14);
@@ -849,7 +849,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
     }
     if (stale)
       addStaleLine();
-    MapPreview map = new MapPreview(this, pos.lat, pos.lon, mDark ? 0xFF1C2A3A : 0xFFC9D3DD, mAccent, mDark);
+    MapPreview map = new MapPreview(this, pos.lat, pos.lon, 0xFFE8EEF5, mAccent, mDark);
     LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150));
     mlp.topMargin = dp(8);
     mBike.addView(map, mlp);

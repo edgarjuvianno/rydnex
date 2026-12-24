@@ -43,6 +43,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import id.moto.nav.BuildConfig;
 import id.moto.nav.engine.packs.IslandPackManager;
+import id.moto.nav.engine.util.SolarCalculator;
 import id.moto.nav.engine.packs.PackManifest;
 import java.io.BufferedReader;
 import java.io.File;
@@ -495,6 +496,12 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   protected void onResume()
   {
     super.onResume();
+    if (mColors != null && mColors.dark != MotoThemeSwitcher.isDark())
+    {
+      getIntent().putExtra("settings_page", mPage);
+      recreate();
+      return;
+    }
     WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     bars.hide(WindowInsetsCompat.Type.systemBars());
@@ -723,7 +730,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     if (installed)
       return button(MotoI18n.t("Use"), false, v -> use.run());
     TextView btn = button(MotoI18n.t("Download · ") + size, false, v -> download.run());
-    btn.setTextSize(13);
+    btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(this, 13));
     btn.setPadding(dp(12), dp(8), dp(12), dp(8));
     return btn;
   }
@@ -953,7 +960,26 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       t.setGravity(Gravity.CENTER);
       t.setBackground(on ? MotoColors.rounded(mColors.accent, dp(12)) : null);
       t.setOnClickListener(v -> {
-        getSharedPreferences("moto", Context.MODE_PRIVATE).edit().putString("forced_theme", m[0]).apply();
+        String chosen = m[0];
+        getSharedPreferences("moto", Context.MODE_PRIVATE).edit().putString("forced_theme", chosen).apply();
+        boolean wantDark;
+        if ("dark".equals(chosen))
+          wantDark = true;
+        else if ("light".equals(chosen))
+          wantDark = false;
+        else
+        {
+          double[] ll = MotoThemeSwitcher.resolveThemeLocation(this);
+          wantDark = !SolarCalculator.isDayTime(ll[0], ll[1], System.currentTimeMillis() / 1000L);
+        }
+        MotoThemeSwitcher.setMotoDark(wantDark);
+        MotoBar.syncTheme();
+        if (mColors.dark != wantDark)
+        {
+          getIntent().putExtra("settings_page", mPage);
+          recreate();
+          return;
+        }
         renderTheme();
       });
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1f);
@@ -1196,7 +1222,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     mBackupTotal.setPadding(0, 0, dp(8), 0);
     head.addView(mBackupTotal);
     mClearBackup = button(MotoI18n.t("Clear backup"), false, v -> confirmClearBackup());
-    mClearBackup.setTextSize(13);
+    mClearBackup.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(this, 13));
     mClearBackup.setPadding(dp(12), 0, dp(12), 0);
     head.addView(mClearBackup, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
     LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2040,7 +2066,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   {
     LinearLayout c = column();
     c.setPadding(dp(14), dp(10), dp(14), dp(10));
-    c.setBackground(MotoColors.rounded(mColors.card, dp(20)));
+    c.setBackground(MotoColors.hudSolidSurface(this, mColors, 20));
     LinearLayout.LayoutParams lp =
         new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     lp.setMargins(dp(4), dp(4), dp(4), dp(8));

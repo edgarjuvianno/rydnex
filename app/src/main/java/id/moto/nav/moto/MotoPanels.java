@@ -82,7 +82,7 @@ final class MotoPanels implements MotoSearchListener
   private static final int ROW_DP = 44;
   // Via points: small blue dots, unlike the red stops.
   private static final int VIA_COLOR = 0xFF2F6BEB;
-  private static final int BUTTON_DP = 52;
+  private static final int BUTTON_DP = 48;
 
   private final MotoMainActivity mActivity;
   private final Host mHost;
@@ -189,6 +189,8 @@ final class MotoPanels implements MotoSearchListener
     mHost = host;
     mRoot = new FrameLayout(activity);
     mRoot.setClickable(true);
+    mRoot.setElevation(dp(8));
+    MotoColors.applyRoundOutline(mRoot, 22);
     mRoot.setVisibility(View.GONE);
     mPopup = new FrameLayout(activity);
     mPopup.setVisibility(View.GONE);
@@ -327,6 +329,11 @@ final class MotoPanels implements MotoSearchListener
       renderPopup();
   }
 
+  void restyle()
+  {
+    render();
+  }
+
   boolean back()
   {
     switch (mMode)
@@ -354,6 +361,12 @@ final class MotoPanels implements MotoSearchListener
         backToStopResults();
       else
         closeExplicit();
+      return true;
+    }
+    case ROUTE ->
+    {
+      mPreview = null;
+      MotoRoutingController.get().cancel();
       return true;
     }
     default ->
@@ -435,7 +448,7 @@ final class MotoPanels implements MotoSearchListener
   {
     mRoot.removeAllViews();
     MotoColors c = mHost.colors();
-    mRoot.setBackgroundColor(c.card);
+    mRoot.setBackground(MotoColors.hudSurface(mActivity, c, 22));
     updatePins();
     renderPopup();
     renderHeader();
@@ -528,6 +541,7 @@ final class MotoPanels implements MotoSearchListener
     android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
         android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
         dark ? new int[] {0xFF3B4A72, 0xFF2A3350} : new int[] {0xFF3F78C4, 0xFF6E9BD6});
+    bg.setCornerRadius(dp(22));
     mRoot.setBackground(bg);
     LinearLayout col = column();
     LinearLayout head = new LinearLayout(mActivity);
@@ -1615,7 +1629,7 @@ final class MotoPanels implements MotoSearchListener
     row.addView(save, svp);
     TextView ride = button(join == null ? MotoI18n.t("Ride now") : MotoI18n.t("Join route"), true);
     ride.setOnClickListener(v -> saveImport(true));
-    row.addView(ride, new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 2.1f));
+    row.addView(ride, new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 1.45f));
     LinearLayout.LayoutParams rlp =
         new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     rlp.topMargin = dp(10);
@@ -2678,7 +2692,7 @@ final class MotoPanels implements MotoSearchListener
     LinearLayout card = new LinearLayout(mActivity);
     card.setOrientation(LinearLayout.VERTICAL);
     card.setPadding(dp(14), dp(12), dp(14), dp(12));
-    card.setBackground(MotoColors.rounded(c.card, dp(16)));
+    card.setBackground(MotoColors.hudSolidSurface(mActivity, c, 16));
     card.setElevation(dp(8));
     card.setClickable(true);
     TextView t = text(BODY_SP, true, c.text);
@@ -2742,7 +2756,7 @@ final class MotoPanels implements MotoSearchListener
       doSave.run();
       return true;
     });
-    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(40), 2f);
+    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(40), 1.45f);
     slp.leftMargin = dp(8);
     buttons.addView(save, slp);
     LinearLayout.LayoutParams blp =
@@ -2768,7 +2782,7 @@ final class MotoPanels implements MotoSearchListener
       TextView hint = text(BODY_SP - 1, false, c.textDim);
       hint.setText(MotoI18n.t("Search a destination or tap the map"));
       hint.setPadding(dp(14), dp(8), dp(14), dp(8));
-      hint.setBackground(MotoColors.rounded(c.card, dp(14)));
+      hint.setBackground(MotoColors.hudSurface(mActivity, c, 14));
       hint.setElevation(dp(4));
       FrameLayout.LayoutParams hlp =
           new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2783,7 +2797,7 @@ final class MotoPanels implements MotoSearchListener
     chip.setOrientation(LinearLayout.HORIZONTAL);
     chip.setGravity(Gravity.CENTER_VERTICAL);
     chip.setPadding(dp(12), dp(8), dp(14), dp(8));
-    chip.setBackground(MotoColors.rounded(c.card, dp(14)));
+    chip.setBackground(MotoColors.hudSurface(mActivity, c, 14));
     chip.setElevation(dp(4));
     MotoRoutingInfo info = rc.isBuilt() ? rc.getCachedRoutingInfo() : null;
     MotoTripPlans.SavedRoute saved = previewRoute();
@@ -2829,7 +2843,7 @@ final class MotoPanels implements MotoSearchListener
     LinearLayout card = new LinearLayout(mActivity);
     card.setOrientation(LinearLayout.VERTICAL);
     card.setPadding(dp(14), dp(12), dp(14), dp(12));
-    card.setBackground(MotoColors.rounded(c.card, dp(16)));
+    card.setBackground(MotoColors.hudSolidSurface(mActivity, c, 16));
     card.setElevation(dp(8));
     card.setClickable(true);
     TextView t = text(BODY_SP, true, c.text);
@@ -2940,10 +2954,18 @@ final class MotoPanels implements MotoSearchListener
   private TextView pill(@NonNull String label, boolean primary)
   {
     MotoColors c = mHost.colors();
-    TextView b = text(15, true, primary ? c.onAccent : c.text);
+    TextView b = text(14, true, primary ? c.onAccent : c.text);
     b.setText(label);
+    b.setSingleLine(false);
+    b.setMaxLines(1);
+    b.setHorizontallyScrolling(false);
+    b.setEllipsize(TextUtils.TruncateAt.END);
+    int minSp = Math.max(8, Math.round(MotoUiScale.sp(mActivity, 10f)));
+    int maxSp = Math.max(minSp + 1, Math.round(MotoUiScale.sp(mActivity, 14f)));
+    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+        b, minSp, maxSp, 1, TypedValue.COMPLEX_UNIT_SP);
     b.setGravity(Gravity.CENTER);
-    b.setPadding(dp(16), 0, dp(16), 0);
+    b.setPadding(dp(12), 0, dp(12), 0);
     b.setBackground(MotoColors.rounded(primary ? c.accent : c.surfaceHigh, dp(12)));
     return b;
   }
@@ -3057,26 +3079,7 @@ final class MotoPanels implements MotoSearchListener
     boolean navigating = rc.isNavigating();
     boolean planning = rc.isPlanning() || navigating;
     final String placeTitle = title;
-    LinearLayout buttons = new LinearLayout(mActivity);
-    buttons.setOrientation(LinearLayout.HORIZONTAL);
-    if (!navigating)
-    {
-      TextView save = button(MotoI18n.t("☆ Save"), false);
-      save.setPadding(dp(6), 0, dp(6), 0);
-      save.setOnClickListener(v -> mHost.savePlace(placeTitle, p.getLat(), p.getLon()));
-      buttons.addView(save, new LinearLayout.LayoutParams(0, dp(BUTTON_DP), planning ? 1f : 0.9f));
-    }
-    if (!planning)
-    {
-      TextView plan = button("+ " + MotoI18n.t("Plan"), false);
-      plan.setPadding(dp(6), 0, dp(6), 0);
-      plan.setOnClickListener(v -> planTripTo(p, placeTitle));
-      LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 0.9f);
-      plp.leftMargin = dp(6);
-      buttons.addView(plan, plp);
-    }
-    TextView go = button(planning ? MotoI18n.t("Add stop") : MotoI18n.t("Start"), true);
-    go.setOnClickListener(v -> {
+    Runnable doGo = () -> {
       mFromSearch = false;
       mExplicit = Mode.NONE;
       mPickStop = false;
@@ -3090,16 +3093,57 @@ final class MotoPanels implements MotoSearchListener
       }
       else
         mActivity.startLocationToPoint(p);
-    });
-    LinearLayout.LayoutParams glp =
-        new LinearLayout.LayoutParams(0, dp(BUTTON_DP), navigating ? 1f : (planning ? 2.1f : 1.95f));
-    if (!navigating)
-      glp.leftMargin = dp(planning ? 8 : 6);
-    buttons.addView(go, glp);
-    LinearLayout.LayoutParams blp =
-        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    blp.topMargin = dp(10);
-    col.addView(buttons, blp);
+    };
+    if (!planning && !navigating)
+    {
+      // 3-action Place state: stack [☆ Save | + Plan] (2 cols, dp(44)) above full-width Start (dp(48)).
+      LinearLayout stack = new LinearLayout(mActivity);
+      stack.setOrientation(LinearLayout.VERTICAL);
+      LinearLayout topRow = new LinearLayout(mActivity);
+      topRow.setOrientation(LinearLayout.HORIZONTAL);
+      TextView save = button(MotoI18n.t("☆ Save"), false);
+      save.setOnClickListener(v -> mHost.savePlace(placeTitle, p.getLat(), p.getLon()));
+      topRow.addView(save, new LinearLayout.LayoutParams(0, dp(44), 1f));
+      TextView plan = button("+ " + MotoI18n.t("Plan"), false);
+      plan.setOnClickListener(v -> planTripTo(p, placeTitle));
+      LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+      plp.leftMargin = dp(8);
+      topRow.addView(plan, plp);
+      stack.addView(topRow,
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+      TextView go = button(MotoI18n.t("Start"), true);
+      go.setOnClickListener(v -> doGo.run());
+      LinearLayout.LayoutParams glp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+      glp.topMargin = dp(8);
+      stack.addView(go, glp);
+      LinearLayout.LayoutParams blp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      blp.topMargin = dp(10);
+      col.addView(stack, blp);
+    }
+    else
+    {
+      LinearLayout buttons = new LinearLayout(mActivity);
+      buttons.setOrientation(LinearLayout.HORIZONTAL);
+      if (!navigating)
+      {
+        TextView save = button(MotoI18n.t("☆ Save"), false);
+        save.setOnClickListener(v -> mHost.savePlace(placeTitle, p.getLat(), p.getLon()));
+        buttons.addView(save, new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 1f));
+      }
+      TextView go = button(MotoI18n.t("Add stop"), true);
+      go.setOnClickListener(v -> doGo.run());
+      LinearLayout.LayoutParams glp =
+          new LinearLayout.LayoutParams(0, dp(BUTTON_DP), navigating ? 1f : 1.45f);
+      if (!navigating)
+        glp.leftMargin = dp(8);
+      buttons.addView(go, glp);
+      LinearLayout.LayoutParams blp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      blp.topMargin = dp(10);
+      col.addView(buttons, blp);
+    }
     return col;
   }
 
@@ -3255,7 +3299,7 @@ final class MotoPanels implements MotoSearchListener
       if (MotoRoutingController.get().isBuilt() || previewRoute() != null)
         startNavigation();
     });
-    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 2.1f);
+    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 1.45f);
     slp.leftMargin = dp(8);
     buttons.addView(start, slp);
     LinearLayout.LayoutParams blp =
@@ -3901,13 +3945,23 @@ final class MotoPanels implements MotoSearchListener
   private TextView button(@NonNull String label, boolean primary)
   {
     MotoColors c = mHost.colors();
-    TextView b = text(primary ? 18 : 15, true, primary ? c.onAccent : c.text);
+    int targetSp = primary ? 16 : 14;
+    TextView b = text(targetSp, true, primary ? c.onAccent : c.text);
     b.setText(label);
-    b.setSingleLine(true);
+    b.setSingleLine(false);
+    b.setMaxLines(1);
+    b.setHorizontallyScrolling(false);
     b.setEllipsize(TextUtils.TruncateAt.END);
-    b.setPadding(dp(8), 0, dp(8), 0);
+    int minSp = Math.max(8, Math.round(MotoUiScale.minSp(mActivity, 10f)));
+    int maxSp = Math.max(minSp + 1, Math.round(MotoUiScale.sp(mActivity, targetSp)));
+    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+        b, minSp, maxSp, 1, TypedValue.COMPLEX_UNIT_SP);
+    b.setPadding(dp(10), 0, dp(10), 0);
     b.setGravity(Gravity.CENTER);
-    b.setBackground(MotoColors.rounded(primary ? c.accent : c.surfaceHigh, dp(BUTTON_DP / 2)));
+    android.graphics.drawable.GradientDrawable bg = MotoColors.rounded(primary ? c.accent : c.hudSubtle, dp(16));
+    if (!primary)
+      bg.setStroke(Math.max(1, dp(1)), c.hudStroke);
+    b.setBackground(bg);
     return b;
   }
 

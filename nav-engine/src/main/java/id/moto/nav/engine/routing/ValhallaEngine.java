@@ -3,18 +3,22 @@ package id.moto.nav.engine.routing;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /// JNI bridge to libvalhalla_jni.so (actor_t over a local .valhalla.tar).
 /// Lazy background init; all native calls serialized (single native mutex in C++,
-/// synchronized here as well). nativeClose() releases the mmap before a pack
-/// file is swapped/deleted (closing late risks SIGBUS - blueprint edge case 1).
+/// synchronized here as well). {@link #PACK_LOCK} prevents pack swaps while native
+/// routing/init holds mmap handles.
 public final class ValhallaEngine
 {
   private static final String TAG = "ValhallaEngine";
 
+  public static final ReentrantReadWriteLock PACK_LOCK = new ReentrantReadWriteLock();
+
   private static boolean sLibLoaded;
   private static boolean sLibTried;
   private static boolean sInitialized;
+  @Nullable private static String sConfigJson;
 
   private ValhallaEngine() {}
 
@@ -37,38 +41,82 @@ public final class ValhallaEngine
     return sLibLoaded;
   }
 
-  public static synchronized boolean init(@NonNull String tileExtractTarPath, @NonNull String configJson)
+  public static boolean init(@NonNull String tileExtractTarPath, @NonNull String configJson)
   {
-    if (!sLibLoaded)
+    if (!sLibLoaded || (PACK_LOCK.isWriteLocked() && !PACK_LOCK.isWriteLockedByCurrentThread()))
       return false;
-    if (sInitialized)
-      return true;
+    PACK_LOCK.readLock().lock();
     try
     {
-      sInitialized = nativeInit(tileExtractTarPath, configJson);
-      return sInitialized;
+      synchronized (ValhallaEngine.class)
+      {
+        if (sInitialized && configJson.equals(sConfigJson))
+          return true;
+        if (sInitialized)
+        {
+          try { nativeClose(); } catch (Exception ignored) {}
+          sInitialized = false;
+        }
+        try
+        {
+          sInitialized = nativeInit(tileExtractTarPath, configJson);
+          sConfigJson = sInitialized ? configJson : null;
+          return sInitialized;
+        }
+        catch (Exception e)
+        {
+          Log.e(TAG, "nativeInit failed", e);
+          sConfigJson = null;
+          return false;
+        }
+      }
     }
-    catch (Exception e)
+    finally
     {
-      Log.e(TAG, "nativeInit failed", e);
-      return false;
+      PACK_LOCK.readLock().unlock();
     }
   }
 
   @Nullable
-  public static synchronized String route(@NonNull String requestJson)
+  public static String route(@NonNull String requestJson)
   {
-    if (!sLibLoaded || !sInitialized)
+    if (!sLibLoaded || (PACK_LOCK.isWriteLocked() && !PACK_LOCK.isWriteLockedByCurrentThread()))
       return null;
-    return nativeRoute(requestJson);
+    PACK_LOCK.readLock().lock();
+    try
+    {
+      synchronized (ValhallaEngine.class)
+      {
+        if (!sInitialized)
+          return null;
+        return nativeRoute(requestJson);
+      }
+    }
+    finally
+    {
+      PACK_LOCK.readLock().unlock();
+    }
   }
 
   @Nullable
-  public static synchronized String traceRoute(@NonNull String requestJson)
+  public static String traceRoute(@NonNull String requestJson)
   {
-    if (!sLibLoaded || !sInitialized)
+    if (!sLibLoaded || (PACK_LOCK.isWriteLocked() && !PACK_LOCK.isWriteLockedByCurrentThread()))
       return null;
-    return nativeTraceRoute(requestJson);
+    PACK_LOCK.readLock().lock();
+    try
+    {
+      synchronized (ValhallaEngine.class)
+      {
+        if (!sInitialized)
+          return null;
+        return nativeTraceRoute(requestJson);
+      }
+    }
+    finally
+    {
+      PACK_LOCK.readLock().unlock();
+    }
   }
 
   public static synchronized void close()
@@ -78,6 +126,7 @@ public final class ValhallaEngine
       try { nativeClose(); } catch (Exception ignored) {}
     }
     sInitialized = false;
+    sConfigJson = null;
   }
 
   private static native boolean nativeInit(String tileExtractTarPath, String configJson);

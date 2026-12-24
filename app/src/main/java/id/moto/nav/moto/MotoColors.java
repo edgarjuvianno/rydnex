@@ -2,7 +2,6 @@ package id.moto.nav.moto;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.ImageView;
@@ -24,31 +23,43 @@ public final class MotoColors
   public final int ok;
   public final int warn;
   public final int bad;
+  public final int hudCard;
+  public final int hudSolid;
+  public final int hudStroke;
+  public final int hudSubtle;
+  public final int weatherBg;
+  public final int weatherStroke;
 
   public final boolean dark;
 
   private MotoColors(boolean dark)
   {
     this.dark = dark;
-    screen = dark ? 0xFF05070A : 0xFFDCE2E9;
+    screen = dark ? 0xFF0B0F17 : 0xFFE8EEF5;
     card = dark ? 0xFF151A21 : 0xFFFFFFFF;
     background = dark ? 0xFF12161B : 0xFFEFF2F5;
     surfaceHigh = dark ? 0xFF1F252D : 0xFFDDE2E8;
     pill = dark ? 0xFF1F252D : 0xFFC9D0DA;
-    text = dark ? 0xFFFFFFFF : 0xFF000000;
-    textDim = dark ? 0xFFB4BCC8 : 0xFF353B44;
+    text = dark ? 0xFFF8FAFC : 0xFF0B1220;
+    textDim = dark ? 0xFF94A3B8 : 0xFF526075;
     accent = dark ? 0xFFF01826 : 0xFFD8101C;
     onAccent = 0xFFFFFFFF;
     ok = dark ? 0xFF3DDC84 : 0xFF00702A;
     warn = dark ? 0xFFFFB300 : 0xFF9A5B00;
     bad = dark ? 0xFFFF5252 : 0xFFC00000;
+    hudCard = dark ? 0xE80F141C : 0xECFFFFFF;
+    hudSolid = dark ? 0xFF111722 : 0xFFFFFFFF;
+    hudStroke = dark ? 0x1FFFFFFF : 0x180F172A;
+    hudSubtle = dark ? 0xC81E293B : 0xF2F1F5F9;
+    weatherBg = dark ? 0x471E3A8A : 0xF2EFF6FF;
+    weatherStroke = dark ? 0x3860A5FA : 0x262563EB;
   }
 
   @NonNull
   public static MotoColors of(@NonNull Context context)
   {
-    int mode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-    return new MotoColors(mode == Configuration.UI_MODE_NIGHT_YES);
+    MotoThemeSwitcher.ensureInit(context);
+    return new MotoColors(MotoThemeSwitcher.isDark());
   }
 
   @NonNull
@@ -104,6 +115,43 @@ public final class MotoColors
     d.setCornerRadius(radius);
     d.setColor(color);
     return d;
+  }
+
+  /// Translucent HUD surface (c.hudCard fill + 1dp c.hudStroke border) with scaled radiusDp.
+  @NonNull
+  public static GradientDrawable hudSurface(@NonNull Context context, @NonNull MotoColors c, float radiusDp)
+  {
+    GradientDrawable d = new GradientDrawable();
+    d.setShape(GradientDrawable.RECTANGLE);
+    d.setCornerRadius(MotoUiScale.dp(context, radiusDp));
+    d.setColor(c.hudCard);
+    d.setStroke(Math.max(1, MotoUiScale.dp(context, 1.0f)), c.hudStroke);
+    return d;
+  }
+
+  /// Solid HUD panel/card surface (c.hudSolid fill + 1dp c.hudStroke border) with scaled radiusDp.
+  @NonNull
+  public static GradientDrawable hudSolidSurface(@NonNull Context context, @NonNull MotoColors c, float radiusDp)
+  {
+    GradientDrawable d = new GradientDrawable();
+    d.setShape(GradientDrawable.RECTANGLE);
+    d.setCornerRadius(MotoUiScale.dp(context, radiusDp));
+    d.setColor(c.hudSolid);
+    d.setStroke(Math.max(1, MotoUiScale.dp(context, 1.0f)), c.hudStroke);
+    return d;
+  }
+
+  public static void applyRoundOutline(@NonNull View v, float radiusDp)
+  {
+    v.setOutlineProvider(new android.view.ViewOutlineProvider() {
+      @Override
+      public void getOutline(View view, android.graphics.Outline outline)
+      {
+        float r = MotoUiScale.dp(view.getContext(), radiusDp);
+        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
+      }
+    });
+    v.setClipToOutline(true);
   }
 
   /// Elevated circular floating map button using MotoColors tokens + opaque rim stroke when inactive.

@@ -94,7 +94,7 @@ final class MotoNotifCard extends FrameLayout
     mScroll.setVerticalFadingEdgeEnabled(true);
     mList = new LinearLayout(context);
     mList.setOrientation(LinearLayout.VERTICAL);
-    mList.setPadding(dp(16), dp(12), dp(16), dp(8));
+    mList.setPadding(dp(14), dp(10), dp(14), dp(6));
     mScroll.addView(
         mList, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     mHome.addView(mScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -102,31 +102,32 @@ final class MotoNotifCard extends FrameLayout
     mHome.addView(mClearLine, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, hairline()));
     mClear = new TextView(context);
     mClear.setText(MotoI18n.t("Clear all"));
-    mClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 14f));
+    mClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 13f));
     mClear.setTypeface(Typeface.DEFAULT_BOLD);
     mClear.setLetterSpacing(0.02f);
     mClear.setGravity(Gravity.CENTER);
-    mClear.setPadding(0, 0, 0, dp(2));
+    mClear.setMinHeight(dp(44));
+    mClear.setMinimumHeight(dp(44));
     mClear.setOnClickListener(v -> mListener.onClearAll());
-    mHome.addView(mClear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+    mHome.addView(mClear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
     addView(mHome, fill());
 
     mNav = new LinearLayout(context);
     mNav.setOrientation(LinearLayout.VERTICAL);
     mNav.setGravity(Gravity.CENTER_VERTICAL);
-    mNav.setPadding(dp(14), dp(8), dp(14), dp(8));
+    mNav.setPadding(dp(12), dp(5), dp(12), dp(5));
     mPager = new MotoPager(context);
-    mNav.addView(mPager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+    mNav.addView(mPager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
     LinearLayout dotsRow = new LinearLayout(context);
     dotsRow.setOrientation(LinearLayout.HORIZONTAL);
     dotsRow.setGravity(Gravity.CENTER_VERTICAL);
-    dotsRow.setPadding(dp(40), dp(4), 0, 0);
+    dotsRow.setPadding(dp(38), dp(2), 0, 0);
     mDots = new LinearLayout(context);
     mDots.setOrientation(LinearLayout.HORIZONTAL);
     mDots.setGravity(Gravity.CENTER_VERTICAL);
     dotsRow.addView(mDots);
     mCount = new TextView(context);
-    mCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 11.5f));
+    mCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 11f));
     mCount.setPadding(dp(4), 0, 0, 0);
     dotsRow.addView(mCount);
     mNav.addView(dotsRow);
@@ -151,11 +152,9 @@ final class MotoNotifCard extends FrameLayout
   void setColors(@NonNull MotoColors c)
   {
     mColors = c;
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(c.card);
-    bg.setCornerRadius(dp(24));
-    setBackground(bg);
-    mClearLine.setBackgroundColor(c.surfaceHigh);
+    setBackground(MotoColors.hudSurface(getContext(), c, 22));
+    MotoColors.applyRoundOutline(this, 22);
+    mClearLine.setBackgroundColor(c.hudStroke);
     mCount.setTextColor(c.textDim);
     mClear.setTextColor(c.accent);
     render();
@@ -216,7 +215,7 @@ final class MotoNotifCard extends FrameLayout
       if (i > 0)
       {
         View div = new View(getContext());
-        div.setBackgroundColor(c.surfaceHigh);
+        div.setBackgroundColor(c.hudStroke);
         LinearLayout.LayoutParams divLp =
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, hairline());
         divLp.setMargins(0, dp(6), 0, dp(6));
@@ -263,32 +262,32 @@ final class MotoNotifCard extends FrameLayout
       icon.setImageResource(R.drawable.ic_moto_bell);
       icon.setColorFilter(c.textDim);
       icon.setPadding(dp(5), dp(5), dp(5), dp(5));
-      icon.setBackground(MotoColors.oval(c.surfaceHigh));
+      icon.setBackground(MotoColors.oval(c.hudSubtle));
     }
-    int iconSize = dp(mNavMode ? 30 : 28);
+    int iconSize = dp(mNavMode ? 28 : 26);
     row.addView(icon, new LinearLayout.LayoutParams(iconSize, iconSize));
     LinearLayout col = new LinearLayout(getContext());
     col.setOrientation(LinearLayout.VERTICAL);
     LinearLayout top = new LinearLayout(getContext());
     top.setOrientation(LinearLayout.HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    TextView title = text(14.5f, c.text);
+    TextView title = text(13.5f, c.text);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     title.setText(it.title);
     top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    TextView time = text(12f, c.textDim);
+    TextView time = text(11.5f, c.textDim);
     time.setText(it.time);
     time.setPadding(dp(6), 0, 0, 0);
     top.addView(time);
     col.addView(top);
     if (!it.text.isEmpty())
     {
-      TextView msg = text(13f, c.textDim);
+      TextView msg = text(12f, c.textDim);
       msg.setText(it.text);
       col.addView(msg);
     }
     LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    colLp.leftMargin = dp(10);
+    colLp.leftMargin = dp(9);
     row.addView(col, colLp);
     return row;
   }
@@ -301,19 +300,28 @@ final class MotoNotifCard extends FrameLayout
     icon.setColorFilter(notLinked ? c.accent : c.textDim);
     if (!notLinked)
       icon.setAlpha(0.5f);
-    TextView title = text(mNavMode ? 13.5f : 15f, notLinked ? c.text : c.textDim);
+    TextView title = text(mNavMode ? 12.5f : 13.5f, notLinked ? c.text : c.textDim);
     title.setTypeface(notLinked ? Typeface.DEFAULT_BOLD : Typeface.create("sans-serif-medium", Typeface.NORMAL));
     title.setText(notLinked ? MotoI18n.t("Phone not connected") : MotoI18n.t("No notifications"));
     TextView pill = null;
     if (notLinked)
     {
-      pill = text(mNavMode ? 13f : 13.5f, c.text);
+      pill = text(mNavMode ? 12f : 12.5f, c.text);
       pill.setTypeface(Typeface.DEFAULT_BOLD);
       pill.setText(mNavMode ? MotoI18n.t("Settings") : MotoI18n.t("Phone link settings"));
+      pill.setSingleLine(false);
+      pill.setMaxLines(1);
+      pill.setHorizontallyScrolling(false);
+      int minSp = Math.max(8, Math.round(MotoUiScale.minSp(getContext(), 10f)));
+      int maxSp = Math.max(minSp + 1, Math.round(MotoUiScale.sp(getContext(), mNavMode ? 12f : 13f)));
+      androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+          pill, minSp, maxSp, 1, TypedValue.COMPLEX_UNIT_SP);
       pill.setGravity(Gravity.CENTER);
-      int ph = mNavMode ? 34 : 36;
-      int pad = mNavMode ? 14 : 18;
-      pill.setBackground(MotoColors.rounded(c.surfaceHigh, dp(ph / 2f)));
+      int ph = 44;
+      int pad = mNavMode ? 12 : 16;
+      GradientDrawable pbg = MotoColors.rounded(c.hudSubtle, dp(ph / 2f));
+      pbg.setStroke(Math.max(1, dp(1)), c.hudStroke);
+      pill.setBackground(pbg);
       pill.setMinHeight(dp(ph));
       pill.setMinimumHeight(dp(ph));
       pill.setPadding(dp(pad), 0, dp(pad), 0);
@@ -323,15 +331,15 @@ final class MotoNotifCard extends FrameLayout
     {
       // One row: icon, text, and the Settings pill on the right when the phone is missing.
       mState.setOrientation(LinearLayout.HORIZONTAL);
-      mState.setPadding(dp(14), dp(8), dp(12), dp(8));
+      mState.setPadding(dp(12), dp(6), dp(10), dp(6));
       mState.setGravity(notLinked ? Gravity.CENTER_VERTICAL : Gravity.CENTER);
-      mState.addView(icon, new LinearLayout.LayoutParams(dp(notLinked ? 20 : 18), dp(notLinked ? 20 : 18)));
+      mState.addView(icon, new LinearLayout.LayoutParams(dp(notLinked ? 19 : 18), dp(notLinked ? 19 : 18)));
       LinearLayout col = new LinearLayout(getContext());
       col.setOrientation(LinearLayout.VERTICAL);
       col.addView(title);
       if (notLinked)
       {
-        TextView sub = text(12f, c.textDim);
+        TextView sub = text(11f, c.textDim);
         sub.setText(MotoI18n.t("Connect RYDNEX LINK"));
         col.addView(sub);
       }
@@ -339,40 +347,56 @@ final class MotoNotifCard extends FrameLayout
           notLinked
               ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
               : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-      colLp.leftMargin = dp(notLinked ? 9 : 7);
+      colLp.leftMargin = dp(notLinked ? 8 : 7);
       colLp.rightMargin = dp(6);
       mState.addView(col, colLp);
       if (pill != null)
-        mState.addView(pill);
+        mState.addView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
       return;
     }
     mState.setOrientation(LinearLayout.VERTICAL);
-    mState.setPadding(dp(16), dp(10), dp(16), dp(10));
+    mState.setPadding(dp(12), dp(6), dp(12), dp(6));
     mState.setGravity(Gravity.CENTER);
-    mState.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(26)));
-    LinearLayout.LayoutParams titleLp =
-        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    titleLp.topMargin = dp(4);
-    mState.addView(title, titleLp);
-    TextView sub = text(13f, c.textDim);
+    if (notLinked)
+    {
+      LinearLayout head = new LinearLayout(getContext());
+      head.setOrientation(LinearLayout.HORIZONTAL);
+      head.setGravity(Gravity.CENTER);
+      head.addView(icon, new LinearLayout.LayoutParams(dp(18), dp(18)));
+      LinearLayout.LayoutParams tLp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      tLp.leftMargin = dp(6);
+      head.addView(title, tLp);
+      mState.addView(head,
+                     new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+    else
+    {
+      mState.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+      LinearLayout.LayoutParams titleLp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      titleLp.topMargin = dp(3);
+      mState.addView(title, titleLp);
+    }
+    TextView sub = text(11.5f, c.textDim);
     sub.setSingleLine(false);
     sub.setMaxLines(2);
     sub.setEllipsize(TextUtils.TruncateAt.END);
     sub.setGravity(Gravity.CENTER);
-    sub.setPadding(dp(10), 0, dp(10), 0);
+    sub.setPadding(dp(6), 0, dp(6), 0);
     sub.setText(notLinked ? MotoI18n.t("Connect RYDNEX LINK to see phone notifications")
                           : MotoI18n.t("Messages from your phone show here"));
     if (!notLinked)
       sub.setAlpha(0.8f);
     LinearLayout.LayoutParams subLp =
         new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    subLp.topMargin = dp(3);
+    subLp.topMargin = dp(2);
     mState.addView(sub, subLp);
     if (pill != null)
     {
       LinearLayout.LayoutParams pillLp =
-          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-      pillLp.topMargin = dp(8);
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+      pillLp.topMargin = dp(6);
       mState.addView(pill, pillLp);
     }
   }

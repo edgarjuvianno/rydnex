@@ -17,7 +17,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#242F3E"
+        "background-color": "#141C27"
       }
     },
     {
@@ -152,7 +152,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#212A37",
+        "line-color": "#0D131B",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 12, 1.4, 15, 4.8, 18, 13]
       }
     },
@@ -168,7 +168,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#283342",
+        "line-color": "#172130",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 9, 1.8, 13, 5.2, 16, 11, 18, 19]
       }
     },
@@ -184,7 +184,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#523E1E",
+        "line-color": "#1C283A",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 6, 1.6, 11, 4.5, 15, 10.5, 18, 22]
       }
     },
@@ -200,7 +200,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#38414E",
+        "line-color": "#2D3A4D",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 12.2, 0.9, 15, 3.4, 18, 10.5]
       }
     },
@@ -216,7 +216,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#4E5D73",
+        "line-color": "#3F5068",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 9, 1.2, 13, 3.8, 16, 8.8, 18, 16]
       }
     },
@@ -232,7 +232,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#4E5D73",
+        "line-color": "#4B5F7A",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 7, 1.0, 13, 4.2, 16, 9.5, 18, 17]
       }
     },
@@ -248,7 +248,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#8F6E38",
+        "line-color": "#5A7191",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 5, 1.0, 11, 3.3, 15, 8.4, 18, 18.5]
       }
     },

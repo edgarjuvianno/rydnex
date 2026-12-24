@@ -134,7 +134,7 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
         line[2 * i + 1] = t.lon[i];
       }
       MapPreview map = new MapPreview(this, new Gpx.Trip("", pts, line, s == null ? 0 : s.meters, 1, 0),
-                                      mDark ? 0xFF1C2A3A : 0xFFC9D3DD, mAccent, mOk, mDark);
+                                      0xFFE8EEF5, mAccent, mOk, mDark);
       LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220));
       mlp.topMargin = dp(8);
       mlp.bottomMargin = dp(12);

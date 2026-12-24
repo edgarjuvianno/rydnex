@@ -58,6 +58,7 @@ import id.moto.nav.BuildConfig;
 import id.moto.nav.MotoMainActivity;
 import id.moto.nav.R;
 import id.moto.nav.engine.routing.RouteMarkData;
+import id.moto.nav.engine.util.SolarCalculator;
 import id.moto.nav.engine.routing.RouteMarkType;
 import id.moto.link.protocol.Forecast;
 import id.moto.link.protocol.Messages;
@@ -137,8 +138,9 @@ public final class MotoBar extends LinearLayout
   private final LinearLayout mStatus;
   @Nullable
   private RelativeLayout.LayoutParams mSearchLp;
-  @Nullable
-  private RelativeLayout.LayoutParams mFuelLp;
+  private View mSearchDivider;
+  private LinearLayout mFuelBtn;
+  private TextView mFuelLabel;
   private final MotoCornerMask mMapMask;
   @Nullable
   private View mRoot;
@@ -163,7 +165,10 @@ public final class MotoBar extends LinearLayout
   private boolean mFocus;
   private MotoPanels mPanels;
   private android.widget.LinearLayout mPlacesList;
+  private int mInsetLeft;
+  private int mInsetTop;
   private int mInsetRight;
+  private int mInsetBottom;
   private final LinearLayout mDock;
   private final ImageView mArt;
   private final android.widget.FrameLayout mInfoCard;
@@ -346,6 +351,27 @@ public final class MotoBar extends LinearLayout
   // brightness follow sunrise and sunset instead.
   private boolean mLightSensorOk;
   private long mLastSunCheck;
+  // Elapsed-realtime start of the current run of lux < DARK_LUX readings (0 = not dark right now).
+  // A sensor latched "ok" while the sun says day for >30 min of continuous dark readings is
+  // distrusted again, so the latch can never block solar decisions forever (see onLux/updateSunTheme).
+  private long mLuxDarkSinceMs;
+  // Last location a solar decision was computed at; a >5 km jump (or the first fix) resets mLastSunCheck.
+  private double mLastSunLat = Double.NaN;
+  private double mLastSunLon = Double.NaN;
+  private static final long LUX_DARK_CROSSCHECK_MS = 30 * 60_000L;
+  private static final long SUN_POLL_MS = 65_000L;
+  private final Runnable mSunCheck = new Runnable() {
+    @Override
+    public void run()
+    {
+      // A wake-up left over from before onStop must not restyle a stopped activity:
+      // onStart already resets mLastSunCheck, so the next start recomputes anyway.
+      if (!mActivity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED))
+        return;
+      mLastSunCheck = 0;
+      updateSunTheme();
+    }
+  };
   private long mLastDuskCheckMs;
   private long mDuskWarnedDay = Long.MIN_VALUE;
   private final Runnable mApplyPendingTheme = () ->
@@ -436,6 +462,7 @@ public final class MotoBar extends LinearLayout
         return;
       mLocation = location;
       mFixTime = SystemClock.elapsedRealtime();
+      onThemeLocationFix(location);
       mProviderEnabled = true;
       if (MotoLocationState.getMode() == MotoLocationState.PENDING_POSITION
           || MotoLocationState.getMode() == MotoLocationState.NOT_FOLLOW_NO_POSITION)
@@ -494,49 +521,52 @@ public final class MotoBar extends LinearLayout
     mapCard.addView(coordinator, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                              ViewGroup.LayoutParams.MATCH_PARENT));
     bar.mPanels = new MotoPanels(activity, bar.panelHost());
-    mapCard.addView(bar.mPanels.mRoot, new android.widget.FrameLayout.LayoutParams(
-                                           bar.dp(300), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+    android.widget.FrameLayout.LayoutParams panelRootLp = new android.widget.FrameLayout.LayoutParams(
+        bar.dp(280), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START);
+    panelRootLp.setMargins(bar.dp(10), bar.dp(10), 0, bar.dp(10));
+    mapCard.addView(bar.mPanels.mRoot, panelRootLp);
+    bar.mMapMask.setVisibility(GONE);
     mapCard.addView(bar.mMapMask, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                               ViewGroup.LayoutParams.MATCH_PARENT));
     android.widget.FrameLayout.LayoutParams popupLp = new android.widget.FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
     mapCard.addView(bar.mPanels.mPopup, popupLp);
-    // Navigation: ＋ Stop top left, End top right, Re-centre bottom right; the next turn floats top left while
-    // a panel covers the left column.
+    // Active navigation map pills (+ Stop, Mute, Exit X) sit at bottom-left of the open right map corridor;
+    // Re-centre / My-position sits at bottom-right.
     int edge = bar.dp(12);
-    bar.mSaveDest.setPadding(bar.dp(20), 0, bar.dp(20), 0);
+    bar.mSaveDest.setMinWidth(bar.dp(88));
+    bar.mSaveDest.setPadding(bar.dp(16), 0, bar.dp(16), 0);
     MotoColors.applyPillOutline(bar.mSaveDest);
-    bar.mSaveDest.setElevation(bar.dp(3));
-    android.widget.FrameLayout.LayoutParams stopLp = new android.widget.FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, bar.dp(46), Gravity.TOP | Gravity.START);
-    stopLp.topMargin = edge;
-    mapCard.addView(bar.mSaveDest, stopLp);
-    bar.mPills = bar.mSaveDest;
+    bar.mSaveDest.setElevation(bar.dp(6));
     MotoColors.applyOvalOutline(bar.mMuteNav);
     MotoColors.applyOvalOutline(bar.mEndNav);
-    bar.mMuteNav.setElevation(bar.dp(3));
-    bar.mEndNav.setElevation(bar.dp(3));
+    bar.mMuteNav.setElevation(bar.dp(6));
+    bar.mEndNav.setElevation(bar.dp(6));
     bar.mEndBox = new LinearLayout(activity);
     bar.mEndBox.setOrientation(HORIZONTAL);
     bar.mEndBox.setGravity(Gravity.CENTER_VERTICAL);
     bar.mEndBox.setClipChildren(false);
     bar.mEndBox.setClipToPadding(false);
-    bar.mEndBox.setPadding(0, edge, edge, 0);
-    LayoutParams muteLp = new LayoutParams(bar.dp(46), bar.dp(46));
+    LayoutParams stopLp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, bar.dp(48));
+    stopLp.rightMargin = bar.dp(8);
+    bar.mEndBox.addView(bar.mSaveDest, stopLp);
+    LayoutParams muteLp = new LayoutParams(bar.dp(48), bar.dp(48));
     muteLp.rightMargin = bar.dp(8);
     bar.mEndBox.addView(bar.mMuteNav, muteLp);
-    bar.mEndBox.addView(bar.mEndNav, new LayoutParams(bar.dp(46), bar.dp(46)));
-    mapCard.addView(bar.mEndBox, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                                                                             ViewGroup.LayoutParams.WRAP_CONTENT,
-                                                                             Gravity.TOP | Gravity.END));
+    bar.mEndBox.addView(bar.mEndNav, new LayoutParams(bar.dp(48), bar.dp(48)));
+    android.widget.FrameLayout.LayoutParams navBoxLp = new android.widget.FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+    navBoxLp.bottomMargin = edge;
+    mapCard.addView(bar.mEndBox, navBoxLp);
+    bar.mPills = bar.mEndBox;
     android.widget.FrameLayout.LayoutParams recentreLp = new android.widget.FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, bar.dp(46), Gravity.BOTTOM | Gravity.END);
+        ViewGroup.LayoutParams.WRAP_CONTENT, bar.dp(48), Gravity.BOTTOM | Gravity.END);
     recentreLp.rightMargin = edge;
     recentreLp.bottomMargin = edge;
     mapCard.addView(bar.mRecentre, recentreLp);
     android.widget.FrameLayout.LayoutParams floatLp = new android.widget.FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-    floatLp.topMargin = edge;
+    floatLp.topMargin = bar.dp(10);
     mapCard.addView(bar.mFloatNav, floatLp);
     MotoLocationState.setObserver(mode -> {
       bar.mPositionMode = mode;
@@ -545,8 +575,8 @@ public final class MotoBar extends LinearLayout
     android.widget.FrameLayout.LayoutParams loaderLp = new android.widget.FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-    // Below the search box, which sits over the top-left of the map.
-    loaderLp.topMargin = bar.dp(12 + 54 + 12);
+    // Below the 48dp 1-Capsule search bar.
+    loaderLp.topMargin = bar.dp(10 + 48 + 10);
     mapCard.addView(bar.mLoader, loaderLp);
     android.widget.FrameLayout.LayoutParams gpsLp = new android.widget.FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, bar.dp(34), Gravity.BOTTOM | Gravity.START);
@@ -557,27 +587,35 @@ public final class MotoBar extends LinearLayout
     bar.mRoot = column;
     sBar = bar;
     MotoTrips.get(activity).setListener(bar::onTripFinished);
+    MotoLinkServer.get(activity).setPhoneListener(bar);
     // Standalone MapLibre tap & search hooks replace stock OM SearchPageViewModel/PlacePageViewModel.
     coordinator.getViewTreeObserver().addOnGlobalLayoutListener(bar::stylePanels);
+    row.setClipChildren(false);
+    row.setClipToPadding(false);
     row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
       if (r - l != or - ol || b - t != ob - ot)
         bar.mHandler.post(bar::applyStage);
     });
-    column.setBackgroundColor(bar.mColors.screen);
+    column.setBackgroundColor(Color.TRANSPARENT);
     row.addView(mapCard, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                      ViewGroup.LayoutParams.MATCH_PARENT));
-    row.addView(bar.mSide, new android.widget.FrameLayout.LayoutParams(bar.dp(300), ViewGroup.LayoutParams.MATCH_PARENT,
-                                                                       Gravity.START));
+    android.widget.FrameLayout.LayoutParams sideLp = new android.widget.FrameLayout.LayoutParams(
+        bar.dp(280), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START);
+    sideLp.setMargins(bar.dp(10), bar.dp(10), 0, bar.dp(10));
+    row.addView(bar.mSide, sideLp);
     bar.mPanels.mHeader.setPadding(bar.dp(12), bar.dp(10), bar.dp(12), bar.dp(10));
     column.addView(bar.mPanels.mHeader,
                    new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    // The rail lies over the map's right side instead of beside it: showing or hiding it must not resize the map
-    // surface, which crashes the Vulkan driver mid-frame (e.g. adding a stop ends navigation and brings it back).
+    // Floating right dock capsule lies over the map's right side without resizing the map surface.
     android.widget.FrameLayout body = new android.widget.FrameLayout(activity);
+    body.setClipChildren(false);
+    body.setClipToPadding(false);
     body.addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                   ViewGroup.LayoutParams.MATCH_PARENT));
-    body.addView(bar, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                                                                  ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
+    android.widget.FrameLayout.LayoutParams barLp = new android.widget.FrameLayout.LayoutParams(
+        bar.dp(56), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END);
+    barLp.setMargins(0, bar.dp(10), bar.dp(10), bar.dp(10));
+    body.addView(bar, barLp);
     bar.addOnLayoutChangeListener((v, l, t, rr, b, ol, ot, or, ob) -> {
       if (rr - l != or - ol)
         bar.mHandler.post(bar::applyStage);
@@ -596,20 +634,29 @@ public final class MotoBar extends LinearLayout
     content.addView(bar.mHeat, content.indexOfChild(bar.mBanner), heatLp);
     ViewCompat.setOnApplyWindowInsetsListener(column, (v, insets) -> {
       Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-      Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
-      bar.setInsets(bars.top, bars.right, bars.bottom);
+      bar.mInsetLeft = bars.left;
+      bar.mInsetTop = bars.top;
       bar.mInsetRight = bars.right;
-      int g = bar.gap();
-      for (View box : new View[] {bar.mMapCard, bar.mSide})
+      bar.mInsetBottom = bars.bottom;
+      int m = bar.dp(10);
+      for (View box : new View[] {bar.mSide, bar.mPanels.mRoot})
       {
         ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) box.getLayoutParams();
-        mlp.leftMargin = g + bars.left;
-        mlp.topMargin = g + bars.top;
-        mlp.bottomMargin = g + bars.bottom;
-        if (box == bar.mMapCard)
-          mlp.rightMargin = g;
+        mlp.leftMargin = m + bars.left;
+        mlp.topMargin = m + bars.top;
+        mlp.bottomMargin = m + bars.bottom;
         box.setLayoutParams(mlp);
       }
+      ViewGroup.MarginLayoutParams dockMlp = (ViewGroup.MarginLayoutParams) bar.getLayoutParams();
+      dockMlp.topMargin = m + bars.top;
+      dockMlp.rightMargin = m + bars.right;
+      dockMlp.bottomMargin = m + bars.bottom;
+      bar.setLayoutParams(dockMlp);
+      bannerLp.topMargin = bars.top + bar.dp(12);
+      bar.mBanner.setLayoutParams(bannerLp);
+      heatLp.topMargin = bars.top + bar.dp(12);
+      bar.mHeat.setLayoutParams(heatLp);
+      bar.applyStage();
       bar.mHandler.post(bar::applyStage);
       WindowInsetsCompat child = new WindowInsetsCompat.Builder(insets)
                                      .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, 0, 0))
@@ -631,26 +678,19 @@ public final class MotoBar extends LinearLayout
     bar.attachSearchBox(activity.findViewById(R.id.map_container));
   }
 
-  // The search box also takes the slot of the removed star button; saved places now live in the menu.
-  private static final int SEARCH_WIDTH_DP = 380 + 54 + 10;
+  // Unified 1-Capsule Search + SPBU bar spanning the top of the open right map corridor.
+  private static final int SEARCH_WIDTH_DP = 440;
 
   private void attachSearchBox(@Nullable ViewGroup mapContainer)
   {
     if (!(mapContainer instanceof RelativeLayout))
       return;
-    // Left margins and width follow the side column, see applyStage().
-    RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(dp(SEARCH_WIDTH_DP), dp(54));
+    RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(dp(SEARCH_WIDTH_DP), dp(48));
     lp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     lp.addRule(RelativeLayout.ALIGN_PARENT_START);
-    lp.topMargin = dp(12);
+    lp.topMargin = dp(10);
     mapContainer.addView(mSearchBox, lp);
-    RelativeLayout.LayoutParams fuelLp = new RelativeLayout.LayoutParams(dp(54), dp(54));
-    fuelLp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-    fuelLp.addRule(RelativeLayout.ALIGN_PARENT_START);
-    fuelLp.topMargin = dp(12);
-    mapContainer.addView(mFuel, fuelLp);
     mSearchLp = lp;
-    mFuelLp = fuelLp;
     applyStage();
   }
 
@@ -713,7 +753,7 @@ public final class MotoBar extends LinearLayout
     else
     {
       mMuteNav.setImageResource(R.drawable.ic_moto_volume);
-      mMuteNav.setBackground(MotoColors.oval(mColors.card));
+      mMuteNav.setBackground(MotoColors.hudSurface(getContext(), mColors, 24));
       mMuteNav.setColorFilter(mColors.text);
       mMuteNav.setContentDescription(MotoI18n.t("Mute voice guidance"));
     }
@@ -1135,9 +1175,12 @@ public final class MotoBar extends LinearLayout
     String forced = activity.getSharedPreferences("moto", Context.MODE_PRIVATE).getString("forced_theme", "auto");
     sForcedDark = "dark".equals(forced) ? Boolean.TRUE : "light".equals(forced) ? Boolean.FALSE : null;
 
-    // The bar is the rail on the right: shortcuts on top, mic and the app drawer at the bottom.
+    // Floating right dock capsule: shortcuts on top, tonal mic and crimson 9-dots app drawer at the bottom.
     setOrientation(VERTICAL);
     setGravity(Gravity.CENTER_HORIZONTAL);
+    setPadding(0, dp(6), 0, dp(6));
+    MotoColors.applyRoundOutline(this, 22);
+    setElevation(dp(6));
     mMapMask = new MotoCornerMask(activity, dp(24));
     // A compact pill on top of the map, so the route being built stays visible underneath.
     mLoader = new LinearLayout(activity);
@@ -1171,52 +1214,54 @@ public final class MotoBar extends LinearLayout
     mGpsPill.setElevation(dp(6));
     mGpsPill.setVisibility(GONE);
 
-    mMic = roundButton(R.drawable.ic_moto_mic, 46);
+    mMic = roundButton(R.drawable.ic_moto_mic, 44);
     mMic.setContentDescription(MotoI18n.t("Voice command"));
     mMic.setOnClickListener(v -> runUnlocked(this::startVoice));
-    // Time left, date over the batteries right: one line at the bottom of the side column.
+    // Time left, date over the batteries right: wrapped in its own hudSurface(18) capsule (height dp(46)).
     mStatus = new LinearLayout(activity);
     mStatus.setOrientation(HORIZONTAL);
     mStatus.setGravity(Gravity.CENTER_VERTICAL);
-    mStatus.setPadding(dp(4), 0, dp(4), 0);
-    mStatusMic = roundButton(R.drawable.ic_moto_mic, 42);
+    mStatus.setPadding(dp(12), 0, dp(12), 0);
+    MotoColors.applyRoundOutline(mStatus, 18);
+    mStatus.setElevation(dp(6));
+    mStatusMic = roundButton(R.drawable.ic_moto_mic, 36);
     mStatusMic.setOnClickListener(v -> runUnlocked(this::startVoice));
     mStatusMic.setVisibility(GONE);
-    LayoutParams statusMicLp = new LayoutParams(dp(42), dp(42));
-    statusMicLp.rightMargin = dp(10);
+    LayoutParams statusMicLp = new LayoutParams(dp(36), dp(36));
+    statusMicLp.rightMargin = dp(8);
     mStatus.addView(mStatusMic, statusMicLp);
-    mClock = text(34, true);
+    mClock = text(28f, true);
     mClock.setSingleLine(true);
     mStatus.addView(mClock, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     LinearLayout dateCol = new LinearLayout(activity);
     dateCol.setOrientation(VERTICAL);
     dateCol.setGravity(Gravity.END);
-    mDate = text(15, false);
+    mDate = text(12f, false);
     mDate.setSingleLine(true);
     dateCol.addView(mDate, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     LinearLayout battRow = new LinearLayout(activity);
     battRow.setOrientation(HORIZONTAL);
     battRow.setGravity(Gravity.CENTER_VERTICAL);
-    battRow.setPadding(0, dp(3), 0, 0);
+    battRow.setPadding(0, dp(2), 0, 0);
     mBatteryIcon = icon(R.drawable.ic_moto_battery);
-    battRow.addView(mBatteryIcon, new LayoutParams(dp(19), dp(19)));
-    mBatteryText = text(16, true);
+    battRow.addView(mBatteryIcon, new LayoutParams(dp(17), dp(17)));
+    mBatteryText = text(12.5f, true);
     mBatteryText.setSingleLine(true);
     battRow.addView(mBatteryText);
     mPhoneIcon = icon(R.drawable.ic_moto_phone);
-    LayoutParams phoneLp = new LayoutParams(dp(19), dp(19));
-    phoneLp.leftMargin = dp(10);
+    LayoutParams phoneLp = new LayoutParams(dp(17), dp(17));
+    phoneLp.leftMargin = dp(7);
     battRow.addView(mPhoneIcon, phoneLp);
-    mPhoneText = text(16, true);
+    mPhoneText = text(12.5f, true);
     mPhoneText.setSingleLine(true);
     battRow.addView(mPhoneText);
     mSignalIcon = new ImageView(activity);
     mSignalIcon.setImageDrawable(mSignal);
-    LayoutParams signalLp = new LayoutParams(dp(19), dp(16));
-    signalLp.leftMargin = dp(10);
-    signalLp.rightMargin = dp(4);
+    LayoutParams signalLp = new LayoutParams(dp(17), dp(14));
+    signalLp.leftMargin = dp(7);
+    signalLp.rightMargin = dp(3);
     battRow.addView(mSignalIcon, signalLp);
-    mSignalText = text(16, true);
+    mSignalText = text(12.5f, true);
     mSignalText.setSingleLine(true);
     battRow.addView(mSignalText);
     mHomeOilIcon = icon(R.drawable.ic_moto_engine);
@@ -1224,8 +1269,8 @@ public final class MotoBar extends LinearLayout
     mHomeOilIcon.setVisibility(GONE);
     mHomeOilIcon.setOnClickListener(
         v -> runUnlocked(() -> mActivity.startActivity(new Intent(mActivity, MotoMaintenanceActivity.class))));
-    LayoutParams oilLp = new LayoutParams(dp(19), dp(19));
-    oilLp.leftMargin = dp(10);
+    LayoutParams oilLp = new LayoutParams(dp(17), dp(17));
+    oilLp.leftMargin = dp(7);
     battRow.addView(mHomeOilIcon, oilLp);
     dateCol.addView(battRow,
                     new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1234,15 +1279,18 @@ public final class MotoBar extends LinearLayout
 
     mSide = new LinearLayout(activity);
     mSide.setOrientation(VERTICAL);
+    mSide.setClipChildren(false);
+    mSide.setClipToPadding(false);
+    mSide.setBackgroundColor(Color.TRANSPARENT);
     // Taps on the gaps and non-clickable cards must not fall through to the map (pin dialog).
     mSide.setClickable(true);
 
     mInfoCard = new android.widget.FrameLayout(activity);
-    mInfoCard.setPadding(dp(16), dp(12), dp(16), dp(12));
-    // The weather illustration fills the card up to its rounded edge.
-    mInfoCard.setClipToOutline(true);
+    mInfoCard.setClipChildren(false);
+    mInfoCard.setClipToPadding(false);
 
     mSpeedCard = new MotoSpeedCard(activity);
+    mSpeedCard.setElevation(dp(6));
     mSpeedCard.setOnSpeedClickListener(() -> {
       if (!mRiding)
         runUnlocked(() -> mActivity.startActivity(new Intent(mActivity, MotoTripsActivity.class)));
@@ -1336,8 +1384,8 @@ public final class MotoBar extends LinearLayout
     LayoutParams nsLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     nsLp.topMargin = dp(8);
     mNavBox.addView(mNextStop, nsLp);
-    LayoutParams wxNavLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-    wxNavLp.topMargin = dp(8);
+    LayoutParams wxNavLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+    wxNavLp.topMargin = dp(6);
     mNavBox.addView(mWxNav, wxNavLp);
     mFloatNav = new LinearLayout(activity);
     mFloatNav.setOrientation(HORIZONTAL);
@@ -1367,29 +1415,35 @@ public final class MotoBar extends LinearLayout
     mFloatNav.addView(floatText, floatTextLp);
 
     mRecentre = new TextView(activity);
-    mRecentre.setText("➤  Re-centre");
-    mRecentre.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 17f));
+    mRecentre.setSingleLine(false);
+    mRecentre.setMaxLines(1);
+    mRecentre.setHorizontallyScrolling(false);
+    mRecentre.setEllipsize(TextUtils.TruncateAt.END);
+    mRecentre.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 15f));
     mRecentre.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     mRecentre.setIncludeFontPadding(false);
-    mRecentre.setTextColor(mColors.accent);
+    int recMinSp = Math.max(9, Math.round(MotoUiScale.minSp(getContext(), 11f)));
+    int recMaxSp = Math.max(recMinSp + 1, Math.round(MotoUiScale.sp(getContext(), 15f)));
+    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+        mRecentre, recMinSp, recMaxSp, 1, TypedValue.COMPLEX_UNIT_SP);
     mRecentre.setGravity(Gravity.CENTER);
-    mRecentre.setPadding(dp(20), 0, dp(20), 0);
-    mRecentre.setBackground(MotoColors.mapFabPill(getContext(), mColors, false, dp(23)));
+    mRecentre.setPadding(dp(16), 0, dp(16), 0);
+    mRecentre.setBackground(MotoColors.hudSurface(getContext(), mColors, 24));
     MotoColors.applyPillOutline(mRecentre);
-    mRecentre.setElevation(dp(3));
+    mRecentre.setElevation(dp(6));
     mRecentre.setVisibility(GONE);
     mRecentre.setOnClickListener(v -> {
       MotoConfig.setLocationRequested();
       MotoLocationState.nativeSwitchToNextMode();
     });
-    mMuteNav = roundButton(R.drawable.ic_moto_volume, 46);
+    mMuteNav = roundButton(R.drawable.ic_moto_volume, 48);
     mMuteNav.setContentDescription(MotoI18n.t("Mute voice guidance"));
     mMuteNav.setOnClickListener(v -> setNavVoiceMuted(!sNavVoiceMuted));
     mMuteNav.setVisibility(GONE);
     mEndNav = new TextView(activity);
     mEndNav.setText("✕");
     mEndNav.setContentDescription(MotoI18n.t("End navigation"));
-    mEndNav.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 20));
+    mEndNav.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 18f));
     mEndNav.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     mEndNav.setGravity(Gravity.CENTER);
     mEndNav.setTextColor(0xFFFFFFFF);
@@ -1486,18 +1540,22 @@ public final class MotoBar extends LinearLayout
     });
     mFuel = new ImageView(activity);
     mFuel.setImageResource(R.drawable.ic_moto_fuel);
-    mFuel.setPadding(dp(14), dp(14), dp(14), dp(14));
-    MotoColors.applyOvalOutline(mFuel);
-    mFuel.setElevation(dp(3));
-    mFuel.setContentDescription(MotoI18n.t("Nearest gas station"));
-    mFuel.setOnClickListener(v -> searchFuel());
+    mFuel.setScaleType(ImageView.ScaleType.FIT_CENTER);
     mSaveDest = new TextView(activity);
-    mSaveDest.setText("＋ Stop");
-    mSaveDest.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 18f));
+    mSaveDest.setText(MotoI18n.t("+ Stop"));
+    mSaveDest.setSingleLine(false);
+    mSaveDest.setMaxLines(1);
+    mSaveDest.setHorizontallyScrolling(false);
+    mSaveDest.setEllipsize(TextUtils.TruncateAt.END);
+    mSaveDest.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 15f));
     mSaveDest.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     mSaveDest.setIncludeFontPadding(false);
+    int stopMinSp = Math.max(9, Math.round(MotoUiScale.minSp(getContext(), 11f)));
+    int stopMaxSp = Math.max(stopMinSp + 1, Math.round(MotoUiScale.sp(getContext(), 15f)));
+    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+        mSaveDest, stopMinSp, stopMaxSp, 1, TypedValue.COMPLEX_UNIT_SP);
     mSaveDest.setGravity(Gravity.CENTER);
-    mSaveDest.setTextColor(0xFFFFFFFF);
+    mSaveDest.setTextColor(mColors.text);
     mSaveDest.setVisibility(GONE);
     mSaveDest.setOnClickListener(v -> mPanels.openAddStop());
     mNavBox.setVisibility(GONE);
@@ -1511,7 +1569,8 @@ public final class MotoBar extends LinearLayout
     Typeface condensed = Typeface.create("sans-serif-condensed", Typeface.BOLD);
     mCondensed = condensed;
     mMediaCard = new android.widget.FrameLayout(activity);
-    mMediaCard.setClipToOutline(true);
+    MotoColors.applyRoundOutline(mMediaCard, 22);
+    mMediaCard.setElevation(dp(6));
     LinearLayout musicCol = new LinearLayout(activity);
     musicCol.setOrientation(VERTICAL);
     mMediaBox = new LinearLayout(activity);
@@ -1523,10 +1582,10 @@ public final class MotoBar extends LinearLayout
     mMediaBox.addView(mArt, new LayoutParams(dp(39), dp(39)));
     LinearLayout texts = new LinearLayout(activity);
     texts.setOrientation(VERTICAL);
-    mTitle = text(14, true);
+    mTitle = text(14.5f, true);
     mTitle.setSingleLine(true);
     mTitle.setEllipsize(TextUtils.TruncateAt.END);
-    mArtist = text(11, false);
+    mArtist = text(12.5f, false);
     mArtist.setSingleLine(true);
     mArtist.setEllipsize(TextUtils.TruncateAt.END);
     // CJK and emoji fallback fonts would make a line taller and push the controls out of the card.
@@ -1601,10 +1660,11 @@ public final class MotoBar extends LinearLayout
         showNotifDialog(index);
       }
     });
+    mNotifCard.setElevation(dp(6));
     LinearLayout.LayoutParams notifLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, kHomeNotifWeight);
     notifLp.topMargin = gap();
     mSide.addView(mNotifCard, notifLp);
-    LinearLayout.LayoutParams statusLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+    LinearLayout.LayoutParams statusLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
     statusLp.topMargin = gap();
     mSide.addView(mStatus, statusLp);
     mWeather = MotoLinkServer.get(activity).getWeather();
@@ -1615,10 +1675,10 @@ public final class MotoBar extends LinearLayout
     mDock.setGravity(Gravity.CENTER_HORIZONTAL);
     addView(mDock, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     addView(new View(activity), new LayoutParams(1, 0, 1f));
-    addView(mMic, new LayoutParams(dp(46), dp(46)));
+    addView(mMic, new LayoutParams(dp(44), dp(44)));
 
     // No-root build only: the user taps Park; rooted builds park from the ignition signal instead.
-    mPark = text(22, true);
+    mPark = text(20, true);
     mPark.setText("P");
     mPark.setGravity(Gravity.CENTER);
     mPark.setTextColor(Color.WHITE);
@@ -1627,11 +1687,11 @@ public final class MotoBar extends LinearLayout
     mPark.setOnClickListener(v -> togglePark());
     if (BuildConfig.MOTO_ROOTED)
       mPark.setVisibility(GONE);
-    LayoutParams parkLp = new LayoutParams(dp(46), dp(46));
-    parkLp.topMargin = dp(12);
+    LayoutParams parkLp = new LayoutParams(dp(44), dp(44));
+    parkLp.topMargin = dp(8);
     addView(mPark, parkLp);
 
-    mApps = roundButton(R.drawable.ic_moto_apps, 46);
+    mApps = roundButton(R.drawable.ic_moto_apps, 44);
     mApps.setContentDescription(MotoI18n.t("Apps"));
     mApps.setOnClickListener(v -> {
       if (mRiding)
@@ -1640,26 +1700,31 @@ public final class MotoBar extends LinearLayout
         runUnlocked(this::openDrawer);
     });
 
-    LayoutParams appsLp = new LayoutParams(dp(46), dp(46));
-    appsLp.topMargin = dp(12);
+    LayoutParams appsLp = new LayoutParams(dp(44), dp(44));
+    appsLp.topMargin = dp(8);
     addView(mApps, appsLp);
     buildDock();
 
     mSearchBox = new LinearLayout(activity);
     mSearchBox.setOrientation(HORIZONTAL);
     mSearchBox.setGravity(Gravity.CENTER_VERTICAL);
-    mSearchBox.setPadding(dp(16), 0, dp(16), 0);
+    mSearchBox.setPadding(0, 0, 0, 0);
     MotoColors.applyPillOutline(mSearchBox);
-    mSearchBox.setElevation(dp(3));
+    mSearchBox.setElevation(dp(6));
+
+    LinearLayout searchTap = new LinearLayout(activity);
+    searchTap.setOrientation(HORIZONTAL);
+    searchTap.setGravity(Gravity.CENTER_VERTICAL);
+    searchTap.setPadding(dp(16), 0, dp(10), 0);
     mSearchIcon = icon(R.drawable.ic_search);
-    mSearchBox.addView(mSearchIcon, new LayoutParams(dp(24), dp(24)));
-    mSearchHint = text(16, false);
+    searchTap.addView(mSearchIcon, new LayoutParams(dp(20), dp(20)));
+    mSearchHint = text(15f, false);
     mSearchHint.setText(MotoI18n.t("Search places or addresses"));
     mSearchHint.setSingleLine(true);
     mSearchHint.setEllipsize(TextUtils.TruncateAt.END);
-    mSearchHint.setPadding(dp(12), 0, dp(8), 0);
-    mSearchBox.addView(mSearchHint, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    mSearchBox.setOnClickListener(v -> {
+    mSearchHint.setPadding(dp(10), 0, dp(4), 0);
+    searchTap.addView(mSearchHint, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    searchTap.setOnClickListener(v -> {
       if (mActivity.getMotoPendingEnd() != null)
         mActivity.cancelMotoPending();
       else if (mRiding)
@@ -1667,6 +1732,27 @@ public final class MotoBar extends LinearLayout
       else
         mActivity.showSearch("");
     });
+    mSearchBox.addView(searchTap, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+    mSearchDivider = new View(activity);
+    mSearchBox.addView(mSearchDivider, new LayoutParams(Math.max(1, dp(1)), dp(24)));
+
+    mFuelBtn = new LinearLayout(activity);
+    mFuelBtn.setOrientation(HORIZONTAL);
+    mFuelBtn.setGravity(Gravity.CENTER);
+    mFuelBtn.setMinimumWidth(dp(76));
+    mFuelBtn.setPadding(dp(12), 0, dp(14), 0);
+    mFuelBtn.setContentDescription(MotoI18n.t("Nearest gas station"));
+    mFuelBtn.setOnClickListener(v -> searchFuel());
+    mFuelBtn.addView(mFuel, new LayoutParams(dp(18), dp(18)));
+    mFuelLabel = text(13.5f, true);
+    mFuelLabel.setSingleLine(true);
+    mFuelLabel.setText(MotoI18n.isIndonesian() ? "SPBU" : MotoI18n.t("Fuel"));
+    LayoutParams fuelLabelLp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    fuelLabelLp.leftMargin = dp(6);
+    mFuelBtn.addView(mFuelLabel, fuelLabelLp);
+    mSearchBox.addView(mFuelBtn, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
     mActivity.setMotoPendingListener(this::updatePending);
 
     applyColors();
@@ -1692,6 +1778,7 @@ public final class MotoBar extends LinearLayout
       return;
     mLocation = location;
     mFixTime = SystemClock.elapsedRealtime();
+    onThemeLocationFix(location);
     mProviderEnabled = true;
     if (MotoLocationState.getMode() == MotoLocationState.PENDING_POSITION
         || MotoLocationState.getMode() == MotoLocationState.NOT_FOLLOW_NO_POSITION)
@@ -1864,36 +1951,26 @@ public final class MotoBar extends LinearLayout
     return Color.luminance(mColors.card) < 0.5f ? 0xFF1F3B2C : 0xFFE6F4EC;
   }
 
-  // Width of the side column (widgets, or a panel in their place), inside the map card's coordinates.
+  // Fixed 280dp floating left HUD deck width on the reference 823x387dp cockpit.
   private int sideWidth()
   {
-    return mMapCard == null ? 0 : Math.round(mMapCard.getWidth() * 0.36f);
+    return dp(280);
   }
 
-  // Search gets a wider panel than the others: result rows need the room. Kept while the panel slides out.
+  // Search gets a wider floating panel for result rows; kept while the panel slides out.
   private int mPanelWidth;
 
-  private int mapLeft()
+  private int openLeft()
   {
-    return (mFocus ? mPanelWidth : sideWidth()) + gap();
+    return mInsetLeft + dp(10) + (mFocus ? mPanelWidth : sideWidth()) + dp(8);
   }
 
-  // Right edge of the open panel during the slide; the map's left edge follows it.
-  private int panelRight(float f)
+  private int rightPad()
   {
-    int side = sideWidth();
-    return Math.round(side + (mPanelWidth - side) * f);
-  }
-
-  // Width of the rail lying over the map card's right side, 0 while it is hidden.
-  private int railCover()
-  {
-    return getVisibility() == VISIBLE ? getWidth() : 0;
-  }
-
-  private int mapRight()
-  {
-    return mMapCard.getWidth() - railCover();
+    if (getVisibility() != VISIBLE)
+      return mInsetRight + dp(10);
+    int railW = getWidth() > 0 ? getWidth() : dp(56);
+    return mInsetRight + dp(10) + railW + dp(8);
   }
 
   private void applyStage()
@@ -1902,7 +1979,10 @@ public final class MotoBar extends LinearLayout
       return;
     int side = sideWidth();
     if (mFocus || mPanelWidth == 0)
-      mPanelWidth = mFocus && mPanels.mode() == MotoPanels.Mode.SEARCH ? Math.round(mMapCard.getWidth() * 0.46f) : side;
+    {
+      int maxSearchW = Math.max(side, mMapCard.getWidth() - dp(120));
+      mPanelWidth = mFocus && mPanels.mode() == MotoPanels.Mode.SEARCH ? Math.min(dp(340), maxSearchW) : side;
+    }
     for (View v : new View[] {mSide, mPanels.mRoot})
     {
       int w = v == mSide ? side : mPanelWidth;
@@ -1913,31 +1993,91 @@ public final class MotoBar extends LinearLayout
         v.setLayoutParams(lp);
       }
     }
-    int left = mapLeft();
-    int rail = railCover();
-    // Centred gravity adds the margin difference in full, so halves centre it over the visible map.
-    setMargins(mLoader, left / 2, rail / 2);
-    setMargins(mPanels.mPopup, left, rail);
-    setMargins(mActivity.findViewById(R.id.navigation_frame), left, rail);
-    setMargins(mActivity.findViewById(R.id.map_buttons), 0, rail + dp(12));
-    mActivity.updateCompassOffset(-1, rail);
-    setMargins(mGpsPill, left + dp(12), 0);
-    setMargins(mPills, left + dp(12), 0);
-    setMargins(mFloatNav, left + dp(12), 0);
-    // The map download popup is centred in a RelativeLayout, where margins don't move it: shift it instead.
+    int left = openLeft();
+    int rPad = rightPad();
+    setMargins(mLoader, left / 2, rPad / 2);
+    if (mLoader.getLayoutParams() instanceof ViewGroup.MarginLayoutParams loaderMlp)
+    {
+      int loaderTop = mInsetTop + dp(10 + 48 + 10);
+      if (loaderMlp.topMargin != loaderTop)
+      {
+        loaderMlp.topMargin = loaderTop;
+        mLoader.setLayoutParams(loaderMlp);
+      }
+    }
+    setMargins(mPanels.mPopup, left, rPad);
+    setMargins(mActivity.findViewById(R.id.navigation_frame), left, rPad);
+    View mapButtons = mActivity.findViewById(R.id.map_buttons);
+    if (mapButtons != null && mapButtons.getLayoutParams() instanceof ViewGroup.MarginLayoutParams btnMlp)
+    {
+      int wantR = rPad + dp(4);
+      int wantB = mInsetBottom + dp(12);
+      if (btnMlp.rightMargin != wantR || btnMlp.bottomMargin != wantB)
+      {
+        btnMlp.rightMargin = wantR;
+        btnMlp.bottomMargin = wantB;
+        mapButtons.setLayoutParams(btnMlp);
+      }
+    }
+    if (mRecentre.getLayoutParams() instanceof ViewGroup.MarginLayoutParams recMlp)
+    {
+      int wantR = rPad + dp(4);
+      int wantB = mInsetBottom + dp(12);
+      if (recMlp.rightMargin != wantR || recMlp.bottomMargin != wantB)
+      {
+        recMlp.rightMargin = wantR;
+        recMlp.bottomMargin = wantB;
+        mRecentre.setLayoutParams(recMlp);
+      }
+    }
+    if (mEndBox != null && mEndBox.getLayoutParams() instanceof ViewGroup.MarginLayoutParams endMlp)
+    {
+      int wantL = left + dp(4);
+      int wantB = mInsetBottom + dp(12);
+      if (endMlp.leftMargin != wantL || endMlp.bottomMargin != wantB)
+      {
+        endMlp.leftMargin = wantL;
+        endMlp.bottomMargin = wantB;
+        mEndBox.setLayoutParams(endMlp);
+      }
+    }
+    if (mGpsPill.getLayoutParams() instanceof ViewGroup.MarginLayoutParams gpsMlp)
+    {
+      int wantL = left + dp(4);
+      int wantB = mInsetBottom + dp(12);
+      if (gpsMlp.leftMargin != wantL || gpsMlp.bottomMargin != wantB)
+      {
+        gpsMlp.leftMargin = wantL;
+        gpsMlp.bottomMargin = wantB;
+        mGpsPill.setLayoutParams(gpsMlp);
+      }
+    }
+    if (mFloatNav.getLayoutParams() instanceof ViewGroup.MarginLayoutParams fltMlp)
+    {
+      int wantL = left + dp(4);
+      int wantT = mInsetTop + dp(10);
+      if (fltMlp.leftMargin != wantL || fltMlp.topMargin != wantT)
+      {
+        fltMlp.leftMargin = wantL;
+        fltMlp.topMargin = wantT;
+        mFloatNav.setLayoutParams(fltMlp);
+      }
+    }
+    mActivity.updateCompassOffset(-1, rPad);
     View downloader = mActivity.findViewById(R.id.onmap_downloader);
     if (downloader != null)
-      downloader.setTranslationX((left - rail) / 2f);
-    if (mSearchLp != null && mFuelLp != null)
+      downloader.setTranslationX((left - rPad) / 2f);
+    if (mSearchLp != null)
     {
-      int width = Math.max(dp(200), mapRight() - left - dp(12 + 10 + 54 + 12));
-      if (mSearchLp.leftMargin != left + dp(12) || mSearchLp.width != width)
+      int wantL = left + dp(4);
+      int wantT = mInsetTop + dp(10);
+      int width = Math.max(dp(180), mMapCard.getWidth() - wantL - (rPad + dp(4)));
+      if (mSearchLp.leftMargin != wantL || mSearchLp.topMargin != wantT || mSearchLp.width != width)
       {
-        mSearchLp.leftMargin = left + dp(12);
+        mSearchLp.leftMargin = wantL;
+        mSearchLp.topMargin = wantT;
         mSearchLp.width = width;
         mSearchBox.setLayoutParams(mSearchLp);
-        mFuelLp.leftMargin = left + dp(12) + width + dp(10);
-        mFuel.setLayoutParams(mFuelLp);
       }
     }
     drawStage(mStage);
@@ -1956,27 +2096,23 @@ public final class MotoBar extends LinearLayout
     }
   }
 
-  // f = 0: widgets in the side column; f = 1: a panel in their place. The map never moves.
+  // f = 0: floating HUD deck on the left; f = 1: floating panel in its place. Full-bleed map stays untouched.
   private void drawStage(float f)
   {
     mStage = f;
     int side = sideWidth();
-    int right = panelRight(f);
-    float panelLeft = right * (1f - f);
-    mMapMask.setHoles(panelLeft, f > 0f ? right : panelLeft, right + gap(), mapRight());
-    mPanels.mRoot.setTranslationX(panelLeft);
-    // The part of the sliding panel still over the map must not show: the map hole in the mask would reveal it.
-    int shown = Math.round(right - panelLeft);
-    mPanels.mRoot.setClipBounds(f >= 1f ? null : new android.graphics.Rect(0, 0, shown, mPanels.mRoot.getHeight()));
-    mSide.setTranslationX(-side * f);
+    float slideOut = side + mInsetLeft + dp(20);
+    float panelSlide = (mPanelWidth > 0 ? mPanelWidth : side) + mInsetLeft + dp(20);
+    mPanels.mRoot.setTranslationX(-panelSlide * (1f - f));
+    mPanels.mRoot.setAlpha(f);
+    mPanels.mRoot.setClipBounds(null);
+    mSide.setTranslationX(-slideOut * f);
     mSide.setAlpha(1f - f);
-    if (mPills != null)
+    if (mEndBox != null)
     {
       boolean navigating = MotoRoutingController.get().isNavigating();
-      mPills.setAlpha(1f - f);
-      mPills.setVisibility(!navigating ? GONE : f > 0.02f ? INVISIBLE : VISIBLE);
       mEndBox.setAlpha(1f - f);
-      mEndBox.setVisibility(f > 0.02f ? INVISIBLE : VISIBLE);
+      mEndBox.setVisibility(!navigating ? GONE : f > 0.02f ? INVISIBLE : VISIBLE);
     }
     mFloatNav.setAlpha(f);
     mFloatNav.setVisibility(f > 0.02f && MotoRoutingController.get().isNavigating() ? VISIBLE : GONE);
@@ -1987,8 +2123,6 @@ public final class MotoBar extends LinearLayout
     applyVisibleRect(mFocus);
   }
 
-  // The stock place page and search reset the visible rect to the whole screen width, but the map card
-  // ends at the side cards. @return true when Moto Nav is shown and applied its own rect instead.
   public static boolean applyVisibleRectIfShown()
   {
     MotoBar bar = sBar;
@@ -2003,7 +2137,14 @@ public final class MotoBar extends LinearLayout
     int h = mMapCard == null ? 0 : mMapCard.getHeight();
     if (h == 0)
       return;
-    MotoFramework.nativeSetVisibleRect(mapLeft(), 0, mapRight(), h);
+    boolean navigating = MotoRoutingController.get().isNavigating();
+    int padLeft = openLeft();
+    int padRight = rightPad();
+    int padTop = (!focus && !navigating && mSearchBox.getVisibility() == VISIBLE)
+        ? (mInsetTop + dp(10 + 48 + 8))
+        : (mInsetTop + dp(12));
+    int padBottom = navigating ? (mInsetBottom + dp(12 + 48 + 6)) : (mInsetBottom + dp(14));
+    mActivity.getMapScene().setViewportPadding(padLeft, padTop, padRight, padBottom);
   }
 
   // Jumps to the end of the panel slide-in instead of animating it.
@@ -2027,12 +2168,11 @@ public final class MotoBar extends LinearLayout
     applyStage();
     boolean bar = !want && !rc.isNavigating();
     mSearchBox.setVisibility(bar ? VISIBLE : GONE);
-    mFuel.setVisibility(bar ? VISIBLE : GONE);
     // Zoom and location buttons hide while a panel is open, as in the spec; navigation keeps them hidden.
     View zoom = mActivity.findViewById(R.id.zoom_buttons_container);
     if (zoom != null)
       zoom.setVisibility(bar && !mRiding ? VISIBLE : GONE);
-    updatePositionButton();
+    updateRecentre();
     updateGpsPill();
     if (mStageAnim != null)
       mStageAnim.cancel();
@@ -2102,17 +2242,17 @@ public final class MotoBar extends LinearLayout
   /// The mic takes the clock's room while navigating: a smaller clock and status row keep "11:34" from clipping.
   private void sizeStatus(boolean nav)
   {
-    mClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), nav ? 30 : 34));
-    int sp = nav ? 13 : 16;
+    mClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), nav ? 25f : 28f));
+    float sp = nav ? 11.5f : 12.5f;
     for (TextView t : new TextView[] {mBatteryText, mPhoneText, mSignalText})
       t.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), sp));
-    int icon = dp(nav ? 15 : 19);
-    int gap = dp(nav ? 6 : 10);
+    int icon = dp(nav ? 15 : 17);
+    int gap = dp(nav ? 5 : 7);
     for (View v : new View[] {mBatteryIcon, mPhoneIcon, mSignalIcon, mHomeOilIcon})
     {
       LayoutParams lp = (LayoutParams) v.getLayoutParams();
       lp.width = icon;
-      lp.height = v == mSignalIcon ? dp(nav ? 13 : 16) : icon;
+      lp.height = v == mSignalIcon ? dp(nav ? 12 : 14) : icon;
       if (v != mBatteryIcon)
         lp.leftMargin = gap;
       v.setLayoutParams(lp);
@@ -2150,8 +2290,8 @@ public final class MotoBar extends LinearLayout
   /// Blue parking-sign plate; accent red while parked.
   private android.graphics.drawable.GradientDrawable parkBackground(boolean parked)
   {
-    android.graphics.drawable.GradientDrawable bg = MotoColors.rounded(parked ? mColors.accent : 0xFF1565C0, dp(10));
-    bg.setStroke(dp(2), Color.WHITE);
+    android.graphics.drawable.GradientDrawable bg = MotoColors.rounded(parked ? mColors.accent : 0xFF1565C0, dp(14));
+    bg.setStroke(Math.max(1, dp(1)), mColors.hudStroke);
     return bg;
   }
 
@@ -2163,57 +2303,109 @@ public final class MotoBar extends LinearLayout
     mPark.setContentDescription(MotoI18n.t(mParked ? "Parked" : "Park"));
   }
 
+  private void styleRecentreText()
+  {
+    if (mColors == null)
+      return;
+    String arrow = "➤  ";
+    String label = MotoI18n.t("Re-centre");
+    android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(arrow + label);
+    sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF1A73E8), 0, arrow.length(),
+               android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    sb.setSpan(new android.text.style.ForegroundColorSpan(mColors.text), arrow.length(), sb.length(),
+               android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    mRecentre.setText(sb);
+  }
+
+  private void styleInfoCardSurface(boolean navigating)
+  {
+    if (navigating)
+    {
+      mInfoCard.setBackground(MotoColors.hudSurface(getContext(), mColors, 22));
+      MotoColors.applyRoundOutline(mInfoCard, 22);
+      mInfoCard.setElevation(dp(6));
+    }
+    else
+    {
+      mInfoCard.setBackground(null);
+      mInfoCard.setClipToOutline(false);
+      mInfoCard.setElevation(0f);
+    }
+  }
+
   private void applyColors()
   {
     MotoColors c = mColors;
-    setBackgroundColor(c.screen);
-    mMapMask.setColor(c.screen);
-    mLoader.setBackground(MotoColors.rounded(c.card, dp(28)));
+    setBackground(MotoColors.hudSurface(getContext(), c, 22));
+    mLoader.setBackground(MotoColors.hudSurface(getContext(), c, 24));
     mLoaderSpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(c.accent));
     mLoaderText.setTextColor(c.text);
-    mGpsPill.setBackground(MotoColors.rounded(c.background, dp(12)));
+    mGpsPill.setBackground(MotoColors.hudSurface(getContext(), c, 17));
     mLoaderCancel.setTextColor(c.text);
-    mLoaderCancel.setBackground(MotoColors.rounded(c.surfaceHigh, dp(20)));
+    mLoaderCancel.setBackground(MotoColors.rounded(c.hudSubtle, dp(20)));
+    mSpeedCard.setColors(c);
+    mWxBox.setColors(c);
+    mWxNav.setColors(c);
     renderWeather();
     renderNotifs();
     mNotifCard.setColors(c);
+    mStatus.setBackground(MotoColors.hudSurface(getContext(), c, 18));
     mClock.setTextColor(c.text);
     mDate.setTextColor(c.textDim);
-    mSide.setBackgroundColor(c.screen);
-    mInfoCard.setBackground(MotoColors.rounded(infoBackground(), dp(24)));
+    mSide.setBackgroundColor(Color.TRANSPARENT);
+    boolean navigating = MotoRoutingController.get().isNavigating();
+    styleInfoCardSurface(navigating);
     updateArt();
-    mDivider.setBackgroundColor(c.surfaceHigh);
+    mDivider.setBackgroundColor(c.hudStroke);
+    if (mVDivider != null)
+      mVDivider.setBackgroundColor(c.hudStroke);
     mNavSpeedUnit.setTextColor(c.textDim);
     mEtaTime.setTextColor(c.text);
+    mArrive.setTextColor(c.text);
+    mNavAlt.setTextColor(c.text);
+    mNextStopText.setTextColor(c.text);
+    if (mNavLabels != null)
+      for (TextView t : mNavLabels)
+        t.setTextColor(c.textDim);
+    if (mNavIcons != null)
+      for (ImageView i : mNavIcons)
+        if (i != null)
+          i.setColorFilter(c.textDim);
+    if (mNavSeps != null)
+      for (View v : mNavSeps)
+        if (v != null)
+          v.setBackgroundColor(c.hudStroke);
     styleMuteNav();
-    mEndNav.setBackground(MotoColors.oval(c.bad));
+    mEndNav.setBackground(MotoColors.oval(c.accent));
+    mEndNav.setTextColor(c.onAccent);
     if (mRoot != null)
-      mRoot.setBackgroundColor(c.screen);
+      mRoot.setBackgroundColor(Color.TRANSPARENT);
     mTurnDist.setTextColor(c.text);
     mNextStreet.setTextColor(c.text);
     mPlay.setBackground(MotoColors.oval(c.accent));
     mPlay.setColorFilter(c.onAccent);
     styleDock();
-    mApps.setBackground(MotoColors.oval(c.surfaceHigh));
-    mApps.setColorFilter(c.accent);
-    mMic.setBackground(MotoColors.oval(c.accent));
-    mMic.setColorFilter(c.onAccent);
+    mApps.setBackground(MotoColors.rounded(c.accent, dp(14)));
+    mApps.setColorFilter(c.onAccent);
+    mMic.setBackground(MotoColors.rounded(c.hudSubtle, dp(14)));
+    mMic.setColorFilter(c.text);
     if (mPark != null)
       mPark.setBackground(parkBackground(mParked));
-    mStatusMic.setBackground(MotoColors.oval(c.accent));
-    mStatusMic.setColorFilter(c.onAccent);
-    mSaveDest.setBackground(MotoColors.mapFabPill(getContext(), c, false, dp(23)));
+    mStatusMic.setBackground(MotoColors.oval(c.hudSubtle));
+    mStatusMic.setColorFilter(c.text);
+    mSaveDest.setBackground(MotoColors.hudSurface(getContext(), c, 24));
     mSaveDest.setTextColor(c.text);
-    mRecentre.setBackground(MotoColors.mapFabPill(getContext(), c, false, dp(23)));
-    mRecentre.setTextColor(c.accent);
-    mFloatNav.setBackground(MotoColors.rounded(Color.luminance(c.card) < 0.5f ? 0xF21F3B2C : 0xF2E6F4EC, dp(16)));
-    mFloatDist.setTextColor(Color.luminance(c.card) < 0.5f ? 0xFFFFFFFF : 0xFF000000);
-    mFloatStreet.setTextColor(Color.luminance(c.card) < 0.5f ? 0xFFFFFFFF : 0xFF000000);
-    mSearchBox.setBackground(MotoColors.rounded(c.background, dp(27)));
-    mFuel.setBackground(MotoColors.mapFab(getContext(), c, false));
-    styleBanner();
+    mRecentre.setBackground(MotoColors.hudSurface(getContext(), c, 24));
+    styleRecentreText();
+    mFloatNav.setBackground(MotoColors.hudSurface(getContext(), c, 16));
+    mFloatDist.setTextColor(c.text);
+    mFloatStreet.setTextColor(c.textDim);
+    mSearchBox.setBackground(MotoColors.hudSurface(getContext(), c, 24));
+    mSearchDivider.setBackgroundColor(c.hudStroke);
     mFuel.setColorFilter(c.accent);
-    updatePositionButton();
+    mFuelLabel.setTextColor(c.text);
+    styleBanner();
+    updateRecentre();
     updatePending();
     updateBattery();
     updateHomeOilIcon();
@@ -2270,6 +2462,7 @@ public final class MotoBar extends LinearLayout
     mSignalText.setTextColor(mColors.textDim);
     mSignalText.setText(link.getPhoneNet());
     mSignalText.setVisibility(signal >= 0 && !link.getPhoneNet().isEmpty() ? VISIBLE : GONE);
+    styleDock();
   }
 
   @Nullable
@@ -2377,7 +2570,6 @@ public final class MotoBar extends LinearLayout
     }
     MotoRoutingInfo info = navigating ? rc.getCachedRoutingInfo() : null;
     mSearchBox.setVisibility(navigating || mFocus ? GONE : VISIBLE);
-    mFuel.setVisibility(navigating || mFocus ? GONE : VISIBLE);
     updateGpsPill();
     mSaveDest.setVisibility(navigating ? VISIBLE : GONE);
     mNavBox.setVisibility(navigating ? VISIBLE : GONE);
@@ -2456,9 +2648,9 @@ public final class MotoBar extends LinearLayout
   /// Music card sizes from spec home-cards.html; navigation keeps text crisp & readable.
   private void sizeMusic(boolean nav)
   {
-    mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), nav ? 15f : 16f));
+    mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 14.5f));
     mTitle.setTypeface(Typeface.DEFAULT_BOLD);
-    mArtist.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), nav ? 13f : 13.5f));
+    mArtist.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(getContext(), 12.5f));
     int art = dp(nav ? 38 : 42);
     LayoutParams artLp = (LayoutParams) mArt.getLayoutParams();
     artLp.width = artLp.height = art;
@@ -2494,6 +2686,7 @@ public final class MotoBar extends LinearLayout
       return;
     mNavLayout = navigating;
     setVisibility(navigating || (mPanels != null && mPanels.isScreen()) ? GONE : VISIBLE);
+    applyStage();
     mHandler.post(this::applyStage);
     mStatusMic.setVisibility(navigating ? VISIBLE : GONE);
     sizeStatus(navigating);
@@ -2503,36 +2696,33 @@ public final class MotoBar extends LinearLayout
     mNotifCard.setNavMode(navigating);
     sizeMusic(navigating);
     updateIdleCard(navigating);
-    mInfoCard.setBackground(MotoColors.rounded(infoBackground(), dp(24)));
-    boolean dark = Color.luminance(infoBackground()) < 0.5f;
-    int text = navigating ? (dark ? 0xFFFFFFFF : 0xFF000000) : mColors.text;
-    mTurnDist.setTextColor(text);
-    mNextStreet.setTextColor(text);
-    mNextStopText.setTextColor(text);
-    mEtaTime.setTextColor(text);
-    mArrive.setTextColor(text);
-    mNavAlt.setTextColor(text);
+    styleInfoCardSurface(navigating);
+    mTurnDist.setTextColor(mColors.text);
+    mNextStreet.setTextColor(mColors.text);
+    mNextStopText.setTextColor(mColors.text);
+    mEtaTime.setTextColor(mColors.text);
+    mArrive.setTextColor(mColors.text);
+    mNavAlt.setTextColor(mColors.text);
     for (TextView t : mNavLabels)
-      t.setTextColor((text & 0x00FFFFFF) | 0xBF000000);
+      t.setTextColor(mColors.textDim);
     for (ImageView i : mNavIcons)
-      i.setColorFilter((text & 0x00FFFFFF) | 0xA6000000);
-    int line = (text & 0x00FFFFFF) | 0x40000000;
+      i.setColorFilter(mColors.textDim);
     for (View v : mNavSeps)
-      v.setBackgroundColor(line);
-    mDivider.setBackgroundColor(line);
-    mVDivider.setBackgroundColor(line);
+      v.setBackgroundColor(mColors.hudStroke);
+    mDivider.setBackgroundColor(mColors.hudStroke);
+    mVDivider.setBackgroundColor(mColors.hudStroke);
   }
 
   private void updateRecentre()
   {
     boolean away = mPositionMode == MotoLocationState.NOT_FOLLOW;
-    boolean navigating = MotoRoutingController.get().isNavigating();
-    mRecentre.setVisibility(away && navigating ? VISIBLE : GONE);
+    boolean showRecentre = away && !mFocus;
+    mRecentre.setVisibility(showRecentre ? VISIBLE : GONE);
     updatePositionButton();
   }
 
-  /// The core's my-position button: hidden while navigating (Re-centre replaces it), while a panel is open, and
-  /// without a GPS fix, where it would only spin; the map centres itself once the first fix arrives.
+  /// Seamless 48x48dp map puck control: hidden while navigating, while a panel is open, while NOT_FOLLOW
+  /// (where the Re-centre pill replaces it), or without a GPS fix.
   private void updatePositionButton()
   {
     View view = mActivity.findViewById(R.id.my_position);
@@ -2540,26 +2730,21 @@ public final class MotoBar extends LinearLayout
       return;
     boolean noFix = mPositionMode == MotoLocationState.PENDING_POSITION
                  || mPositionMode == MotoLocationState.NOT_FOLLOW_NO_POSITION;
-    boolean show = !MotoRoutingController.get().isNavigating() && !mFocus && !noFix;
+    boolean away = mPositionMode == MotoLocationState.NOT_FOLLOW;
+    boolean show = !MotoRoutingController.get().isNavigating() && !mFocus && !noFix && !away;
     view.setVisibility(show ? VISIBLE : GONE);
-    boolean activeRotate = mPositionMode == MotoLocationState.FOLLOW_AND_ROTATE;
-    view.setBackground(MotoColors.mapFab(mActivity, mColors, activeRotate));
+    view.setBackground(MotoColors.hudSurface(mActivity, mColors, 24));
     if (view instanceof ImageView myPos)
     {
-      if (activeRotate)
+      if (mPositionMode == MotoLocationState.FOLLOW_AND_ROTATE)
       {
         myPos.setImageResource(R.drawable.ic_follow_and_rotate);
-        myPos.setColorFilter(mColors.onAccent);
-      }
-      else if (mPositionMode == MotoLocationState.FOLLOW)
-      {
-        myPos.setImageResource(R.drawable.ic_follow);
-        myPos.setColorFilter(mColors.accent);
+        myPos.setColorFilter(0xFF1A73E8);
       }
       else
       {
-        myPos.setImageResource(R.drawable.ic_not_follow);
-        myPos.setColorFilter(mColors.textDim);
+        myPos.setImageResource(R.drawable.ic_follow);
+        myPos.setColorFilter(mColors.text);
       }
     }
   }
@@ -2621,7 +2806,7 @@ public final class MotoBar extends LinearLayout
                 : fresh && loc != null ? MotoI18n.t("GPS · ") + mSatsUsed + MotoI18n.t(" satellites · ±")
                                              + Math.round(loc.getAccuracy()) + " m"
                                        : MotoI18n.t("Searching GPS…");
-    mSpeedCard.update(fresh ? loc : null, chip, fresh ? 0xFF7BE0A3 : 0xFFFFD37A);
+    mSpeedCard.update(fresh ? loc : null, chip, tint);
     mSpeedCard.setRecording(MotoTrips.get(mActivity).isRecording());
   }
 
@@ -2676,15 +2861,15 @@ public final class MotoBar extends LinearLayout
     tickProgress();
   }
 
-  /// Album art as a thumbnail; the card uses the fixed 3-stop Stealth Ember gradient for Light and Dark themes.
+  /// Album art as a thumbnail on a unified Option C hudSurface(22) media card.
   private void updateArt()
   {
     if (mColors == null)
       return;
+    MotoColors c = mColors;
     Bitmap art = mMediaAccess ? mMedia.art() : null;
     boolean changed = art != mArtBitmap;
     mArtBitmap = art;
-    boolean dark = mColors.dark;
     if (art != null)
     {
       if (changed)
@@ -2698,23 +2883,18 @@ public final class MotoBar extends LinearLayout
       mArt.setImageResource(R.drawable.ic_moto_music);
       int pad = dp(8);
       mArt.setPadding(pad, pad, pad, pad);
-      mArt.setBackground(MotoColors.rounded(dark ? 0x1AFFFFFF : 0x120F172A, dp(10)));
-      mArt.setColorFilter(dark ? 0xFFFFFFFF : 0xFF0B0F17);
+      mArt.setBackground(MotoColors.rounded(c.hudSubtle, dp(10)));
+      mArt.setColorFilter(c.textDim);
     }
-    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-        dark ? new int[] {0xFF1E2530, 0xFF191E27, 0xFF2B171D} : new int[] {0xFFFFFFFF, 0xFFF2F5F9, 0xFFF6E6E9});
-    bg.setCornerRadius(dp(24));
-    bg.setStroke(dp(1), dark ? 0x24F01826 : 0x14D8101C);
-    mMediaCard.setBackground(bg);
-    mTitle.setTextColor(dark ? 0xFFFFFFFF : 0xFF0B0F17);
-    mArtist.setTextColor(dark ? 0xFFB4BCC8 : 0xFF475569);
-    mProgressTrack.setBackgroundColor(dark ? 0x24FFFFFF : 0x1A0F172A);
-    mProgressFill.setBackgroundColor(mColors.accent);
-    mPlay.setBackground(MotoColors.oval(mColors.accent));
-    mPlay.setColorFilter(0xFFFFFFFF);
-    mNext.setBackground(MotoColors.oval(dark ? 0x1FFFFFFF : 0x17D8101C));
-    mNext.setColorFilter(dark ? 0xFFFFFFFF : 0xFF991B1B);
+    mMediaCard.setBackground(MotoColors.hudSurface(getContext(), c, 22));
+    mTitle.setTextColor(c.text);
+    mArtist.setTextColor(c.textDim);
+    mProgressTrack.setBackgroundColor(c.hudStroke);
+    mProgressFill.setBackgroundColor(c.accent);
+    mPlay.setBackground(MotoColors.oval(c.accent));
+    mPlay.setColorFilter(c.onAccent);
+    mNext.setBackground(MotoColors.oval(c.hudSubtle));
+    mNext.setColorFilter(c.text);
   }
 
   private void tickProgress()
@@ -2730,29 +2910,46 @@ public final class MotoBar extends LinearLayout
 
   @Nullable
   private static Boolean sForcedDark;
+  private boolean mInitialThemeSynced;
 
   private void syncForcedTheme()
   {
     String forced = mActivity.getSharedPreferences("moto", Context.MODE_PRIVATE).getString("forced_theme", "auto");
     Boolean want = "dark".equals(forced) ? Boolean.TRUE : "light".equals(forced) ? Boolean.FALSE : null;
-    if (want == null ? sForcedDark == null : want.equals(sForcedDark))
+    boolean changed = want == null ? sForcedDark != null : !want.equals(sForcedDark);
+    boolean first = !mInitialThemeSynced;
+    mInitialThemeSynced = true;
+    if (!changed && !first)
       return;
     sForcedDark = want;
     if (want != null)
-      applyLightTheme(want);
+    {
+      if (!want.equals(mLightDark) || mColors.dark != want)
+        applyLightTheme(want);
+      else
+        mLightDark = want;
+    }
     else
     {
       cancelPendingTheme();
-      mLightDark = null;
+      if (changed)
+        mLightDark = null;
+      mHandler.removeCallbacks(mSunCheck);
       mLastSunCheck = 0;
-      if (!Float.isNaN(mLastLux))
+      // The lux cross-check window restarts at the forced -> auto switch: only dark readings
+      // seen while auto governs count towards the 30 min latch distrust in onLux/updateSunTheme.
+      mLuxDarkSinceMs = 0;
+      if (!Float.isNaN(mLastLux) && mLightSensorOk)
         onLux(mLastLux);
+      else
+        updateSunTheme();
     }
   }
 
   private void onLux(float lux)
   {
     mLastLux = lux;
+    long now = SystemClock.elapsedRealtime();
     if (!mLightSensorOk && lux > LIGHT_LUX)
       markLightSensorOk();
     if (sForcedDark != null)
@@ -2761,10 +2958,38 @@ public final class MotoBar extends LinearLayout
         applyLightTheme(sForcedDark);
       return;
     }
+    // Track continuous darkness for the latch cross-check, including the band below.
+    if (mLightSensorOk && lux < DARK_LUX)
+    {
+      if (mLuxDarkSinceMs == 0)
+        mLuxDarkSinceMs = now;
+      if (luxSensorContradictsSolar(now))
+      {
+        // Covered/broken sensor: forget the latch (persisted) and let solar decide from here.
+        clearLightSensorLatch();
+        updateSunTheme();
+        return;
+      }
+    }
+    else if (lux >= DARK_LUX)
+    {
+      mLuxDarkSinceMs = 0;
+    }
     if (!mLightSensorOk)
+    {
+      // Never proven in daylight: fall through to solar instead of returning forever.
+      updateSunTheme();
       return;
+    }
     Boolean want = lux < DARK_LUX ? Boolean.TRUE : lux > LIGHT_LUX ? Boolean.FALSE : null;
-    if (want == null || want.equals(mLightDark))
+    if (want == null)
+    {
+      // Ambiguous band (DARK_LUX..LIGHT_LUX): fall through to solar rather than freezing the theme.
+      cancelPendingTheme();
+      updateSunTheme(true);
+      return;
+    }
+    if (want.equals(mLightDark))
     {
       cancelPendingTheme();
       return;
@@ -2786,25 +3011,117 @@ public final class MotoBar extends LinearLayout
   private void markLightSensorOk()
   {
     mLightSensorOk = true;
+    mLuxDarkSinceMs = 0;
     mActivity.getSharedPreferences("moto", Context.MODE_PRIVATE).edit().putBoolean(KEY_LIGHT_SENSOR_OK, true).apply();
     applyFullBrightness(false);
   }
 
+  private void clearLightSensorLatch()
+  {
+    mLightSensorOk = false;
+    mLuxDarkSinceMs = 0;
+    mLastSunCheck = 0;
+    mActivity.getSharedPreferences("moto", Context.MODE_PRIVATE).edit().putBoolean(KEY_LIGHT_SENSOR_OK, false).apply();
+  }
+
+  /// True when lux has stayed below DARK_LUX for >30 min while solar says day: the "sensor ok"
+  /// latch is then wrong (covered or broken sensor) and must not block solar any longer.
+  /// Slides the window when solar agrees it is night, so this re-checks at most every 30 min.
+  private boolean luxSensorContradictsSolar(long nowElapsedMs)
+  {
+    if (!mLightSensorOk || mLuxDarkSinceMs == 0 || nowElapsedMs - mLuxDarkSinceMs <= LUX_DARK_CROSSCHECK_MS)
+      return false;
+    double[] latLon = MotoThemeSwitcher.resolveThemeLocation(mActivity);
+    boolean solarDay = SolarCalculator.isDayTime(latLon[0], latLon[1], System.currentTimeMillis() / 1000L);
+    if (!solarDay)
+    {
+      mLuxDarkSinceMs = nowElapsedMs;
+      return false;
+    }
+    return true;
+  }
+
+  /// A valid GPS fix persists the last-good theme location; the first fix or a >5 km jump
+  /// from the location the last solar decision used resets the sun throttle so it recomputes now.
+  private void onThemeLocationFix(@NonNull Location location)
+  {
+    if (!MotoThemeSwitcher.isValidLatLon(location.getLatitude(), location.getLongitude()))
+      return;
+    MotoThemeSwitcher.rememberGoodLocation(mActivity, location.getLatitude(), location.getLongitude());
+    if (Double.isNaN(mLastSunLat) || themeLocationDistanceM(location.getLatitude(), location.getLongitude(),
+                                                         mLastSunLat, mLastSunLon) > 5000.0)
+    {
+      mLastSunCheck = 0;
+      mHandler.removeCallbacks(mSunCheck);
+    }
+  }
+
+  private static double themeLocationDistanceM(double lat1, double lon1, double lat2, double lon2)
+  {
+    float[] result = new float[1];
+    Location.distanceBetween(lat1, lon1, lat2, lon2, result);
+    return result[0];
+  }
+
   private void updateSunTheme()
   {
+    updateSunTheme(false);
+  }
+
+  /// Solar decision via the single MotoThemeSwitcher location arbiter. While the light sensor
+  /// is trusted this only runs the 30 min lux cross-check (ticker calls it every second, and a
+  /// covered sensor may never report again, so the check cannot live in onLux alone); with
+  /// forceSolar (lux band) it decides even with a trusted sensor. The plain 60 s throttle
+  /// applies otherwise, and a scheduled wake-up at the next sunrise/sunset bypasses it.
+  private void updateSunTheme(boolean forceSolar)
+  {
     long now = SystemClock.elapsedRealtime();
-    if (mLightSensorOk || (mLastSunCheck != 0 && now - mLastSunCheck < SUN_CHECK_MS))
-      return;
-    Location loc =
-        mLocation != null ? mLocation : MotoLocationHelper.get(mActivity).getSavedLocation();
-    if (loc == null)
+    if (mLightSensorOk && !forceSolar)
+    {
+      if (luxSensorContradictsSolar(now))
+      {
+        clearLightSensorLatch();
+      }
+      else
+      {
+        return;
+      }
+    }
+    double[] latLon = MotoThemeSwitcher.resolveThemeLocation(mActivity);
+    double lat = latLon[0];
+    double lon = latLon[1];
+    boolean locationJump = !Double.isNaN(mLastSunLat)
+        && themeLocationDistanceM(lat, lon, mLastSunLat, mLastSunLon) > 5000.0;
+    if (!forceSolar && !locationJump && mLastSunCheck != 0 && now - mLastSunCheck < SUN_CHECK_MS)
       return;
     mLastSunCheck = now;
-    boolean day = MotoFramework.nativeIsDayTime(System.currentTimeMillis() / 1000, loc.getLatitude(),
-                                                                loc.getLongitude());
+    mLastSunLat = lat;
+    mLastSunLon = lon;
+    long nowSec = System.currentTimeMillis() / 1000L;
+    boolean day = SolarCalculator.isDayTime(lat, lon, nowSec);
     applyFullBrightness(day);
-    if (sForcedDark == null && !Boolean.valueOf(!day).equals(mLightDark))
-      applyLightTheme(!day);
+    if (sForcedDark == null)
+    {
+      boolean wantDark = !day;
+      if (!Boolean.valueOf(wantDark).equals(mLightDark) || mColors.dark != wantDark)
+        applyLightTheme(wantDark);
+    }
+    scheduleNextSunCheck(lat, lon, nowSec);
+  }
+
+  /// Wake at the exact next sunrise/sunset (seconds-based, no minute truncation) so the flip is
+  /// not up to a throttle period late. The delay is capped at a 65 s poll: if the transition is
+  /// further away this just re-polls (the ticker throttle keeps the solar maths at ~60 s), and
+  /// once it falls inside the cap the final wake-up lands exactly on it. Unknown transitions
+  /// (polar day/night) poll on the cap alone.
+  private void scheduleNextSunCheck(double lat, double lon, long nowSec)
+  {
+    mHandler.removeCallbacks(mSunCheck);
+    long nextSec = SolarCalculator.nextTransitionUtcSec(lat, lon, nowSec);
+    long delayMs = SUN_POLL_MS;
+    if (nextSec > nowSec)
+      delayMs = Math.min(SUN_POLL_MS, Math.max(1000L, (nextSec - nowSec) * 1000L));
+    mHandler.postDelayed(mSunCheck, delayMs);
   }
 
   /// Offline sunset reminder ~30 minutes before dark while riding or navigating (once per day, independent of
@@ -2819,8 +3136,11 @@ public final class MotoBar extends LinearLayout
       return;
     Location loc =
         mLocation != null ? mLocation : MotoLocationHelper.get(mActivity).getSavedLocation();
-    if (loc == null)
-      return;
+    // No live/saved fix must not silence the warning: the theme resolver always has a location
+    // (live > last-good > Bandung) for the solar maths below.
+    double[] latLon = loc != null && MotoThemeSwitcher.isValidLatLon(loc.getLatitude(), loc.getLongitude())
+        ? new double[] {loc.getLatitude(), loc.getLongitude()}
+        : MotoThemeSwitcher.resolveThemeLocation(mActivity);
     int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
     if (hour < 15 || hour > 19)
       return;
@@ -2828,9 +3148,9 @@ public final class MotoBar extends LinearLayout
     if (today == mDuskWarnedDay)
       return;
     long nowSec = System.currentTimeMillis() / 1000L;
-    double lat = loc.getLatitude();
-    double lon = loc.getLongitude();
-    if (!MotoFramework.nativeIsDayTime(nowSec, lat, lon) || MotoFramework.nativeIsDayTime(nowSec + 1800L, lat, lon))
+    double lat = latLon[0];
+    double lon = latLon[1];
+    if (!SolarCalculator.isDayTime(lat, lon, nowSec) || SolarCalculator.isDayTime(lat, lon, nowSec + 1800L))
       return;
     if (isBannerBusy())
       return;
@@ -2864,6 +3184,10 @@ public final class MotoBar extends LinearLayout
     cancelPendingTheme();
     mLightDark = dark;
     MotoThemeSwitcher.INSTANCE.setMotoDark(dark);
+    mColors = MotoColors.of(mActivity);
+    applyColors();
+    if (mPanels != null)
+      mPanels.restyle();
     mActivity.syncMotoTheme();
   }
 
@@ -2922,6 +3246,27 @@ public final class MotoBar extends LinearLayout
     mLocationRunning = false;
   }
 
+  private void pruneStaleLocalNotifs()
+  {
+    java.util.Set<String> active = MotoMediaListener.activeKeys();
+    mNotifs.removeIf(n -> n.icon.startsWith(LOCAL_ICON) && (n.id == null || !active.contains(n.id)));
+  }
+
+  private void resyncPhoneLink()
+  {
+    MotoLinkServer link = MotoLinkServer.get(mActivity);
+    boolean linked = link.isLinked();
+    if (!linked)
+      mNotifs.removeIf(n -> !n.icon.startsWith(LOCAL_ICON));
+    pruneStaleLocalNotifs();
+    mWasLinked = linked;
+    updatePhoneStatus();
+    updateIdleCard(MotoRoutingController.get().isNavigating());
+    mWeather = link.getWeather();
+    renderWeather();
+    renderNotifs();
+  }
+
   @Override
   public void onStart(@NonNull LifecycleOwner owner)
   {
@@ -2937,6 +3282,8 @@ public final class MotoBar extends LinearLayout
       MotoLinkServer.get(mActivity).start();
     MotoLinkServer.get(mActivity).setPhoneListener(this);
     MotoMediaListener.setListener(this);
+    resyncPhoneLink();
+    mHandler.removeCallbacks(mSunCheck);
     mLastSunCheck = 0;
     mHandler.post(mTicker);
     mHandler.post(mLoaderPoll);
@@ -2953,6 +3300,7 @@ public final class MotoBar extends LinearLayout
   {
     hideStatusBar();
     syncForcedTheme();
+    resyncPhoneLink();
     updateHomeOilIcon();
     mMic.setVisibility(
         MotoSetup.isOn(mActivity, MotoSetup.Feature.VOICE_COMMANDS) && MotoVoice.available(mActivity) ? VISIBLE : GONE);
@@ -3046,6 +3394,7 @@ public final class MotoBar extends LinearLayout
     if (sBar == this)
     {
       MotoTrips.get(mActivity).setListener(null);
+      MotoLinkServer.get(mActivity).setPhoneListener(null);
       sBar = null;
     }
   }
@@ -3066,7 +3415,6 @@ public final class MotoBar extends LinearLayout
       mSensorManager.unregisterListener(mLightListener);
     cancelPendingTheme();
     mMedia.stop();
-    MotoLinkServer.get(mActivity).setPhoneListener(null);
     MotoMediaListener.setListener(null);
   }
 
@@ -3082,6 +3430,7 @@ public final class MotoBar extends LinearLayout
       String item = items.get(i);
       int slot = i;
       ImageView v = new ImageView(mActivity);
+      v.setTag(item);
       if (MotoApps.isAction(item))
       {
         v.setImageResource(R.drawable.ic_moto_bluetooth);
@@ -3094,7 +3443,7 @@ public final class MotoBar extends LinearLayout
         Drawable d = MotoApps.icon(mActivity, item);
         if (d != null)
           v.setImageDrawable(d);
-        v.setPadding(dp(4), dp(4), dp(4), dp(4));
+        v.setPadding(dp(5), dp(5), dp(5), dp(5));
         v.setOnClickListener(x -> runUnlocked(() -> MotoApps.launchPackage(mActivity, item)));
         mShortcutViews.add(v);
       }
@@ -3103,19 +3452,20 @@ public final class MotoBar extends LinearLayout
         showDockMenu(x, slot);
         return true;
       });
-      LayoutParams itemLp = new LayoutParams(dp(46), dp(46));
-      itemLp.topMargin = mDock.getChildCount() == 0 ? 0 : dp(12);
+      LayoutParams itemLp = new LayoutParams(dp(44), dp(44));
+      itemLp.topMargin = mDock.getChildCount() == 0 ? 0 : dp(6);
       mDock.addView(v, itemLp);
     }
     if (items.isEmpty())
     {
       ImageView add = new ImageView(mActivity);
+      add.setTag("+");
       add.setImageResource(R.drawable.ic_moto_apps);
-      add.setPadding(dp(12), dp(12), dp(12), dp(12));
+      add.setPadding(dp(11), dp(11), dp(11), dp(11));
       add.setContentDescription(MotoI18n.t("Add shortcut"));
       add.setOnClickListener(x -> openPicker(0));
       mActionViews.add(add);
-      mDock.addView(add, new LayoutParams(dp(46), dp(46)));
+      mDock.addView(add, new LayoutParams(dp(44), dp(44)));
     }
     mDock.setOnLongClickListener(x -> {
       showDockMenu(x, -1);
@@ -3127,12 +3477,24 @@ public final class MotoBar extends LinearLayout
 
   private void styleDock()
   {
+    if (mColors == null)
+      return;
     for (ImageView v : mShortcutViews)
-      v.setBackground(null);
+      v.setBackground(MotoColors.rounded(mColors.hudSubtle, dp(14)));
+    boolean btActive = MotoLinkServer.get(mActivity).isBluetoothEnabled();
     for (ImageView v : mActionViews)
     {
-      v.setBackground(MotoColors.oval(0xFF1A73E8));
-      v.setColorFilter(0xFFFFFFFF);
+      boolean isBt = MotoApps.BLUETOOTH.equals(v.getTag());
+      if (isBt && btActive)
+      {
+        v.setBackground(MotoColors.rounded(0x241A73E8, dp(14)));
+        v.setColorFilter(0xFF1A73E8);
+      }
+      else
+      {
+        v.setBackground(MotoColors.rounded(mColors.hudSubtle, dp(14)));
+        v.setColorFilter(mColors.textDim);
+      }
     }
   }
 
@@ -3238,6 +3600,12 @@ public final class MotoBar extends LinearLayout
   {
     sMenuAction = action;
     sMenuArg = arg;
+  }
+
+  public static void clearPendingMenuAction()
+  {
+    sMenuAction = null;
+    sMenuArg = null;
   }
 
   private void runMenuAction()

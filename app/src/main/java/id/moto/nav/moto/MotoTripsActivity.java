@@ -92,6 +92,11 @@ public final class MotoTripsActivity extends AppCompatActivity
   protected void onResume()
   {
     super.onResume();
+    if (mColors != null && mColors.dark != MotoThemeSwitcher.isDark())
+    {
+      recreate();
+      return;
+    }
     androidx.core.view.WindowInsetsControllerCompat bars =
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);

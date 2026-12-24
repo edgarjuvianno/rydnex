@@ -29,9 +29,11 @@ final class MotoSpeedCard extends LinearLayout
   private static final String[] kDirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
   private final TextView mSpeed;
+  private final TextView mUnit;
   private final TextView mHeading;
   private final TextView mAltitude;
   private final Rose mRose;
+  private final ImageView mMountain;
   private final TextView mGps;
   private final LinearLayout mFull;
   private final LinearLayout mSpeedCol;
@@ -39,10 +41,16 @@ final class MotoSpeedCard extends LinearLayout
   private final LinearLayout mCompact;
   private final View mRecDot;
   private final Rose mRose2;
+  private final ImageView mMountain2;
   private final TextView mHeading2;
   private final TextView mAltitude2;
   private final ImageView mGpsIcon2;
   private final TextView mGps2;
+  private final View mSep1;
+  private final View mSep2;
+  private final java.util.List<TextView> mStatLabels = new java.util.ArrayList<>(2);
+  @NonNull
+  private MotoColors mColors;
   private boolean mRecording;
   private boolean mHasMovingHeading;
   private float mCompassHeadingDeg = Float.NaN;
@@ -50,29 +58,28 @@ final class MotoSpeedCard extends LinearLayout
   MotoSpeedCard(@NonNull Context context)
   {
     super(context);
+    mColors = MotoColors.of(context);
     setOrientation(HORIZONTAL);
     setGravity(Gravity.CENTER_VERTICAL);
     setPadding(dp(14), 0, dp(13), 0);
-    GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF2B3446, 0xFF1A202B});
-    bg.setCornerRadius(dp(24));
-    setBackground(bg);
+    MotoColors.applyRoundOutline(this, 22);
 
     LinearLayout speedCol = new LinearLayout(context);
     speedCol.setOrientation(VERTICAL);
     speedCol.setGravity(Gravity.CENTER_HORIZONTAL);
-    mSpeed = text(42f, 1f);
+    mSpeed = text(39f, 1f);
     mSpeed.setGravity(Gravity.CENTER_HORIZONTAL);
     mSpeed.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     mSpeed.setIncludeFontPadding(false);
     speedCol.addView(mSpeed, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    TextView unit = text(11.5f, 0.72f);
-    unit.setText("KM/H");
-    unit.setLetterSpacing(0.06f);
+    mUnit = text(10.5f, 1f);
+    mUnit.setText("KM/H");
+    mUnit.setLetterSpacing(0.06f);
     LinearLayout unitRow = new LinearLayout(context);
     unitRow.setOrientation(HORIZONTAL);
     unitRow.setGravity(Gravity.CENTER_VERTICAL);
     unitRow.setPadding(0, dp(3), 0, 0);
-    unitRow.addView(unit);
+    unitRow.addView(mUnit);
     mRecDot = new View(context);
     mRecDot.setBackground(MotoColors.oval(0xFF3DDC84));
     mRecDot.setVisibility(GONE);
@@ -82,12 +89,11 @@ final class MotoSpeedCard extends LinearLayout
     speedCol.addView(unitRow,
                      new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     mSpeedCol = speedCol;
-    addView(speedCol, new LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT));
+    addView(speedCol, new LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
 
     View divider = new View(context);
-    divider.setBackgroundColor(0x2EFFFFFF);
-    LayoutParams divLp = new LayoutParams(Math.max(1, dp(1) / 2), ViewGroup.LayoutParams.MATCH_PARENT);
-    divLp.setMargins(dp(9), dp(14), dp(13), dp(14));
+    LayoutParams divLp = new LayoutParams(Math.max(1, dp(1)), ViewGroup.LayoutParams.MATCH_PARENT);
+    divLp.setMargins(dp(9), dp(12), dp(13), dp(12));
     mDivider = divider;
     addView(divider, divLp);
 
@@ -96,22 +102,20 @@ final class MotoSpeedCard extends LinearLayout
     LinearLayout stats = new LinearLayout(context);
     stats.setOrientation(HORIZONTAL);
     mRose = new Rose(context);
-    mHeading = text(17, 1f);
-    stats.addView(stat(MotoI18n.t("HEADING"), mRose, dp(18), mHeading),
+    mHeading = text(15.5f, 1f);
+    stats.addView(stat(MotoI18n.t("HEADING"), mRose, dp(17), mHeading),
                   new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    ImageView mountain = new ImageView(context);
-    mountain.setImageResource(R.drawable.ic_moto_mountain);
-    mountain.setColorFilter(0x99FFFFFF);
-    mAltitude = text(17, 1f);
-    stats.addView(stat(MotoI18n.t("ALTITUDE"), mountain, dp(15), mAltitude),
+    mMountain = new ImageView(context);
+    mMountain.setImageResource(R.drawable.ic_moto_mountain);
+    mAltitude = text(15.5f, 1f);
+    stats.addView(stat(MotoI18n.t("ALTITUDE"), mMountain, dp(15), mAltitude),
                   new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     right.addView(stats);
-    mGps = text(11.5f, 1f);
+    mGps = text(11f, 1f);
     mGps.setCompoundDrawablePadding(dp(4));
     mGps.setPadding(dp(6), dp(2), dp(7), dp(2));
-    mGps.setBackground(MotoColors.rounded(0x1AFFFFFF, dp(10)));
     LayoutParams gpsLp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    gpsLp.topMargin = dp(8);
+    gpsLp.topMargin = dp(6);
     right.addView(mGps, gpsLp);
     mFull = right;
     addView(right, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -124,22 +128,47 @@ final class MotoSpeedCard extends LinearLayout
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.setPadding(dp(1), 0, dp(3), 0);
     mRose2 = new Rose(context);
-    mHeading2 = text(14f, 1f);
-    row.addView(mini(mRose2, dp(15), mHeading2), new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    row.addView(separator());
-    ImageView mountain2 = new ImageView(context);
-    mountain2.setImageResource(R.drawable.ic_moto_mountain);
-    mountain2.setColorFilter(0x99FFFFFF);
-    mAltitude2 = text(14f, 1f);
-    row.addView(mini(mountain2, dp(14), mAltitude2), new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    row.addView(separator());
+    mHeading2 = text(12.5f, 1f);
+    row.addView(mini(mRose2, dp(14), mHeading2), new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mSep1 = separator();
+    row.addView(mSep1);
+    mMountain2 = new ImageView(context);
+    mMountain2.setImageResource(R.drawable.ic_moto_mountain);
+    mAltitude2 = text(12.5f, 1f);
+    row.addView(mini(mMountain2, dp(13), mAltitude2), new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mSep2 = separator();
+    row.addView(mSep2);
     mGpsIcon2 = new ImageView(context);
     mGpsIcon2.setImageResource(R.drawable.ic_moto_gps);
-    mGps2 = text(14f, 1f);
-    row.addView(mini(mGpsIcon2, dp(12), mGps2), new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mGps2 = text(12.5f, 1f);
+    row.addView(mini(mGpsIcon2, dp(11), mGps2), new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     mCompact.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     mCompact.setVisibility(GONE);
     addView(mCompact, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+    setColors(mColors);
+  }
+
+  void setColors(@NonNull MotoColors c)
+  {
+    mColors = c;
+    setBackground(MotoColors.hudSurface(getContext(), c, 22));
+    mSpeed.setTextColor(c.text);
+    mUnit.setTextColor(c.textDim);
+    mRecDot.setBackground(MotoColors.oval(c.ok));
+    mDivider.setBackgroundColor(c.hudStroke);
+    mSep1.setBackgroundColor(c.hudStroke);
+    mSep2.setBackgroundColor(c.hudStroke);
+    for (TextView l : mStatLabels)
+      l.setTextColor(c.textDim);
+    mHeading.setTextColor(c.text);
+    mAltitude.setTextColor(c.text);
+    mHeading2.setTextColor(c.text);
+    mAltitude2.setTextColor(c.text);
+    mMountain.setColorFilter(c.textDim);
+    mMountain2.setColorFilter(c.textDim);
+    mGps.setBackground(MotoColors.rounded(c.hudSubtle, dp(10)));
+    mRose.setColors(c);
+    mRose2.setColors(c);
   }
 
   void setRecording(boolean recording)
@@ -159,8 +188,8 @@ final class MotoSpeedCard extends LinearLayout
   /// The weather tile shown under the icon row while there is a forecast.
   void setTile(@NonNull View tile)
   {
-    LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-    lp.topMargin = dp(7);
+    LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+    lp.topMargin = dp(6);
     mCompact.addView(tile, lp);
   }
 
@@ -168,10 +197,10 @@ final class MotoSpeedCard extends LinearLayout
   {
     mFull.setVisibility(weather ? GONE : VISIBLE);
     mCompact.setVisibility(weather ? VISIBLE : GONE);
-    setPadding(dp(weather ? 10 : 14), weather ? dp(9) : 0, weather ? dp(9) : dp(13), weather ? dp(9) : 0);
+    setPadding(dp(weather ? 10 : 14), weather ? dp(7) : 0, weather ? dp(9) : dp(13), weather ? dp(7) : 0);
     // The tile needs the width for its rain line.
-    mSpeedCol.getLayoutParams().width = dp(weather ? 64 : 76);
-    ((LayoutParams) mDivider.getLayoutParams()).setMargins(dp(weather ? 6 : 9), dp(14), dp(weather ? 10 : 13), dp(14));
+    mSpeedCol.getLayoutParams().width = dp(weather ? 58 : 72);
+    ((LayoutParams) mDivider.getLayoutParams()).setMargins(dp(weather ? 5 : 9), dp(12), dp(weather ? 9 : 13), dp(12));
     mSpeedCol.requestLayout();
   }
 
@@ -204,10 +233,11 @@ final class MotoSpeedCard extends LinearLayout
   {
     LinearLayout col = new LinearLayout(getContext());
     col.setOrientation(VERTICAL);
-    TextView l = text(9, 0.6f);
+    TextView l = text(9, 1f);
     l.setTypeface(Typeface.DEFAULT_BOLD);
     l.setLetterSpacing(0.08f);
     l.setText(label);
+    mStatLabels.add(l);
     col.addView(l);
     LinearLayout row = new LinearLayout(getContext());
     row.setOrientation(HORIZONTAL);
@@ -293,6 +323,8 @@ final class MotoSpeedCard extends LinearLayout
     private final Path mPath = new Path();
     private boolean mOn;
     private float mDeg;
+    private int mNorthColor = 0xFFF01826;
+    private int mSouthColor = 0x99FFFFFF;
 
     Rose(@NonNull Context context)
     {
@@ -301,6 +333,14 @@ final class MotoSpeedCard extends LinearLayout
       mRing.setColor(0x59FFFFFF);
       mRing.setStrokeWidth(
           TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics()));
+    }
+
+    void setColors(@NonNull MotoColors c)
+    {
+      mRing.setColor((c.textDim & 0x00FFFFFF) | 0x66000000);
+      mNorthColor = c.accent;
+      mSouthColor = (c.textDim & 0x00FFFFFF) | 0x99000000;
+      invalidate();
     }
 
     void set(boolean on, float deg)
@@ -327,14 +367,14 @@ final class MotoSpeedCard extends LinearLayout
       mPath.lineTo(c + r * 0.3f, c + r * 0.1f);
       mPath.lineTo(c - r * 0.3f, c + r * 0.1f);
       mPath.close();
-      mNeedle.setColor(0xFFFF5A5A);
+      mNeedle.setColor(mNorthColor);
       canvas.drawPath(mPath, mNeedle);
       mPath.reset();
       mPath.moveTo(c, c + r * 0.75f);
       mPath.lineTo(c - r * 0.3f, c + r * 0.1f);
       mPath.lineTo(c + r * 0.3f, c + r * 0.1f);
       mPath.close();
-      mNeedle.setColor(0x99FFFFFF);
+      mNeedle.setColor(mSouthColor);
       canvas.drawPath(mPath, mNeedle);
       canvas.restore();
     }

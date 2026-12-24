@@ -122,11 +122,8 @@ public final class MotoMainActivity extends AppCompatActivity
       @Override
       public void handleOnBackPressed()
       {
-        if (MotoBar.handleBack())
-          return;
-        setEnabled(false);
-        getOnBackPressedDispatcher().onBackPressed();
-        setEnabled(true);
+        // Cockpit launcher root: consume Back when no panel/dialog handled it so we never finish().
+        MotoBar.handleBack();
       }
     });
 
@@ -192,6 +189,25 @@ public final class MotoMainActivity extends AppCompatActivity
       }
     });
 
+    Location loc = MotoGpsLocation.get(this);
+    double centerLat = -6.9175;
+    double centerLon = 107.6191;
+    if (getIntent().hasExtra("lat") && getIntent().hasExtra("lon"))
+    {
+      centerLat = getIntent().getDoubleExtra("lat", centerLat);
+      centerLon = getIntent().getDoubleExtra("lon", centerLon);
+    }
+    else if (loc != null)
+    {
+      centerLat = loc.getLatitude();
+      centerLon = loc.getLongitude();
+    }
+    String forced = getSharedPreferences("moto", MODE_PRIVATE).getString("forced_theme", "auto");
+    boolean night = "dark".equals(forced) ? true
+                  : "light".equals(forced) ? false
+                  : !SolarCalculator.isDayTime(centerLat, centerLon, System.currentTimeMillis() / 1000L);
+    MotoThemeSwitcher.INSTANCE.setMotoDark(night);
+
     // Build coordinator + RelativeLayout map_container expected by MotoBar.install(this).
     FrameLayout coordinator = new FrameLayout(this);
     coordinator.setId(R.id.coordinator);
@@ -237,19 +253,6 @@ public final class MotoMainActivity extends AppCompatActivity
     mIncidents = new MotoIncidents(this, mMapScene);
     mIncidents.setListener(MotoBar::notifyIncident);
 
-    Location loc = MotoGpsLocation.get(this);
-    double centerLat = -6.9175;
-    double centerLon = 107.6191;
-    if (getIntent().hasExtra("lat") && getIntent().hasExtra("lon"))
-    {
-      centerLat = getIntent().getDoubleExtra("lat", centerLat);
-      centerLon = getIntent().getDoubleExtra("lon", centerLon);
-    }
-    else if (loc != null)
-    {
-      centerLat = loc.getLatitude();
-      centerLon = loc.getLongitude();
-    }
     mMapScene.followLastKnown(centerLat, centerLon);
     if (loc != null)
     {
@@ -257,10 +260,6 @@ public final class MotoMainActivity extends AppCompatActivity
       mMapScene.updateRiderLocation(loc.getLatitude(), loc.getLongitude(), false);
     }
 
-    String forced = getSharedPreferences("moto", MODE_PRIVATE).getString("forced_theme", "auto");
-    boolean night = "dark".equals(forced) ? true
-                  : "light".equals(forced) ? false
-                  : !SolarCalculator.isDayTime(centerLat, centerLon, System.currentTimeMillis() / 1000L);
     mMapScene.setNightMode(night);
     mMapScene.loadStyle();
     Log.i(TAG, "MotoMainActivity cockpit ready, night=" + night);
@@ -273,13 +272,20 @@ public final class MotoMainActivity extends AppCompatActivity
   {
     super.onNewIntent(intent);
     setIntent(intent);
+    if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction())
+        && intent.hasCategory(Intent.CATEGORY_HOME))
+    {
+      MotoBar.clearPendingMenuAction();
+      closePlacePage();
+      MotoBar.closePanels();
+    }
     handleCockpitIntent(intent);
   }
 
   private void attachMapButtons(@NonNull RelativeLayout mapContainer)
   {
     MotoColors c = MotoColors.of(this);
-    int size = MotoUiScale.dp(this, 54);
+    int size = MotoUiScale.dp(this, 48);
     int pad = MotoUiScale.dp(this, 12);
 
     LinearLayout buttons = new LinearLayout(this);
@@ -292,13 +298,13 @@ public final class MotoMainActivity extends AppCompatActivity
     ImageView myPos = new ImageView(this);
     myPos.setId(R.id.my_position);
     myPos.setImageResource(R.drawable.ic_follow);
-    myPos.setColorFilter(c.accent);
+    myPos.setColorFilter(c.text);
     myPos.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-    int iconPad = MotoUiScale.dp(this, 14);
+    int iconPad = MotoUiScale.dp(this, 12);
     myPos.setPadding(iconPad, iconPad, iconPad, iconPad);
-    myPos.setBackground(MotoColors.mapFab(this, c, false));
+    myPos.setBackground(MotoColors.hudSurface(this, c, 24));
     MotoColors.applyOvalOutline(myPos);
-    myPos.setElevation(dp(3));
+    myPos.setElevation(dp(6));
     myPos.setContentDescription(MotoI18n.t("My position"));
     myPos.setOnClickListener(v -> MotoLocationState.nativeSwitchToNextMode());
     buttons.addView(myPos, new LinearLayout.LayoutParams(size, size));
@@ -376,6 +382,15 @@ public final class MotoMainActivity extends AppCompatActivity
     boolean dark = MotoThemeSwitcher.isDark();
     mMapScene.setLightMap(getSharedPreferences("moto", MODE_PRIVATE).getBoolean("light_map", false));
     mMapScene.setNightMode(dark);
+    View myPosView = findViewById(R.id.my_position);
+    if (myPosView instanceof ImageView myPos)
+    {
+      MotoColors c = MotoColors.of(this);
+      int mode = MotoLocationState.getMode();
+      myPos.setBackground(MotoColors.hudSurface(this, c, 24));
+      myPos.setColorFilter(mode == MotoLocationState.FOLLOW_AND_ROTATE ? 0xFF1A73E8
+          : (mode == MotoLocationState.FOLLOW ? c.text : c.textDim));
+    }
     MotoBar.refreshPositionButton();
   }
 

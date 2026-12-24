@@ -70,6 +70,7 @@ dependencies {
     implementation project(':motolink-protocol')
     // Vector tiles so the LINK map can share the RYDNEX style (OpenStreetMap data, recoloured).
     implementation 'org.maplibre.gl:android-sdk:12.0.0'
+    implementation libs.androidx.core
     compileOnly libs.androidx.annotation
     testImplementation libs.junit
 }

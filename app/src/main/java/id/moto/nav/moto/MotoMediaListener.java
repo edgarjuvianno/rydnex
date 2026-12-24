@@ -60,6 +60,29 @@ public class MotoMediaListener extends NotificationListenerService
       sInstance.replayActive();
   }
 
+  /// Keys of currently active local notifications in the shade (prefixed with {@link #KEY_PREFIX}).
+  @NonNull
+  static java.util.Set<String> activeKeys()
+  {
+    java.util.Set<String> keys = new java.util.HashSet<>();
+    MotoMediaListener l = sInstance;
+    if (l == null)
+      return keys;
+    try
+    {
+      StatusBarNotification[] active = l.getActiveNotifications();
+      if (active != null)
+      {
+        for (StatusBarNotification sbn : active)
+          keys.add(KEY_PREFIX + sbn.getKey());
+      }
+    }
+    catch (RuntimeException ignored)
+    {
+    }
+    return keys;
+  }
+
   @Override
   public void onListenerConnected()
   {

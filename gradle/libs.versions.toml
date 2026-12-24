@@ -35,13 +35,7 @@ devnullorthrow-mpandroidchart = "3.2.0-alpha"
 # Ferrostar core (UniFFI Rust nav state machine); AAR ships arm64-v8a + armeabi-v7a (+x86) libferrostar.so, minSdk 25.
 ferrostar = "0.58.0"
 
-# firebase-crashlytics-ndk requires minSdkVersion 23 since 34.0.0
-# See https://firebase.google.com/support/release-notes/android#crashlytics-ndk_v20-0-0
-# Use 33.11.0 instead of 33.16.0 because of the https://github.com/firebase/firebase-android-sdk/issues/6993
-# noinspection GradleDependency
-google-firebase = "33.11.0"
-google-firebase-crashlytics = "3.0.6"
-google-firebase-appdistribution = "5.2.0"
+# Legacy Firebase/GMS entries removed for FOSS standalone build.
 google-material = "1.13.0"
 
 huawei-plugin = "1.5.0"
@@ -83,13 +77,6 @@ devnullorthrow-mpandroidchart = { module = "com.github.devnullorthrow:MPAndroidC
 
 ferrostar-core = { module = "com.stadiamaps.ferrostar:core", version.ref = "ferrostar" }
 
-google-firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "google-firebase" }
-
-# Version managed by firebase-bom
-google-firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
-# Version managed by firebase-bom
-google-firebase-crashlytics-ndk = { module = "com.google.firebase:firebase-crashlytics-ndk" }
-
 google-material = { module = "com.google.android.material:material", version.ref = "google-material" }
 
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
@@ -102,9 +89,6 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-
-google-firebase-appdistribution = { id = "com.google.firebase.appdistribution", version.ref = "google-firebase-appdistribution" }
-google-firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "google-firebase-crashlytics" }
 
 huawei-plugin = { id = "ru.cian.huawei-publish-gradle-plugin", version.ref = "huawei-plugin" }
 

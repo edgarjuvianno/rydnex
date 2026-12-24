@@ -17,7 +17,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#F8F9FA"
+        "background-color": "#ECEFF4"
       }
     },
     {
@@ -46,7 +46,7 @@
       "source-layer": "transportation",
       "maxzoom": 8,
       "paint": {
-        "line-color": "#FDE293",
+        "line-color": "#C5D1E0",
         "line-width": 1.4
       }
     },
@@ -74,7 +74,7 @@
           "#CEEAD6",
           ["hospital"],
           "#FCE8E6",
-          "#F1F3F4"
+          "#ECEFF4"
         ],
         "fill-opacity": 0.85
       }
@@ -154,7 +154,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#DADCE0",
+        "line-color": "#B4BFCE",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 12, 1.4, 15, 4.8, 18, 13]
       }
     },
@@ -170,7 +170,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#E5B85C",
+        "line-color": "#9AA6B8",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 9, 1.8, 13, 5.2, 16, 11, 18, 19]
       }
     },
@@ -186,7 +186,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#E0992B",
+        "line-color": "#8290A5",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 6, 1.6, 11, 4.5, 15, 10.5, 18, 22]
       }
     },
@@ -218,7 +218,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#FEF0B8",
+        "line-color": "#FFFFFF",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 9, 1.2, 13, 3.8, 16, 8.8, 18, 16]
       }
     },
@@ -234,7 +234,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#FDE293",
+        "line-color": "#F6F8FC",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 7, 1.0, 13, 4.2, 16, 9.5, 18, 17]
       }
     },
@@ -250,7 +250,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#FCD672",
+        "line-color": "#F8FAFD",
         "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 5, 1.0, 11, 3.3, 15, 8.4, 18, 18.5]
       }
     },

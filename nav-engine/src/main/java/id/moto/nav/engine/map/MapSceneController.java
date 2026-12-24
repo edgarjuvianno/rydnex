@@ -53,11 +53,13 @@ public final class MapSceneController
   @Nullable private id.moto.nav.engine.navigation.NavSnapshot mLastNav;
   private boolean mNight;
   private boolean mStyleLoadedOnce;
+  private int mStyleGen;
   private boolean mLightMap;
   private int mPadLeft;
   private int mPadTop;
   private int mPadRight;
   private int mPadBottom;
+  private boolean mPaddingAppliedOnce;
   private double mCenterLat = -6.2;
   private double mCenterLon = 106.816666;
   private double mRiderLat;
@@ -407,21 +409,74 @@ public final class MapSceneController
     for (org.maplibre.android.style.layers.Layer l : style.getLayers())
     {
       String id = l.getId();
-      if (id.contains("building") || "landuse".equals(id) || id.endsWith("-landuse"))
+      if ("buildings-3d".equals(id) || l instanceof org.maplibre.android.style.layers.FillExtrusionLayer)
         l.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility(vis));
     }
   }
 
   public void setVisiblePadding(int left, int top, int right, int bottom)
   {
-    mPadLeft = Math.max(0, left);
-    mPadTop = Math.max(0, top);
-    mPadRight = Math.max(0, right);
-    mPadBottom = Math.max(0, bottom);
+    setViewportPadding(left, top, right, bottom);
+  }
+
+  /// Sets the HUD-unobscured right-corridor viewport padding in pixels so MapLibre's optical center,
+  /// rotation pivot, route bounds, and 3D navigation vanishing point align to the open right map corridor.
+  public void setViewportPadding(int leftPx, int topPx, int rightPx, int bottomPx)
+  {
+    int l = Math.max(0, leftPx);
+    int t = Math.max(0, topPx);
+    int r = Math.max(0, rightPx);
+    int b = Math.max(0, bottomPx);
+    boolean changed = l != mPadLeft || t != mPadTop || r != mPadRight || b != mPadBottom;
+    boolean firstNonZero = !mPaddingAppliedOnce && (l > 0 || t > 0 || r > 0 || b > 0);
+    if (l > 0 || t > 0 || r > 0 || b > 0)
+      mPaddingAppliedOnce = true;
+    mPadLeft = l;
+    mPadTop = t;
+    mPadRight = r;
+    mPadBottom = b;
     if (mRouteRenderer != null)
       mRouteRenderer.setVisiblePadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
     if (mMap != null)
+    {
       mMap.setPadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
+      if (changed)
+      {
+        if (mCamera.isNavigating() && mLastNav != null)
+        {
+          int availH = Math.max(0, mMapView.getHeight() - mPadTop - mPadBottom);
+          double navPadTop = mPadTop + Math.round(availH * 0.36f);
+          mMap.easeCamera(CameraUpdateFactory.newCameraPosition(
+              mCamera.follow(mLastNav, mPadLeft, navPadTop, mPadRight, mPadBottom)), 220, false);
+        }
+        else if (firstNonZero && mStyleLoadedOnce)
+        {
+          CameraPosition cur = mMap.getCameraPosition();
+          LatLng target = mHasRiderFix ? new LatLng(mRiderLat, mRiderLon)
+                        : (cur.target != null ? cur.target : new LatLng(mCenterLat, mCenterLon));
+          mMap.moveCamera(CameraUpdateFactory.newCameraPosition(
+              new CameraPosition.Builder(cur)
+                  .target(target)
+                  .padding(mPadLeft, mPadTop, mPadRight, mPadBottom)
+                  .build()));
+        }
+      }
+    }
+  }
+
+  public void fitRouteBounds(@NonNull LatLngBounds bounds, int extraPadPx)
+  {
+    int pad = Math.max(0, extraPadPx);
+    mMapView.getMapAsync(map -> {
+      try
+      {
+        map.animateCamera(CameraUpdateFactory.newLatLngBounds(
+            bounds, mPadLeft + pad, mPadTop + pad, mPadRight + pad, mPadBottom + pad));
+      }
+      catch (Exception ignored)
+      {
+      }
+    });
   }
 
   public void moveToPoint(double lat, double lon, double zoom, boolean animate)
@@ -429,6 +484,7 @@ public final class MapSceneController
     mCenterLat = lat;
     mCenterLon = lon;
     mMapView.getMapAsync(map -> {
+      map.setPadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
       CameraPosition pos = new CameraPosition.Builder()
           .target(new LatLng(lat, lon))
           .zoom(zoom)
@@ -752,7 +808,8 @@ public final class MapSceneController
       }
       if (mCamera.isNavigating() && (lat != 0 || lon != 0))
       {
-        double lookAheadTop = mPadTop + Math.round(mMapView.getHeight() * 0.22f);
+        int availH = Math.max(0, mMapView.getHeight() - mPadTop - mPadBottom);
+        double lookAheadTop = mPadTop + Math.round(availH * 0.36f);
         map.easeCamera(CameraUpdateFactory.newCameraPosition(
             mCamera.follow(snap, mPadLeft, lookAheadTop, mPadRight, mPadBottom)), 620, false);
       }
@@ -769,8 +826,31 @@ public final class MapSceneController
       Style s = map.getStyle();
       if (s != null)
         syncPuckMode(s);
-      if (!navigating)
+      if (navigating)
       {
+        int availH = Math.max(0, mMapView.getHeight() - mPadTop - mPadBottom);
+        double lookAheadTop = mPadTop + Math.round(availH * 0.36f);
+        if (mLastNav != null && (mLastNav.snappedLat != 0 || mLastNav.snappedLon != 0 || mLastNav.lat != 0))
+        {
+          map.easeCamera(CameraUpdateFactory.newCameraPosition(
+              mCamera.follow(mLastNav, mPadLeft, lookAheadTop, mPadRight, mPadBottom)), 500, false);
+        }
+        else if (mHasRiderFix)
+        {
+          double bearing = !Float.isNaN(mCompassHeadingDeg) ? mCompassHeadingDeg : map.getCameraPosition().bearing;
+          map.easeCamera(CameraUpdateFactory.newCameraPosition(
+              new CameraPosition.Builder()
+                  .target(new LatLng(mRiderLat, mRiderLon))
+                  .zoom(CameraDirector.ZOOM_CRUISE)
+                  .tilt(CameraDirector.TILT_NAV)
+                  .bearing(bearing)
+                  .padding(mPadLeft, lookAheadTop, mPadRight, mPadBottom)
+                  .build()), 500, false);
+        }
+      }
+      else
+      {
+        map.setPadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
         final double lat = mLastNav != null && (mLastNav.snappedLat != 0 || mLastNav.snappedLon != 0)
             ? mLastNav.snappedLat : (mHasRiderFix ? mRiderLat : mCenterLat);
         final double lon = mLastNav != null && (mLastNav.snappedLat != 0 || mLastNav.snappedLon != 0)
@@ -821,6 +901,7 @@ public final class MapSceneController
 
   public void setNightMode(boolean night)
   {
+    mTrafficRenderer.setNightMode(night);
     if (mNight == night && mStyleLoadedOnce)
       return;
     mNight = night;
@@ -832,14 +913,23 @@ public final class MapSceneController
   {
     mCenterLat = lat;
     mCenterLon = lon;
-    if (mMap != null)
-      mMap.animateCamera(CameraUpdateFactory.newCameraPosition(
-          new CameraPosition.Builder().target(new LatLng(lat, lon)).zoom(15).build()));
+    mMapView.getMapAsync(map -> {
+      map.setPadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
+      map.animateCamera(CameraUpdateFactory.newCameraPosition(
+          new CameraPosition.Builder()
+              .target(new LatLng(lat, lon))
+              .zoom(15.5)
+              .padding(mPadLeft, mPadTop, mPadRight, mPadBottom)
+              .build()));
+    });
   }
 
   public void loadStyle()
   {
+    final int styleGen = ++mStyleGen;
     mMapView.getMapAsync(map -> {
+      if (styleGen != mStyleGen)
+        return;
       mMap = map;
       org.maplibre.android.maps.UiSettings ui = map.getUiSettings();
       ui.setCompassEnabled(false);
@@ -850,15 +940,21 @@ public final class MapSceneController
       map.setMinZoomPreference(4.0);
       map.setLatLngBoundsForCameraTarget(new LatLngBounds.Builder()
           .include(new LatLng(9.0, 90.0)).include(new LatLng(-13.0, 144.0)).build());
-      String json = readStyleAsset(mContext, mNight ? "styles/rydnex_night.json"
-                                                    : "styles/rydnex_day.json");
+      boolean wantNight = mNight;
+      String json = readStyleAsset(mContext, wantNight ? "styles/rydnex_night.json"
+                                                       : "styles/rydnex_day.json");
       if (json == null)
+      {
+        wantNight = false;
         json = readStyleAsset(mContext, "styles/rydnex_day.json");
+      }
       if (json == null)
       {
         Log.e(TAG, "No cockpit style asset found");
         return;
       }
+      final boolean effectiveNight = wantNight;
+      mTrafficRenderer.setNightMode(effectiveNight);
       String worldBaseUrl = "";
       String glyphsUrl = "";
       List<File> islandPacks = new ArrayList<>();
@@ -909,15 +1005,18 @@ public final class MapSceneController
       final boolean hadStyle = mStyleLoadedOnce;
       final CameraPosition prevCam = hadStyle ? map.getCameraPosition() : null;
       map.setStyle(new Style.Builder().fromJson(json), loaded -> {
+        if (styleGen != mStyleGen)
+          return;
         mStyleLoadedOnce = true;
         if (mRouteRenderer == null)
           mRouteRenderer = new RouteLayerRenderer(map);
         mRouteRenderer.setVisiblePadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
         mRouteRenderer.setListener(mRouteSelectListener);
-        mRouteRenderer.attach(loaded, mNight, mCamera.isNavigating());
+        mRouteRenderer.attach(loaded, effectiveNight, mCamera.isNavigating());
+        attachPuck(loaded);
+        mTrafficRenderer.setNightMode(effectiveNight);
         mTrafficRenderer.attach(loaded);
         attachPlaceLayers(loaded);
-        attachPuck(loaded);
         applyLightMap(loaded);
         map.setPadding(mPadLeft, mPadTop, mPadRight, mPadBottom);
         if (!mCameraListenersAttached)
@@ -942,9 +1041,15 @@ public final class MapSceneController
         }
         if (prevCam != null && prevCam.target != null)
         {
+          double topPad = mPadTop;
+          if (mCamera.isNavigating())
+          {
+            int availH = Math.max(0, mMapView.getHeight() - mPadTop - mPadBottom);
+            topPad = mPadTop + Math.round(availH * 0.36f);
+          }
           map.moveCamera(CameraUpdateFactory.newCameraPosition(
               new CameraPosition.Builder(prevCam)
-                  .padding(mPadLeft, mPadTop, mPadRight, mPadBottom)
+                  .padding(mPadLeft, topPad, mPadRight, mPadBottom)
                   .build()));
         }
         else
@@ -966,7 +1071,7 @@ public final class MapSceneController
           srcInfo.append(' ');
         }
         Log.i(TAG, String.format(Locale.US, "style loaded night=%s firstPack=%s center=%.5f,%.5f zoom=%.1f sources=[%s]",
-                                  mNight, url, mCenterLat, mCenterLon, map.getCameraPosition().zoom, srcInfo));
+                                  effectiveNight, url, mCenterLat, mCenterLon, map.getCameraPosition().zoom, srcInfo));
       });
     });
   }

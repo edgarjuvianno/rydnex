@@ -31,6 +31,27 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 
     <application
         android:label="@string/app_name"
@@ -39,39 +60,56 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Rydnex"
         android:allowBackup="true"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="false">
 
         <activity
             android:name=".MotoMainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:clearTaskOnLaunch="true"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|uiMode|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
         <activity android:name="id.moto.nav.moto.MotoAppsActivity"
-            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboardHidden|uiMode" />
         <activity android:name="id.moto.nav.moto.MotoTripsActivity"
-            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboardHidden|uiMode" />
         <activity android:name="id.moto.nav.moto.MotoMaintenanceActivity"
             android:launchMode="singleTop" android:screenOrientation="sensorLandscape"
-            android:excludeFromRecents="true" android:exported="false" />
+            android:excludeFromRecents="true" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboardHidden|uiMode" />
         <activity android:name="id.moto.nav.moto.MotoTripDetailActivity"
-            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboardHidden|uiMode" />
         <activity android:name="id.moto.nav.moto.MotoSettingsActivity"
-            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false" />
+            android:screenOrientation="sensorLandscape" android:excludeFromRecents="true" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboardHidden|uiMode" />
 
         <service android:name="id.moto.nav.moto.MotoIgnitionService"
             android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Reacts to the motorcycle ignition (charger plugged or unplugged) to wake the head unit and park it" />
         </service>
+        <receiver android:name="id.moto.nav.moto.MotoBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name="id.moto.nav.moto.MotoIgnitionService$ShutdownReceiver" android:exported="false" />
         <receiver android:name="id.moto.nav.moto.MotoIgnitionService$BluetoothOffReceiver" android:exported="false" />
         <receiver android:name="id.moto.nav.moto.MotoUpdater$StatusReceiver" android:exported="false" />
@@ -85,6 +123,9 @@
                 <action android:name="android.intent.action.TTS_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <meta-data
+                android:name="android.speech.tts"
+                android:resource="@xml/moto_tts_engine" />
         </service>
 
         <service android:name="id.moto.nav.moto.MotoCallRedirect"
@@ -98,7 +139,7 @@
             android:exported="true" android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
-                <action android:name="android.intent.action.NOTIFICATION_LISTENER_SERVICE" />
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
     </application>

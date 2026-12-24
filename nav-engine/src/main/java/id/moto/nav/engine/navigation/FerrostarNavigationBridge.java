@@ -48,7 +48,10 @@ public final class FerrostarNavigationBridge
   private boolean mRerouting;
   private long mLastRerouteMs;
   private int mRerouteCount;
+  private int mOffRouteStreak;
+  private int mConsecutiveReroutes;
   private boolean mFinished;
+  private volatile boolean mStopped;
   private volatile NavSnapshot mLatest = NavSnapshot.idle();
 
   public void setListener(@Nullable Listener listener)
@@ -70,8 +73,11 @@ public final class FerrostarNavigationBridge
       closeEngineLocked();
       mProfile = profile;
       mRerouteCount = 0;
+      mOffRouteStreak = 0;
+      mConsecutiveReroutes = 0;
       mRerouting = false;
       mFinished = false;
+      mStopped = false;
       mEngine = ValhallaRouteAdapter.createEngine(options, index, OFF_ROUTE_THRESHOLD_M);
       bindRouteLocked();
     }
@@ -91,7 +97,15 @@ public final class FerrostarNavigationBridge
   /// Feed every GPS / simulated fix (any thread).
   public void onLocation(double lat, double lon, double speedMps, double courseDeg, double accuracyM, long timeMs)
   {
-    mNav.execute(() -> process(lat, lon, speedMps, courseDeg, accuracyM, timeMs));
+    if (mStopped)
+      return;
+    try
+    {
+      mNav.execute(() -> process(lat, lon, speedMps, courseDeg, accuracyM, timeMs));
+    }
+    catch (java.util.concurrent.RejectedExecutionException ignored)
+    {
+    }
   }
 
   private void process(double lat, double lon, double speedMps, double courseDeg, double accuracyM, long timeMs)
@@ -128,13 +142,21 @@ public final class FerrostarNavigationBridge
           updateNextStop(raw.snappedLat, raw.snappedLon);
           b.distanceToNextStopM = distanceToNextStop(raw.snappedLat, raw.snappedLon);
         }
+        if (raw.state == NavSnapshot.State.NAVIGATING)
+        {
+          mOffRouteStreak = 0;
+          mConsecutiveReroutes = 0;
+        }
         if (raw.state == NavSnapshot.State.OFF_ROUTE)
         {
+          mOffRouteStreak++;
           long now = System.currentTimeMillis();
-          if (!mRerouting && now - mLastRerouteMs >= REROUTE_COOLDOWN_MS)
+          long cooldown = Math.min(60_000L, REROUTE_COOLDOWN_MS << Math.min(4, mConsecutiveReroutes));
+          if (!mRerouting && mOffRouteStreak >= 2 && now - mLastRerouteMs >= cooldown)
           {
             mRerouting = true;
             mLastRerouteMs = now;
+            mConsecutiveReroutes++;
             triggerReroute = true;
             speak = "Rerouting";
           }
@@ -197,12 +219,14 @@ public final class FerrostarNavigationBridge
       for (int i = mNextStop; i < mStops.size(); i++)
         pts.add(new ValhallaOfflineRouter.LatLon(mStops.get(i)[0], mStops.get(i)[1]));
     }
-    if (pts.size() < 2)
+    if (pts.size() < 2 || mStopped)
     {
       synchronized (mLock) { mRerouting = false; }
       return;
     }
-    mReroute.execute(() -> {
+    try
+    {
+      mReroute.execute(() -> {
       long t0 = System.currentTimeMillis();
       List<RouteOption> options = ValhallaOfflineRouter.route(pts, profile, courseDeg);
       android.util.Log.i("FerrostarBridge", "offline reroute: routes=" + options.size() + " ms="
@@ -237,22 +261,36 @@ public final class FerrostarNavigationBridge
         listener.onRouteChanged(options);
         listener.onSpeak("Route recalculated");
       }
-    });
+      });
+    }
+    catch (java.util.concurrent.RejectedExecutionException e)
+    {
+      synchronized (mLock) { mRerouting = false; }
+    }
   }
 
   public void advanceToNextStep()
   {
-    mNav.execute(() -> {
-      synchronized (mLock)
-      {
-        if (mEngine != null && mEngineStarted)
-          mLatest = mEngine.advanceToNextStep();
-      }
-    });
+    if (mStopped)
+      return;
+    try
+    {
+      mNav.execute(() -> {
+        synchronized (mLock)
+        {
+          if (mEngine != null && mEngineStarted)
+            mLatest = mEngine.advanceToNextStep();
+        }
+      });
+    }
+    catch (java.util.concurrent.RejectedExecutionException ignored)
+    {
+    }
   }
 
   public void stop()
   {
+    mStopped = true;
     synchronized (mLock)
     {
       mFinished = true;
