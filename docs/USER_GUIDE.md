@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.0.1` & RYDNEX LINK `v1.12.4`)
+# RYDNEX User Guide (`v3.0.2` & RYDNEX LINK `v1.12.4`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -10,8 +10,8 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
-| **`rooted-RYDNEX-v3.0.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
+| **`RYDNEX-v3.0.2-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
+| **`rooted-RYDNEX-v3.0.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
 | **`RYDNEX-LINK-v1.12.4-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 12+, `minSdk 31`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
@@ -39,11 +39,24 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
 3. Open **Settings → Maps** and tap **Download** on the Indonesian regions you ride in (1-click `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` download with resume support).
 4. Open **Settings → Voice** and download an offline Piper voice for turn-by-turn guidance.
 
+<p align="center">
+  <img src="screenshots/settings_setup.jpg" width="49%" alt="Settings — Setup" />
+  <img src="screenshots/settings_voice.jpg" width="49%" alt="Settings — Voice" />
+</p>
+
 ---
 
-## 3. Option C Full-Map HUD & Controls
+## 3. Option C Full-Map HUD &amp; Bento Menu
 
 RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
+
+<p align="center">
+  <img src="screenshots/home_light.jpg" width="49%" alt="Home Screen (Light)" />
+  <img src="screenshots/home_dark.jpg" width="49%" alt="Home Screen (Dark)" />
+</p>
+<p align="center">
+  <img src="screenshots/menu.jpg" width="75%" alt="Bento Menu &amp; App Drawer" />
+</p>
 
 - **Top `1-Capsule` Bar:** Tap **Search places or addresses** to search offline (`SQLite FTS5` + `R*Tree`) or online via `RYDNEX LINK`, or tap **⛽ Fuel** for instant nearest gas stations (`<10 ms`).
 - **Seamless 3-State Location Puck (bottom-right of map):**
@@ -58,23 +71,32 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
   - **Bluetooth / Files / Settings** quick icons (top)
   - **`🎤 Mic`:** Trigger offline voice commands
   - **`P` (Park) — Non-Rooted Only:** Manually mark or clear your parked bike location (*see Section 4*)
-  - **`Apps` Grid:** Open Trips, Maintenance, Bookmarks, Trip Planner, Settings, and up to **6 favourite apps**
+  - **`Apps` Grid:** Open the 2×2 Bento **Menu** (`Trips`, `Bookmarks`, `Maintenance`, `Trip planner`, `Settings`) alongside your 4×3 App Drawer
 
 ---
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.0.1-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.0.2-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.0.1-*.apk`):**
-  The `P` button is hidden; RYDNEX automatically records your parking spot when ignition/charger power is cut.
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.0.2-*.apk`):**
+  The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
 
 ---
 
-## 5. Offline Motorcycle Routing, 3D Navigation & Voice
+## 5. Offline Motorcycle Routing, 3D Navigation, Saved Places &amp; Voice
+
+<p align="center">
+  <img src="screenshots/search.jpg" width="49%" alt="Offline Search &amp; Category Chips" />
+  <img src="screenshots/route_planning.jpg" width="49%" alt="Motorcycle Route Planning" />
+</p>
+<p align="center">
+  <img src="screenshots/navigation_3d.jpg" width="49%" alt="Active 3D Navigation" />
+  <img src="screenshots/bookmarks.jpg" width="49%" alt="Saved Places Panel" />
+</p>
 
 ### Planning a Route
-1. Tap the search bar, tap a category chip (`Fuel`, `Food`, `Parking`, `ATM`, `Repair`, `Mosque`, `Toilet`), or long-press any point on the map.
+1. Tap the search bar, tap a category chip (`Fuel`, `Food`, `Café`, `Parking`, `ATM`, `Repair`, `Mosque`, `Toilet`), or long-press any point on the map.
 2. In the route panel, choose a motorcycle preset (**no tolls** by default):
    - **Fast** — prioritizes main roads and speed
    - **Touring** — prefers scenic backroads over highways
@@ -84,7 +106,11 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 ### Active 3D Navigation
 - **Ferrostar Core** drives turn-by-turn guidance with 3D perspective, speed limit warnings, sharp-bend lookahead alerts (`100–320 m`, `>55°`), and automatic **35 m heading-aware offline rerouting** if you take a detour.
 - **Left Pod:** Displays next maneuver, distance, ETA, and **`[＋ Stop | Mute | ✕]`** controls.
-- **GPX Import:** Import `.gpx` routes/tracks from Kurviger, Calimoto, or `RYDNEX LINK`; Valhalla `trace_route` map-matches the track into clean turn-by-turn instructions.
+- **Saved Places & Trip Planner:** Open **Menu → Bookmarks** or **Trip planner** for the floating **`★ Saved | Trips`** panel over the map, or import `.gpx` routes/tracks from Kurviger, Calimoto, or `RYDNEX LINK` (`Valhalla trace_route` map-matching).
+
+<p align="center">
+  <img src="screenshots/trip_planner.jpg" width="75%" alt="Trip Planner &amp; GPX Import" />
+</p>
 
 ### Voice Commands (English & Bahasa Indonesia)
 Tap **`🎤 Mic`** (or double-tap your helmet intercom) using an offline device speech recognizer such as **FUTO Voice Input**:
@@ -94,16 +120,42 @@ Tap **`🎤 Mic`** (or double-tap your helmet intercom) using an offline device 
 
 ---
 
-## 6. Display, `Light map` & Custom Splash
+## 6. Ride History, Telemetry Charts &amp; Maintenance Log
+
+- **Automatic Ride History (`Menu → Trips`):** Automatically records rides above `10 km/h` (trips `< 300 m` are skipped) with daily, weekly, monthly, and all-time totals and offline `Start → End` street names. Tap any ride to open **Trip Detail** with an offline MapLibre preview map, **Distance**, **Riding time**, **Average & Top speed**, **Climb**, **Max lean L/R**, and interactive **`Speed | Altitude | Lean | Accel`** charts (scrubbing the chart moves a live marker on the map). Tap the map preview (or its `⤢` expand icon) to open a **fullscreen interactive offline map** with pinch zoom, pan, `+`/`−` zoom buttons, and `Fit` route bounds.
+- **Maintenance & Fuel Log (`Menu → Maintenance`):** Track oil-change intervals by distance/days (with a persistent status-bar check-engine reminder when due), log refuels (`km/L` or `L/100 km`), and record service notes.
+
+<p align="center">
+  <img src="screenshots/trips.jpg" width="49%" alt="Recorded Ride History" />
+  <img src="screenshots/trip_detail.jpg" width="49%" alt="Ride Telemetry Detail &amp; Offline Map Preview" />
+</p>
+<p align="center">
+  <img src="screenshots/trip_detail_map.jpg" width="49%" alt="Fullscreen Interactive Offline Trip Map" />
+  <img src="screenshots/maintenance.jpg" width="49%" alt="Maintenance &amp; Fuel Economy Log" />
+</p>
+
+---
+
+## 7. Display, `Light map` &amp; Custom Splash
 
 Open **Settings → Display**:
 - **Theme (`Auto` / `Light` / `Dark`):** `Auto` follows your light sensor or NOAA sunrise/sunset calculation (`SolarCalculator`).
 - **`Light map`:** Keeps clean 2D building footprints without 3D extrusion to reduce GPU load and keep your device cool in direct sunlight.
 - **Custom Splash:** Pick custom Light/Dark photos (e.g. your motorcycle) and toggle **Falling petals**. Images survive app updates.
 
+<p align="center">
+  <img src="screenshots/settings_display.jpg" width="56%" alt="Settings — Display &amp; Custom Splash" />
+  <img src="screenshots/splash.jpg" width="41%" alt="Custom Cockpit Splash" />
+</p>
+
 ---
 
-## 7. Connecting Your Main Phone (`RYDNEX LINK v1.12.4`)
+## 8. Connecting Your Main Phone (`RYDNEX LINK v1.12.4`)
+
+<p align="center">
+  <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
+  <img src="screenshots/link_send_trip.jpg" width="29%" alt="RYDNEX LINK Send Trip" />
+</p>
 
 1. Install `RYDNEX-LINK-v1.12.4-<abi>.apk` on your main phone (Android 12+).
 2. Open `RYDNEX LINK`, grant Bluetooth/Nearby Devices, and pair with your head unit.
@@ -116,7 +168,15 @@ Open **Settings → Display**:
 
 ---
 
-## 8. Offline Maps, Storage & Updates
+## 9. Offline Maps, Storage &amp; Updates
+
+<p align="center">
+  <img src="screenshots/settings.jpg" width="49%" alt="Settings — Offline Indonesia Maps" />
+  <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Storage &amp; Backup" />
+</p>
+<p align="center">
+  <img src="screenshots/settings_about.jpg" width="75%" alt="Settings — About &amp; Device Telemetry" />
+</p>
 
 - **Maps (`Settings → Maps`):** Download, update, or remove any of the 9 Indonesian regional packs. When Wi-Fi is connected and you are not riding, RYDNEX can auto-update changed regions safely in the background.
 - **Storage (`Settings → Storage`):** Inspect space used by Maps, Voices, Trips & logs, Temp cache, and Backup, with 1-tap `Clear cache`, `Clear log`, and `Clear backup`.

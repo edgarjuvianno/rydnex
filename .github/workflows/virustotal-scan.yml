@@ -117,9 +117,10 @@ jobs:
               return int(code), (json.loads(body) if body.strip() else {})
 
           apks = sorted(glob.glob("/tmp/apks/*.apk"))
-          rows = []
-          failed = False
+          results = {}
+          pending = []
 
+          # Phase 1: Lookup existing reports & upload missing APKs upfront (16s paced)
           for apk in apks:
               name = os.path.basename(apk)
               size = os.path.getsize(apk)
@@ -130,40 +131,59 @@ jobs:
               sha = h.hexdigest()
 
               code, data = vt_curl([f"https://www.virustotal.com/api/v3/files/{sha}"])
-              if code == 404:
-                  if size > 32_000_000:
-                      ucode, udata = vt_curl(["https://www.virustotal.com/api/v3/files/upload_url"])
-                      if ucode != 200 or "data" not in udata:
-                          print(f"ERROR: upload_url failed for {name}: {ucode} {udata}", file=sys.stderr)
-                          sys.exit(1)
-                      upload_url = udata["data"]
-                  else:
-                      upload_url = "https://www.virustotal.com/api/v3/files"
-
-                  acode, adata = vt_curl(["-F", f"file=@{apk}", upload_url])
-                  if acode not in (200, 201) or "data" not in adata:
-                      print(f"ERROR: upload failed for {name}: {acode} {adata}", file=sys.stderr)
-                      sys.exit(1)
-                  analysis_id = adata["data"]["id"]
-
-                  for _ in range(24):
-                      time.sleep(25.0)
-                      last_req = time.time()
-                      pcode, pdata = vt_curl([f"https://www.virustotal.com/api/v3/analyses/{analysis_id}"])
-                      status = pdata.get("data", {}).get("attributes", {}).get("status")
-                      if pcode == 200 and status == "completed":
-                          break
-                  else:
-                      print(f"ERROR: analysis timed out for {name}", file=sys.stderr)
-                      sys.exit(1)
-
-                  code, data = vt_curl([f"https://www.virustotal.com/api/v3/files/{sha}"])
-
-              if code != 200:
+              stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {}) if code == 200 else {}
+              if code == 200 and stats:
+                  results[name] = (sha, stats)
+                  continue
+              if code not in (200, 404):
                   print(f"ERROR: VT lookup failed for {name}: {code} {data}", file=sys.stderr)
                   sys.exit(1)
 
-              stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
+              if size > 32_000_000:
+                  ucode, udata = vt_curl(["https://www.virustotal.com/api/v3/files/upload_url"])
+                  if ucode != 200 or "data" not in udata:
+                      print(f"ERROR: upload_url failed for {name}: {ucode} {udata}", file=sys.stderr)
+                      sys.exit(1)
+                  upload_url = udata["data"]
+              else:
+                  upload_url = "https://www.virustotal.com/api/v3/files"
+
+              acode, adata = vt_curl(["-F", f"file=@{apk}", upload_url])
+              if acode not in (200, 201) or "data" not in adata:
+                  print(f"ERROR: upload failed for {name}: {acode} {adata}", file=sys.stderr)
+                  sys.exit(1)
+              pending.append((name, sha, adata["data"]["id"]))
+
+          # Phase 2: Poll all pending analyses round-robin (20s/round, 16s paced per call)
+          for _ in range(30):
+              if not pending:
+                  break
+              time.sleep(20.0)
+              still_pending = []
+              for name, sha, analysis_id in pending:
+                  pcode, pdata = vt_curl([f"https://www.virustotal.com/api/v3/analyses/{analysis_id}"])
+                  status = pdata.get("data", {}).get("attributes", {}).get("status")
+                  if pcode == 200 and status == "completed":
+                      fcode, fdata = vt_curl([f"https://www.virustotal.com/api/v3/files/{sha}"])
+                      if fcode != 200:
+                          print(f"ERROR: VT lookup failed for {name}: {fcode} {fdata}", file=sys.stderr)
+                          sys.exit(1)
+                      stats = fdata.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
+                      results[name] = (sha, stats)
+                  else:
+                      still_pending.append((name, sha, analysis_id))
+              pending = still_pending
+
+          if pending:
+              names = ", ".join(name for name, _, _ in pending)
+              print(f"ERROR: analysis timed out for: {names}", file=sys.stderr)
+              sys.exit(1)
+
+          rows = []
+          failed = False
+          for apk in apks:
+              name = os.path.basename(apk)
+              sha, stats = results[name]
               mal = int(stats.get("malicious", 0))
               susp = int(stats.get("suspicious", 0))
               total = sum(int(v) for v in stats.values()) if stats else 0

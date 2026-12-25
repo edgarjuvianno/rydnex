@@ -155,9 +155,18 @@ jobs:
         run: rm -f /tmp/rydnex-release.jks app/secure.properties
 
       - name: Attest build provenance (SLSA)
+        id: attest
         uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517141b2 # v2.2.3
         with:
           subject-path: 'dist/*.apk'
+
+      - name: Stage SLSA provenance bundles for release
+        env:
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          [ -s "$BUNDLE_PATH" ]
+          cp "$BUNDLE_PATH" dist/multiple.intoto.jsonl
+          cp "$BUNDLE_PATH" dist/provenance.sigstore.json
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
@@ -194,7 +203,7 @@ jobs:
           RELEASE_TAG: ${{ steps.ref.outputs.release_tag }}
         run: |
           if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" --repo "$REPO" --clobber dist/*.apk dist/SHA256SUMS
+            gh release upload "$RELEASE_TAG" --repo "$REPO" --clobber dist/*.apk dist/SHA256SUMS dist/multiple.intoto.jsonl dist/provenance.sigstore.json
           else
-            gh release create "$RELEASE_TAG" --repo "$REPO" --generate-notes dist/*.apk dist/SHA256SUMS
+            gh release create "$RELEASE_TAG" --repo "$REPO" --generate-notes dist/*.apk dist/SHA256SUMS dist/multiple.intoto.jsonl dist/provenance.sigstore.json
           fi

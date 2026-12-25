@@ -404,13 +404,93 @@ public final class MapSceneController
 
   private void applyLightMap(@NonNull Style style)
   {
-    String vis = mLightMap ? org.maplibre.android.style.layers.Property.NONE
-                           : org.maplibre.android.style.layers.Property.VISIBLE;
+    applyLightMapStyle(style, mLightMap);
+  }
+
+  public static void applyLightMapStyle(@NonNull Style style, boolean lightMap)
+  {
+    String vis = lightMap ? org.maplibre.android.style.layers.Property.NONE
+                          : org.maplibre.android.style.layers.Property.VISIBLE;
     for (org.maplibre.android.style.layers.Layer l : style.getLayers())
     {
       String id = l.getId();
       if ("buildings-3d".equals(id) || l instanceof org.maplibre.android.style.layers.FillExtrusionLayer)
         l.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility(vis));
+    }
+  }
+
+  @Nullable
+  public static String buildOfflineStyleJson(@NonNull Context context, @NonNull File packsDir, boolean night)
+  {
+    Context appCtx = context.getApplicationContext();
+    MapLibre.getInstance(appCtx);
+    MapLibre.setConnected(Boolean.TRUE);
+    if (!packsDir.isDirectory())
+      //noinspection ResultOfMethodCallIgnored
+      packsDir.mkdirs();
+    ensureWorldBaseExtracted(appCtx, packsDir);
+
+    String json = readStyleAsset(appCtx, night ? "styles/rydnex_night.json" : "styles/rydnex_day.json");
+    if (json == null)
+      json = readStyleAsset(appCtx, "styles/rydnex_day.json");
+    if (json == null)
+      return null;
+
+    LocalPmtilesServer server = null;
+    String worldBaseUrl = "";
+    String glyphsUrl = "";
+    List<File> islandPacks = new ArrayList<>();
+    try
+    {
+      server = LocalPmtilesServer.forDirectory(packsDir, appCtx);
+      glyphsUrl = server.getGlyphsUrlTemplate();
+      File worldBase = new File(packsDir, "world-base.pmtiles");
+      if (worldBase.isFile())
+        worldBaseUrl = "pmtiles://" + server.getUrlFor(worldBase.getName());
+      File[] found = packsDir.listFiles((d, n) -> n.endsWith(".pmtiles") && !n.equals("world-base.pmtiles"));
+      if (found != null)
+      {
+        Arrays.sort(found);
+        islandPacks.addAll(Arrays.asList(found));
+      }
+    }
+    catch (Exception e)
+    {
+      Log.e(TAG, "Cannot start loopback PMTiles server", e);
+    }
+
+    json = json.replace("__WORLD_BASE_URL__", worldBaseUrl)
+               .replace("__GLYPHS_URL__", glyphsUrl);
+    try
+    {
+      return buildMultiPackStyle(json, server, islandPacks);
+    }
+    catch (Exception e)
+    {
+      Log.e(TAG, "Cannot build multi-pack style, falling back to single pack", e);
+      String single = "";
+      if (server != null && !islandPacks.isEmpty())
+        single = "pmtiles://" + server.getUrlFor(islandPacks.get(0).getName());
+      return json.replace(PMTILES_PLACEHOLDER, single);
+    }
+  }
+
+  private static void ensureWorldBaseExtracted(@NonNull Context context, @NonNull File packsDir)
+  {
+    File dest = new File(packsDir, "world-base.pmtiles");
+    if (dest.isFile() && dest.length() > 0)
+      return;
+    try (InputStream in = context.getAssets().open("world-base.pmtiles");
+         java.io.OutputStream out = new java.io.FileOutputStream(dest))
+    {
+      byte[] buf = new byte[16 * 1024];
+      int n;
+      while ((n = in.read(buf)) > 0)
+        out.write(buf, 0, n);
+    }
+    catch (Exception e)
+    {
+      Log.w(TAG, "Cannot extract world-base.pmtiles asset", e);
     }
   }
 
@@ -941,67 +1021,30 @@ public final class MapSceneController
       map.setLatLngBoundsForCameraTarget(new LatLngBounds.Builder()
           .include(new LatLng(9.0, 90.0)).include(new LatLng(-13.0, 144.0)).build());
       boolean wantNight = mNight;
-      String json = readStyleAsset(mContext, wantNight ? "styles/rydnex_night.json"
-                                                       : "styles/rydnex_day.json");
-      if (json == null)
-      {
+      if (wantNight && readStyleAsset(mContext, "styles/rydnex_night.json") == null)
         wantNight = false;
-        json = readStyleAsset(mContext, "styles/rydnex_day.json");
-      }
+      final boolean effectiveNight = wantNight;
+      mTrafficRenderer.setNightMode(effectiveNight);
+
+      File packsDir = mPacksDir != null ? mPacksDir
+                    : (mPmtilesFile != null ? mPmtilesFile.getParentFile() : mContext.getFilesDir());
+      String json = buildOfflineStyleJson(mContext, packsDir, effectiveNight);
       if (json == null)
       {
         Log.e(TAG, "No cockpit style asset found");
         return;
       }
-      final boolean effectiveNight = wantNight;
-      mTrafficRenderer.setNightMode(effectiveNight);
-      String worldBaseUrl = "";
-      String glyphsUrl = "";
-      List<File> islandPacks = new ArrayList<>();
-      File packsDir = mPacksDir != null ? mPacksDir
-                    : (mPmtilesFile != null ? mPmtilesFile.getParentFile() : null);
-      if (packsDir != null)
-      {
-        try
-        {
-          // Health-checked process singleton serving the whole packs directory + offline font PBFs:
-          // rebinds if the socket died in background, and the (possibly new) port
-          // is injected into the style JSON below (all multi-source URLs & glyphs).
-          mServer = LocalPmtilesServer.forDirectory(packsDir, mContext);
-          glyphsUrl = mServer.getGlyphsUrlTemplate();
-          File worldBase = new File(packsDir, "world-base.pmtiles");
-          if (worldBase.isFile())
-            worldBaseUrl = "pmtiles://" + mServer.getUrlFor(worldBase.getName());
-          File[] found = packsDir.listFiles((d, n) -> n.endsWith(".pmtiles")
-                                                       && !n.equals("world-base.pmtiles"));
-          if (found != null)
-          {
-            Arrays.sort(found);
-            islandPacks.addAll(Arrays.asList(found));
-          }
-        }
-        catch (Exception e)
-        {
-          Log.e(TAG, "Cannot start loopback PMTiles server", e);
-        }
-      }
-      if (islandPacks.isEmpty())
-        Log.w(TAG, "No island PMTiles pack yet; world-base only");
-      final String url = islandPacks.isEmpty() ? "" : islandPacks.get(0).getName();
-      json = json.replace("__WORLD_BASE_URL__", worldBaseUrl)
-                 .replace("__GLYPHS_URL__", glyphsUrl);
       try
       {
-        json = buildMultiPackStyle(json, mServer, islandPacks);
+        mServer = LocalPmtilesServer.forDirectory(packsDir, mContext);
       }
-      catch (Exception e)
+      catch (Exception ignored)
       {
-        Log.e(TAG, "Cannot build multi-pack style, falling back to single pack", e);
-        String single = "";
-        if (mServer != null && !islandPacks.isEmpty())
-          single = "pmtiles://" + mServer.getUrlFor(islandPacks.get(0).getName());
-        json = json.replace(PMTILES_PLACEHOLDER, single);
       }
+      File[] found = packsDir.listFiles((d, n) -> n.endsWith(".pmtiles") && !n.equals("world-base.pmtiles"));
+      if (found == null || found.length == 0)
+        Log.w(TAG, "No island PMTiles pack yet; world-base only");
+      final String url = (found != null && found.length > 0) ? found[0].getName() : "";
       final boolean hadStyle = mStyleLoadedOnce;
       final CameraPosition prevCam = hadStyle ? map.getCameraPosition() : null;
       map.setStyle(new Style.Builder().fromJson(json), loaded -> {

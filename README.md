@@ -1,4 +1,4 @@
-<h1 align="center">RYDNEX Standalone (v3.0.1) &amp; RYDNEX LINK (v1.12.4)</h1>
+<h1 align="center">RYDNEX Standalone (v3.0.2) &amp; RYDNEX LINK (v1.12.4)</h1>
 
 <p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
@@ -7,11 +7,12 @@
   <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml/badge.svg" alt="Exodus Privacy Audit (0 Trackers)" /></a>
   <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/virustotal-scan.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/virustotal-scan.yml/badge.svg" alt="VirusTotal Antivirus Scan" /></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/edgarjuvianno/rydnex"><img src="https://api.securityscorecards.dev/projects/github.com/edgarjuvianno/rydnex/badge" alt="OpenSSF Scorecard" /></a>
+  <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/codeql.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/codeql.yml/badge.svg" alt="CodeQL Security Analysis" /></a>
 </p>
 
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
 
-Version **3.0.1** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
+Version **3.0.2** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
 
 <p align="center">
   <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Light)" />
@@ -23,9 +24,48 @@ Version **3.0.1** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 </p>
 <p align="center">
   <img src="docs/screenshots/splash.jpg" width="37%" alt="Cockpit Splash" />
-  <img src="docs/screenshots/settings.jpg" width="37%" alt="Offline 9-Region Maps Manager" />
+  <img src="docs/screenshots/menu.jpg" width="37%" alt="Bento Menu &amp; App Drawer" />
   <img src="docs/screenshots/link_send_trip.jpg" width="21%" alt="RYDNEX LINK Send Trip" />
 </p>
+
+<details>
+<summary><b>View All Menus, Telemetry &amp; Settings Screenshots (14 More Screens)</b></summary>
+<br />
+
+<h4 align="center">Search, Bookmarks, Trip Planner, Ride History &amp; Maintenance</h4>
+<p align="center">
+  <img src="docs/screenshots/search.jpg" width="49%" alt="Offline SQLite FTS5 &amp; Category Search" />
+  <img src="docs/screenshots/bookmarks.jpg" width="49%" alt="Saved Places Floating Panel" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/trip_planner.jpg" width="49%" alt="Trip Planner &amp; GPX Import" />
+  <img src="docs/screenshots/maintenance.jpg" width="49%" alt="Maintenance &amp; Fuel Economy Log" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/trips.jpg" width="49%" alt="Automatic Ride History with Offline Street Names" />
+  <img src="docs/screenshots/trip_detail.jpg" width="49%" alt="Ride Detail — Offline Map &amp; Speed/Altitude/Lean/Accel Chart" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/trip_detail_map.jpg" width="75%" alt="Fullscreen Interactive Offline Trip Map (Zoom, Pan &amp; Fit)" />
+</p>
+
+<h4 align="center">Settings (Setup, Phone Link, Voice, Display, Maps, Storage &amp; About)</h4>
+<p align="center">
+  <img src="docs/screenshots/settings_setup.jpg" width="49%" alt="Settings — Setup" />
+  <img src="docs/screenshots/settings_phone_link.jpg" width="49%" alt="Settings — Phone Link" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings_voice.jpg" width="49%" alt="Settings — Voice Guidance &amp; Voice Commands" />
+  <img src="docs/screenshots/settings_display.jpg" width="49%" alt="Settings — Display &amp; Custom Splash" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings.jpg" width="49%" alt="Settings — Offline 9-Region Maps Manager" />
+  <img src="docs/screenshots/settings_storage.jpg" width="49%" alt="Settings — Storage &amp; Backup" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings_about.jpg" width="49%" alt="Settings — About &amp; Device Telemetry" />
+</p>
+</details>
 
 **New here?** Read the **[User Guide (English)](docs/USER_GUIDE.md)** · **[Panduan Pengguna (Bahasa Indonesia)](docs/USER_GUIDE.id.md)**
 
@@ -37,7 +77,7 @@ Version **3.0.1** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 - Full-bleed offline vector map (`MapLibre OpenGL ES 12.+`) with `1-Capsule` Search + `⛽ Fuel` bar, seamless 3-state Location Puck (Follow → Compass/Heading-Up → Free pan + `➤ Re-centre`), floating left telemetry/weather/music/notification pods, and floating right dock (`🎤 Mic`, conditional `P` Park, `Apps` grid + up to 6 favourite apps)
 - Light, Dark, or Auto theme driven by light sensor or NOAA astronomical `SolarCalculator` (sunrise/sunset)
 - `Light map` toggle keeps crisp 2D building footprints without 3D extrusion to reduce GPU heat and battery draw
-- Maintenance & fuel economy log with distance/time oil-change reminders and check-engine indicator, Trip history, thermal warning, and Storage breakdown (`Maps`, `Voices`, `Trips & logs`, `Temp cache`, `Backup`)
+- Maintenance & fuel economy log with distance/time oil-change reminders and check-engine indicator, Trip history (offline MapLibre Trip Detail preview with tap-to-expand fullscreen interactive zoom/pan, chart-scrub marker, and offline `Start → End` street names), thermal warning, and Storage breakdown (`Maps`, `Voices`, `Trips & logs`, `Temp cache`, `Backup`)
 
 **Offline Motorcycle Navigation & Search**
 - **Valhalla `3.9.3` JNI** offline motorcycle routing (`no-toll`, `[Fast | Touring | ADV]` presets, up to 2 alternate routes with interactive tap-to-switch, and `trace_route` GPX map-matching)
@@ -61,8 +101,8 @@ Version **3.0.1** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 
 | Build / App | Tested Device |
 | :--- | :--- |
-| **RYDNEX Rooted (`v3.0.1`)** | Asus Zenfone Max Pro M1 (LineageOS) |
-| **RYDNEX Non-Rooted (`v3.0.1`)** | Samsung Galaxy S23 FE |
+| **RYDNEX Rooted (`v3.0.2`)** | Asus Zenfone Max Pro M1 (LineageOS) |
+| **RYDNEX Non-Rooted (`v3.0.2`)** | Samsung Galaxy S23 FE |
 | **RYDNEX LINK (`v1.12.4`)** | Samsung Galaxy S23 FE |
 
 ---
@@ -73,8 +113,8 @@ Download the matching ABI (`arm64-v8a` for modern 64-bit phones/head units, `arm
 
 | File | Target Device |
 | :--- | :--- |
-| `RYDNEX-v3.0.1-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
-| `rooted-RYDNEX-v3.0.1-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
+| `RYDNEX-v3.0.2-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
+| `rooted-RYDNEX-v3.0.2-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
 | `RYDNEX-LINK-v1.12.4-<abi>.apk` | Your **main phone** (Android 12+, `minSdk 31`) |
 
 1. Install the chosen `RYDNEX` APK on your head unit / spare phone and set **RYDNEX** as the default Home app (launcher).
@@ -152,7 +192,7 @@ rydnex/
 
 ---
 
-## Building from Source (`v3.0.1`)
+## Building from Source (`v3.0.2`)
 
 ### Prerequisites
 - JDK 17, Android SDK (`compileSdk 36`, `minSdk 25`, `targetSdk 36`), NDK `29.0.14206865`, CMake `3.22.1`
@@ -173,11 +213,11 @@ This clones Valhalla `3.9.3` (with its 11 runtime submodules) into `nav-engine/s
 
 **Output APKs:**
 - **Head Unit (Rooted):**
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.1-arm64-v8a.apk`
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.1-armeabi-v7a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.2-arm64-v8a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.2-armeabi-v7a.apk`
 - **Head Unit (No-Root):**
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.1-arm64-v8a.apk`
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.1-armeabi-v7a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.2-arm64-v8a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.2-armeabi-v7a.apk`
 - **Phone Companion:**
   - `motolink/build/outputs/apk/release/RYDNEX-LINK-v1.12.4-arm64-v8a.apk`
   - `motolink/build/outputs/apk/release/RYDNEX-LINK-v1.12.4-armeabi-v7a.apk`

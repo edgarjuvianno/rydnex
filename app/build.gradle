@@ -6,7 +6,7 @@ apply from: "${rootProject.rootDir}/groovy/application-signing.gradle"
 import com.android.build.api.variant.FilterConfiguration
 
 // Moto release version (MOTO_VERSION and the RYDNEX APK file names below).
-def motoVersion = project.findProperty('motoVersion') ?: '3.0.1'
+def motoVersion = project.findProperty('motoVersion') ?: '3.0.2'
 
 android {
   namespace = 'id.moto.nav'

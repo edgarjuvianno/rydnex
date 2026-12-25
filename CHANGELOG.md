@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.2 / 2026-12-25]
+### Added
+- **Cockpit Radar Grid in Trips List (`MotoRouteView`, `MotoTripsActivity`):** Replaced the flat route thumbnail in `Trips` with a zero-MapLibre `64×54dp` Cockpit Radar Grid (`3×3` micro-grid, route glow, ringed start/finish pins, `N/NE/.../LOOP` cardinal badge, recessed `Morning`/`Afternoon`/`Night` pill, and right-aligned telemetry columns).
+- **Automated Supply-Chain Verification:** Added GitHub Actions SLSA Build Provenance attestations (`multiple.intoto.jsonl` / `provenance.sigstore.json`), CodeQL Security Analysis, Exodus Privacy (`0 Trackers`) audit, batch-parallel VirusTotal multi-engine scan, OpenSSF Scorecard, `SECURITY.md`, and Dependabot.
+- **Offline Interactive Trip Detail Map (`MotoTripMapView`):** Replaced the static track thumbnail in Trip Detail with an offline MapLibre preview card featuring start/end markers, live chart-scrub highlight marker, and **tap-to-expand fullscreen interactive mode** (pinch zoom, pan, double-tap zoom, `+`/`−` zoom buttons, and `Fit` route bounds).
+- **Offline `Start → End` Street Reverse-Geocoding:** Added cached asynchronous reverse-geocoding in `Trips` and `Trip Detail` using local `.poi.db` (`SqlitePoiSearch` + `MotoPlaces.spotName`) to display street names offline.
+- **20-Screenshot Documentation Gallery:** Updated `README.md`, `docs/USER_GUIDE.md`, and `docs/USER_GUIDE.id.md` with the complete 20-screenshot showcase covering Home, Search, Route Planning, 3D Navigation, Menu, Trips, Trip Detail, Maintenance, Settings, and `RYDNEX LINK`.
+
 ## [3.0.1 / 2026-12-25]
 ### Added
 - **Option C Full-Map HUD:** Full-bleed map layout with unified `1-Capsule` Search + `⛽ Fuel` bar, seamless 3-state Location Puck with `➤ Re-centre`, floating left telemetry/weather/music/notification pods, and floating right dock (`🎤 Mic`, conditional `P` Park, `Apps` grid + up to 6 favourite apps).

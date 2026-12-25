@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.0.1` & RYDNEX LINK `v1.12.4`)
+# Panduan Pengguna RYDNEX (`v3.0.2` & RYDNEX LINK `v1.12.4`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -10,8 +10,8 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
-| **`rooted-RYDNEX-v3.0.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-v3.0.2-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
+| **`rooted-RYDNEX-v3.0.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
 | **`RYDNEX-LINK-v1.12.4-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 12+, `minSdk 31`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
@@ -39,11 +39,24 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
 3. Buka **Settings → Maps** dan ketuk **Download** pada region Indonesia yang Anda lewati (unduhan 1-klik `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` dengan dukungan resume).
 4. Buka **Settings → Voice** dan unduh suara Piper TTS offline untuk panduan navigasi.
 
+<p align="center">
+  <img src="screenshots/settings_setup.jpg" width="49%" alt="Settings — Setup" />
+  <img src="screenshots/settings_voice.jpg" width="49%" alt="Settings — Voice" />
+</p>
+
 ---
 
-## 3. Tampilan Cockpit Option C Full-Map HUD
+## 3. Tampilan Cockpit Option C Full-Map HUD &amp; Bento Menu
 
 RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah sarung tangan:
+
+<p align="center">
+  <img src="screenshots/home_light.jpg" width="49%" alt="Layar Utama (Light)" />
+  <img src="screenshots/home_dark.jpg" width="49%" alt="Layar Utama (Dark)" />
+</p>
+<p align="center">
+  <img src="screenshots/menu.jpg" width="75%" alt="Bento Menu &amp; Daftar Aplikasi" />
+</p>
 
 - **Bar Atas `1-Capsule`:** Ketuk **Search places or addresses** untuk mencari offline (`SQLite FTS5` + `R*Tree`) maupun online via `RYDNEX LINK`, atau ketuk **⛽ Fuel** untuk SPBU terdekat secara instan (`<10 ms`).
 - **Location Puck 3-Status (kanan bawah peta):**
@@ -58,23 +71,32 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
   - Ikon cepat **Bluetooth / Files / Settings** (atas)
   - **`🎤 Mic`:** Perintah suara offline
   - **`P` (Park) — Khusus Non-Root:** Tandai/hapus lokasi parkir motor secara manual (*lihat Bagian 4*)
-  - **Grid `Apps`:** Akses Trips, Maintenance, Bookmarks, Trip Planner, Settings, dan hingga **6 aplikasi favorit**
+  - **Grid `Apps`:** Membuka Bento **Menu** 2×2 (`Trips`, `Bookmarks`, `Maintenance`, `Trip planner`, `Settings`) beserta 4×3 daftar aplikasi
 
 ---
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.0.1-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.0.2-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.0.1-*.apk`):**
-  Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir secara otomatis saat arus charger/kontak terputus.
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.0.2-*.apk`):**
+  Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
 
 ---
 
-## 5. Routing Motor Offline, Navigasi 3D & Perintah Suara
+## 5. Routing Motor Offline, Navigasi 3D, Tempat Tersimpan &amp; Perintah Suara
+
+<p align="center">
+  <img src="screenshots/search.jpg" width="49%" alt="Pencarian Offline &amp; Chip Kategori" />
+  <img src="screenshots/route_planning.jpg" width="49%" alt="Perencanaan Rute Motor" />
+</p>
+<p align="center">
+  <img src="screenshots/navigation_3d.jpg" width="49%" alt="Navigasi 3D Aktif" />
+  <img src="screenshots/bookmarks.jpg" width="49%" alt="Panel Tempat Tersimpan" />
+</p>
 
 ### Membuat Rute
-1. Ketuk kolom pencarian, ketuk chip kategori (`Fuel`, `Food`, `Parking`, `ATM`, `Repair`, `Mosque`, `Toilet`), atau tekan-tahan titik mana saja di peta.
+1. Ketuk kolom pencarian, ketuk chip kategori (`Fuel`, `Food`, `Café`, `Parking`, `ATM`, `Repair`, `Mosque`, `Toilet`), atau tekan-tahan titik mana saja di peta.
 2. Pilih karakter rute motor (**bebas tol** secara default):
    - **Fast** — memprioritaskan jalan utama & waktu tercepat
    - **Touring** — memilih jalur jalan kecil/pemandangan dibanding jalan raya
@@ -84,7 +106,11 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 ### Navigasi 3D Aktif
 - **Ferrostar Core** menjalankan panduan *turn-by-turn* 3D, peringatan batas kecepatan, peringatan tikungan tajam (`100–320 m`, `>55°`), dan **auto-reroute offline 35 m** yang mempertimbangkan arah hadap motor.
 - **Panel Kiri:** Menampilkan manuver berikutnya, jarak, ETA, serta tombol **`[＋ Stop | Mute | ✕]`**.
-- **Impor GPX:** Impor rute/track `.gpx` dari Kurviger, Calimoto, atau `RYDNEX LINK`; Valhalla `trace_route` mencocokkan track ke jalan nyata menjadi instruksi *turn-by-turn*.
+- **Tempat Tersimpan & Trip Planner:** Buka **Menu → Bookmarks** atau **Trip planner** untuk menampilkan panel mengambang **`★ Saved | Trips`** di atas peta, atau impor rute/track `.gpx` dari Kurviger, Calimoto, maupun `RYDNEX LINK` (`Valhalla trace_route`).
+
+<p align="center">
+  <img src="screenshots/trip_planner.jpg" width="75%" alt="Trip Planner &amp; Impor GPX" />
+</p>
 
 ### Perintah Suara (Bahasa Indonesia & Inggris)
 Ketuk **`🎤 Mic`** (atau ketuk ganda intercom helm) dengan pengenal suara perangkat offline seperti **FUTO Voice Input**:
@@ -94,16 +120,42 @@ Ketuk **`🎤 Mic`** (atau ketuk ganda intercom helm) dengan pengenal suara pera
 
 ---
 
-## 6. Tampilan, `Light map` & Custom Splash
+## 6. Riwayat Perjalanan, Grafik Telemetri &amp; Catatan Servis
+
+- **Riwayat Perjalanan Otomatis (`Menu → Trips`):** Mencatat perjalanan secara otomatis saat kecepatan di atas `10 km/jam` (perjalanan `< 300 m` dilewati) lengkap dengan rekap harian, mingguan, bulanan, total keseluruhan, serta nama jalan `Start → End` secara offline. Ketuk salah satu perjalanan untuk membuka **Trip Detail** berisi peta pratinjau MapLibre offline, **Distance**, **Riding time**, **Average & Top speed**, **Climb**, **Max lean L/R**, dan grafik interaktif **`Speed | Altitude | Lean | Accel`** (menggeser grafik menggerakkan penanda langsung di peta). Ketuk pratinjau peta (atau ikon `⤢`) untuk membuka **peta interaktif offline layar penuh** dengan *pinch zoom*, *pan*, tombol zoom `+`/`−`, dan `Fit` rute.
+- **Perawatan & Konsumsi BBM (`Menu → Maintenance`):** Pantau jadwal ganti oli berdasarkan jarak/hari (lengkap dengan indikator pengingat di status bar saat jatuh tempo), catat pengisian bensin (`km/L` atau `L/100 km`), dan simpan riwayat servis.
+
+<p align="center">
+  <img src="screenshots/trips.jpg" width="49%" alt="Riwayat Perjalanan" />
+  <img src="screenshots/trip_detail.jpg" width="49%" alt="Detail Telemetri Perjalanan &amp; Peta Offline" />
+</p>
+<p align="center">
+  <img src="screenshots/trip_detail_map.jpg" width="49%" alt="Peta Rute Perjalanan Fullscreen Interaktif" />
+  <img src="screenshots/maintenance.jpg" width="49%" alt="Catatan Perawatan &amp; Konsumsi BBM" />
+</p>
+
+---
+
+## 7. Tampilan, `Light map` &amp; Custom Splash
 
 Buka **Settings → Display**:
 - **Theme (`Auto` / `Light` / `Dark`):** Mode `Auto` mengikuti sensor cahaya atau perhitungan matahari terbit/terbenam NOAA (`SolarCalculator`).
 - **`Light map`:** Menampilkan jejak bangunan 2D yang rapi tanpa ekstrusi 3D untuk menjaga suhu perangkat tetap dingin di bawah terik matahari.
 - **Custom Splash:** Pilih gambar Light/Dark sendiri (misalnya foto motor Anda) dan aktifkan efek **Falling petals**. Gambar tersimpan aman saat update aplikasi.
 
+<p align="center">
+  <img src="screenshots/settings_display.jpg" width="56%" alt="Settings — Display &amp; Custom Splash" />
+  <img src="screenshots/splash.jpg" width="41%" alt="Custom Cockpit Splash" />
+</p>
+
 ---
 
-## 7. Menghubungkan HP Utama (`RYDNEX LINK v1.12.4`)
+## 8. Menghubungkan HP Utama (`RYDNEX LINK v1.12.4`)
+
+<p align="center">
+  <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
+  <img src="screenshots/link_send_trip.jpg" width="29%" alt="RYDNEX LINK Kirim Rute" />
+</p>
 
 1. Pasang `RYDNEX-LINK-v1.12.4-<abi>.apk` di HP utama (Android 12+).
 2. Buka `RYDNEX LINK`, berikan izin Bluetooth/Nearby Devices, dan pasangkan dengan head unit.
@@ -116,7 +168,15 @@ Buka **Settings → Display**:
 
 ---
 
-## 8. Peta Offline, Penyimpanan & Update
+## 9. Peta Offline, Penyimpanan &amp; Update
+
+<p align="center">
+  <img src="screenshots/settings.jpg" width="49%" alt="Settings — Peta Offline Indonesia" />
+  <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Penyimpanan &amp; Backup" />
+</p>
+<p align="center">
+  <img src="screenshots/settings_about.jpg" width="75%" alt="Settings — About &amp; Telemetri Perangkat" />
+</p>
 
 - **Maps (`Settings → Maps`):** Unduh, perbarui, atau hapus 9 paket regional Indonesia. Saat tersambung Wi-Fi dan tidak sedang berkendara, RYDNEX dapat memperbarui region yang berubah secara otomatis di latar belakang.
 - **Storage (`Settings → Storage`):** Pantau pemakaian ruang Maps, Voices, Trips & logs, Temp cache, dan Backup dengan tombol `Clear cache`, `Clear log`, dan `Clear backup`.

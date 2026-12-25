@@ -2,8 +2,12 @@ package id.moto.nav.moto;
 
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -17,15 +21,24 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import id.moto.nav.engine.packs.IslandPackManager;
+import id.moto.nav.engine.search.SqlitePoiSearch;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 public final class MotoTripsActivity extends AppCompatActivity
 {
   private static final String STATE_DAY = "day";
+  private static final LruCache<Long, String> FROM_TO_CACHE = new LruCache<>(128);
+  private static final ExecutorService FROM_TO_EXEC =
+      Executors.newSingleThreadExecutor(r -> new Thread(r, "trip-geocode"));
+  private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
   private MotoColors mColors;
   private LinearLayout mContent;
@@ -286,32 +299,61 @@ public final class MotoTripsActivity extends AppCompatActivity
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.setPadding(dp(12), dp(10), dp(12), dp(10));
     // Lightens while pressed, so the row reads as tappable.
+    int strokePx = Math.max(1, dp(1));
+    android.graphics.drawable.GradientDrawable pressedBg = MotoColors.rounded(mColors.surfaceHigh, dp(16));
+    pressedBg.setStroke(strokePx, mColors.hudStroke);
+    android.graphics.drawable.GradientDrawable normalBg = MotoColors.rounded(mColors.card, dp(16));
+    normalBg.setStroke(strokePx, mColors.hudStroke);
     android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
-    bg.addState(new int[] {android.R.attr.state_pressed}, MotoColors.rounded(mColors.surfaceHigh, dp(16)));
-    bg.addState(new int[0], MotoColors.rounded(mColors.card, dp(16)));
+    bg.addState(new int[] {android.R.attr.state_pressed}, pressedBg);
+    bg.addState(new int[0], normalBg);
     row.setBackground(bg);
-    LinearLayout.LayoutParams thumbLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+    LinearLayout.LayoutParams thumbLp = new LinearLayout.LayoutParams(dp(64), dp(54));
     thumbLp.rightMargin = dp(12);
     MotoRouteView thumb = new MotoRouteView(this, t.path, mColors.accent, false);
     thumb.setPlaceholder((mColors.textDim & 0x00FFFFFF) | 0x80000000);
-    thumb.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(10)));
+    thumb.setRadarTheme(mColors);
     row.addView(thumb, thumbLp);
     LinearLayout head = new LinearLayout(this);
     head.setOrientation(LinearLayout.VERTICAL);
-    head.addView(text(time(t.start) + " – " + time(t.end), 16, true, mColors.text));
-    String fromTo = fromTo(t.path);
-    if (!fromTo.isEmpty())
-    {
-      TextView where = text(fromTo, 13, false, mColors.textDim);
-      where.setSingleLine(true);
-      where.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      head.addView(where);
-    }
-    row.addView(head, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f));
+    LinearLayout timeLine = new LinearLayout(this);
+    timeLine.setOrientation(LinearLayout.HORIZONTAL);
+    timeLine.setGravity(Gravity.CENTER_VERTICAL);
+    TextView timeView = text(time(t.start) + " – " + time(t.end), 16, true, mColors.text);
+    timeView.setSingleLine(true);
+    timeView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    timeLine.addView(timeView);
+    TextView periodPill = text(MotoI18n.t(periodOf(t.start)), 11, true, mColors.textDim);
+    periodPill.setSingleLine(true);
+    periodPill.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    periodPill.setPadding(dp(7), dp(2), dp(7), dp(2));
+    android.graphics.drawable.GradientDrawable pillBg = MotoColors.rounded(mColors.background, dp(6));
+    pillBg.setStroke(strokePx, mColors.hudStroke);
+    periodPill.setBackground(pillBg);
+    LinearLayout.LayoutParams pillLp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    pillLp.leftMargin = dp(8);
+    timeLine.addView(periodPill, pillLp);
+    head.addView(timeLine);
+    TextView where = text("", 13, false, mColors.textDim);
+    where.setSingleLine(true);
+    where.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    where.setVisibility(View.GONE);
+    head.addView(where);
+    resolveFromTo(this, t.start, t.path, s -> {
+      if (!isFinishing() && !isDestroyed() && !s.isEmpty())
+      {
+        where.setText(s);
+        where.setVisibility(View.VISIBLE);
+      }
+    });
+    LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.2f);
+    headLp.rightMargin = dp(12);
+    row.addView(head, headLp);
     row.addView(stat(km(t.meters), MotoI18n.t("distance")));
     row.addView(stat(duration(t.end - t.start), MotoI18n.t("duration")));
     row.addView(stat(Math.round(t.avgKmh()) + " km/h", MotoI18n.t("average")));
-    row.addView(stat(Math.round(t.maxKmh) + " km/h", MotoI18n.t("top speed")));
+    row.addView(stat(Math.round(t.maxKmh) + " km/h", MotoI18n.t("top speed"), mColors.accent));
     TextView chevron = text("›", 28, false, mColors.textDim);
     chevron.setPadding(dp(8), 0, 0, dp(4));
     row.addView(chevron);
@@ -337,27 +379,74 @@ public final class MotoTripsActivity extends AppCompatActivity
     return row;
   }
 
-  /// MotoI18n.t("Start street → end street") of a recorded line, or empty when unknown.
-  @NonNull
-  static String fromTo(@NonNull double[] path)
+  /// Resolves {@code "Start street → End street"} asynchronously via offline {@code poi.db}, cached by {@code tripKey}.
+  static void resolveFromTo(@NonNull Context context, long tripKey, @NonNull double[] path,
+                            @NonNull Consumer<String> onResult)
   {
     if (path.length < 4)
-      return "";
-    String from = ""; // Phase 4: reverse-geocode from poi.db
-    String to = "";
-    if (from == null || from.isEmpty() || to == null || to.isEmpty())
-      return "";
-    return from.equals(to) ? from : from + " → " + to;
+    {
+      onResult.accept("");
+      return;
+    }
+    String cached = FROM_TO_CACHE.get(tripKey);
+    if (cached != null)
+    {
+      onResult.accept(cached);
+      return;
+    }
+    final Context appCtx = context.getApplicationContext();
+    FROM_TO_EXEC.execute(() -> {
+      SqlitePoiSearch.get().ensureLoaded(IslandPackManager.get(appCtx).mapsDir());
+      String from = MotoPlaces.spotName(path[0], path[1]);
+      String to = MotoPlaces.spotName(path[path.length - 2], path[path.length - 1]);
+      String resolved;
+      if (from.isEmpty() && to.isEmpty())
+        resolved = "";
+      else if (from.isEmpty())
+        resolved = to;
+      else if (to.isEmpty() || from.equals(to))
+        resolved = from;
+      else
+        resolved = from + " → " + to;
+      if (!resolved.isEmpty())
+        FROM_TO_CACHE.put(tripKey, resolved);
+      MAIN.post(() -> onResult.accept(resolved));
+    });
+  }
+
+  @NonNull
+  private static String periodOf(long millis)
+  {
+    Calendar cal = Calendar.getInstance();
+    cal.setTimeInMillis(millis);
+    int hour = cal.get(Calendar.HOUR_OF_DAY);
+    if (hour >= 5 && hour < 12)
+      return "Morning";
+    if (hour >= 12 && hour < 18)
+      return "Afternoon";
+    return "Night";
   }
 
   @NonNull
   private View stat(@NonNull String value, @NonNull String label)
   {
+    return stat(value, label, mColors.text);
+  }
+
+  @NonNull
+  private View stat(@NonNull String value, @NonNull String label, int valueColor)
+  {
     LinearLayout col = new LinearLayout(this);
     col.setOrientation(LinearLayout.VERTICAL);
-    col.addView(text(value, 16, true, mColors.text));
-    col.addView(text(label, 12, false, mColors.textDim));
-    col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    TextView valView = text(value, 16, true, valueColor);
+    valView.setSingleLine(true);
+    valView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    TextView lblView = text(label, 12, false, mColors.textDim);
+    lblView.setSingleLine(true);
+    lblView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    col.addView(valView);
+    col.addView(lblView);
+    col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
     return col;
   }
 

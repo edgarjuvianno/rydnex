@@ -27,6 +27,8 @@ public final class MotoTripDetailActivity extends AppCompatActivity
   static final String EXTRA_START = "start";
 
   private MotoColors mColors;
+  private MotoTripMapView mTripMap;
+  private String mResolvedFromTo = "";
 
   private int dp(int value)
   {
@@ -34,14 +36,64 @@ public final class MotoTripDetailActivity extends AppCompatActivity
   }
 
   @Override
+  protected void onStart()
+  {
+    super.onStart();
+    if (mTripMap != null)
+      mTripMap.onStart();
+  }
+
+  @Override
   protected void onResume()
   {
     super.onResume();
+    if (mTripMap != null)
+      mTripMap.onResume();
     WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     bars.hide(WindowInsetsCompat.Type.systemBars());
     if (mColors != null && mColors.dark != MotoThemeSwitcher.isDark())
       recreate();
+  }
+
+  @Override
+  protected void onPause()
+  {
+    if (mTripMap != null)
+      mTripMap.onPause();
+    super.onPause();
+  }
+
+  @Override
+  protected void onStop()
+  {
+    if (mTripMap != null)
+      mTripMap.onStop();
+    super.onStop();
+  }
+
+  @Override
+  public void onLowMemory()
+  {
+    super.onLowMemory();
+    if (mTripMap != null)
+      mTripMap.onLowMemory();
+  }
+
+  @Override
+  protected void onSaveInstanceState(Bundle outState)
+  {
+    super.onSaveInstanceState(outState);
+    if (mTripMap != null)
+      mTripMap.onSaveInstanceState(outState);
+  }
+
+  @Override
+  protected void onDestroy()
+  {
+    if (mTripMap != null)
+      mTripMap.onDestroy();
+    super.onDestroy();
   }
 
   @Override
@@ -75,20 +127,24 @@ public final class MotoTripDetailActivity extends AppCompatActivity
                    MotoColors.backParams(this));
     SimpleDateFormat day = new SimpleDateFormat("EEE, d MMM", MotoI18n.locale());
     SimpleDateFormat time = new SimpleDateFormat("HH:mm", Locale.ENGLISH);
+    final String titleText = day.format(new Date(trip.start)) + " · " + time.format(new Date(trip.start)) + " – "
+                             + time.format(new Date(trip.end));
     LinearLayout titles = new LinearLayout(this);
     titles.setOrientation(LinearLayout.VERTICAL);
     titles.setPadding(dp(12), 0, 0, 0);
-    titles.addView(text(day.format(new Date(trip.start)) + " · " + time.format(new Date(trip.start)) + " – "
-                            + time.format(new Date(trip.end)),
-                        22, true, mColors.text));
-    String fromTo = MotoTripsActivity.fromTo(trip.path);
-    if (!fromTo.isEmpty())
-    {
-      TextView sub = text(fromTo, 13, false, mColors.textDim);
-      sub.setSingleLine(true);
-      sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      titles.addView(sub);
-    }
+    titles.addView(text(titleText, 22, true, mColors.text));
+    TextView sub = text("", 13, false, mColors.textDim);
+    sub.setSingleLine(true);
+    sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    sub.setVisibility(View.GONE);
+    titles.addView(sub);
+    MotoTripsActivity.resolveFromTo(this, trip.start, trip.path, resolved -> {
+      if (isFinishing() || isDestroyed() || resolved == null || resolved.isEmpty())
+        return;
+      mResolvedFromTo = resolved;
+      sub.setText(resolved);
+      sub.setVisibility(View.VISIBLE);
+    });
     header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     header.addView(new MotoHeaderStatus(this, mColors));
     root.addView(header);
@@ -100,15 +156,24 @@ public final class MotoTripDetailActivity extends AppCompatActivity
 
     MotoTrips.Trip shown = trip;
     MotoTripSamples.Series series = trips.series(trip);
+    final double[] tripPath = trip.path;
+    final String statsLine =
+        String.format(Locale.US, "%.1f km · %d min", trip.meters / 1000, Math.round(trip.movingMs / 60_000.0));
 
     // Left: the route and the trip in numbers.
     LinearLayout left = new LinearLayout(this);
     left.setOrientation(LinearLayout.VERTICAL);
     android.widget.FrameLayout mapBox = new android.widget.FrameLayout(this);
     mapBox.setBackground(MotoColors.rounded(mColors.card, dp(16)));
-    MotoRouteView map = new MotoRouteView(this, trip.path, mColors.accent, true);
-    mapBox.addView(map);
-    if (!map.hasPath())
+    if (tripPath != null && tripPath.length >= 4)
+    {
+      mTripMap = new MotoTripMapView(this, tripPath, mColors);
+      mTripMap.setOnExpandClickListener(
+          v -> MotoTripMapView.showFullscreen(this, titleText, mResolvedFromTo, statsLine, tripPath));
+      mapBox.addView(mTripMap, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                           ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+    else
     {
       TextView none = text(MotoI18n.t("No route recorded"), 14, false, mColors.textDim);
       none.setGravity(Gravity.CENTER);
@@ -169,7 +234,10 @@ public final class MotoTripDetailActivity extends AppCompatActivity
         tabViews[i] = t;
       }
       showTab(0, chart, series, trip.start, tabViews);
-      chart.setListener(second -> map.setHighlight(pathIndexAt(shown, second)));
+      chart.setListener(second -> {
+        if (mTripMap != null)
+          mTripMap.setHighlight(pathIndexAt(shown, second));
+      });
     }
     tabs.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
     TextView delete = text(MotoI18n.t("Delete trip"), 13, true, mColors.accent);
