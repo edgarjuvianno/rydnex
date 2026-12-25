@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.22)
 project(valhalla_jni C CXX)
 
+find_program(RYDNEX_CCACHE_PROGRAM ccache)
+if(RYDNEX_CCACHE_PROGRAM)
+  message(STATUS "valhalla_jni: using ccache (${RYDNEX_CCACHE_PROGRAM})")
+  set(CMAKE_C_COMPILER_LAUNCHER "${RYDNEX_CCACHE_PROGRAM}")
+  set(CMAKE_CXX_COMPILER_LAUNCHER "${RYDNEX_CCACHE_PROGRAM}")
+endif()
+
 # Guardrail B3: Valhalla C++ is ALWAYS built Release (even for debug APKs).
 # An -O0 Valhalla .so is >150MB and routes 15-20x slower. Strip symbols at packaging time.
 set(CMAKE_BUILD_TYPE Release CACHE STRING "Valhalla native build type" FORCE)
