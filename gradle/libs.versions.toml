@@ -6,7 +6,7 @@ ktlint = "1.8.0"
 # com.android.tools:desugar_jdk_libs
 android-tools-desugaring = "2.1.5"
 
-androidx-annotation = "1.10.0"
+androidx-annotation = "1.11.0"
 androidx-appcompat = "1.7.1"
 # We can't use 1.8.0-alpha03 version of car app library because it requires minSdk 23, but we want to support minSdk 21.
 # noinspection GradleDependency
