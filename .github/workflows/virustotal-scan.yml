@@ -20,7 +20,7 @@ jobs:
   virustotal:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Check VT_API_KEY secret
         env:
@@ -180,6 +180,7 @@ jobs:
               sys.exit(1)
 
           rows = []
+          release_rows = []
           failed = False
           for apk in apks:
               name = os.path.basename(apk)
@@ -193,6 +194,9 @@ jobs:
               link = f"https://www.virustotal.com/gui/file/{sha}"
               rows.append(
                   f"| `{name}` | `{mal} / {total}` | `{susp}` | [{sha[:12]}…]({link}) |"
+              )
+              release_rows.append(
+                  f"| `{name}` | **`{mal} / {total}`** | `{susp}` | [View on virustotal.com (`{sha[:12]}…`)]({link}) |"
               )
 
           lines = [
@@ -209,6 +213,49 @@ jobs:
           with open(summary_path, "a", encoding="utf-8") as sf:
               sf.write("\n".join(lines) + "\n")
 
+          if not failed:
+              vt_block = [
+                  "<!-- VIRUSTOTAL-REPORT-START -->",
+                  f"### VirusTotal Multi-Antivirus Scan (`{max_mal} Malicious`)",
+                  "",
+                  "| APK | Malicious / Engines | Suspicious | Direct Report on VirusTotal |",
+                  "| :--- | :---: | :---: | :--- |",
+                  *release_rows,
+                  "<!-- VIRUSTOTAL-REPORT-END -->",
+              ]
+              with open("/tmp/vt_release_block.md", "w", encoding="utf-8") as vf:
+                  vf.write("\n".join(vt_block) + "\n")
+
           if failed:
               sys.exit(1)
           PY
+
+      - name: Append VirusTotal table to GitHub Release Notes
+        if: steps.download.outputs.has_apks == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.download.outputs.tag }}
+        run: |
+          [ -s /tmp/vt_release_block.md ] || exit 0
+          gh release view "$RELEASE_TAG" --repo "$REPO" --json body -q .body > /tmp/current_notes.md
+          python3 - <<'PY'
+          import re
+
+          with open("/tmp/current_notes.md", "r", encoding="utf-8") as f:
+              body = f.read()
+          with open("/tmp/vt_release_block.md", "r", encoding="utf-8") as f:
+              block = f.read().strip()
+
+          pattern = r"<!-- VIRUSTOTAL-REPORT-START -->.*?<!-- VIRUSTOTAL-REPORT-END -->"
+          if re.search(pattern, body, flags=re.DOTALL):
+              updated = re.sub(pattern, block, body, count=1, flags=re.DOTALL)
+          elif body.strip():
+              updated = body.rstrip() + "\n\n---\n\n" + block + "\n"
+          else:
+              updated = block + "\n"
+
+          with open("/tmp/updated_notes.md", "w", encoding="utf-8") as f:
+              f.write(updated)
+          PY
+          gh release edit "$RELEASE_TAG" --repo "$REPO" --notes-file /tmp/updated_notes.md

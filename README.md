@@ -138,6 +138,19 @@ This happens because `RYDNEX` (for Music Controls) and `RYDNEX LINK` (for forwar
   gh attestation verify <apk-filename>.apk -R edgarjuvianno/rydnex
   ```
 
+### Permission Transparency (What RYDNEX Can & Never Accesses)
+
+**Never Requested (`0` in `AndroidManifest.xml`, verified by Exodus Privacy):**
+- **No SMS or OTP access:** `READ_SMS` / `RECEIVE_SMS` / `SEND_SMS` = none.
+- **No Accessibility / screen-control service:** `BIND_ACCESSIBILITY_SERVICE` = none (cannot read your screen or control banking apps).
+- **No Contacts, Camera, or Account access:** `READ_CONTACTS` / `CAMERA` / `GET_ACCOUNTS` = none.
+- **No Cloud Server, Login, or Analytics:** **0 trackers** — all data travels directly phone-to-bike over encrypted BLE.
+
+**Why Requested Permissions Exist (Opt-In — every optional feature starts `OFF`):**
+- **Notification Access:** Lets `RYDNEX` read active `MediaSession` song title/album art for Music Controls, and lets `RYDNEX LINK` forward **only the specific apps you manually switch ON** (every app—including banking & email—starts **OFF** by default).
+- **Location & Bluetooth:** Offline GPS navigation/speedometer, coarse local weather area (`RYDNEX LINK`), and encrypted BLE pairing.
+- **Optional Head-Unit Extras (`RYDNEX` only, off until enabled):** Microphone (only while tapping `🎤 Mic`), Call Log (only if *Intercom redial starts voice* is enabled), and All-Files Access (only if *Persistent Data* across reinstalls is enabled).
+
 ---
 
 ## Free, Not for Sale

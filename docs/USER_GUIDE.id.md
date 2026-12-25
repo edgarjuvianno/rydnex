@@ -33,6 +33,13 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
 2. **Cara B (ADB):** Pasang lewat komputer: `adb install -r <nama-file>.apk`.
 3. **Tip Android 13+ (Akses Notifikasi):** Jika Android membatasi akses notifikasi untuk APK sideload, buka **Info Aplikasi** (`RYDNEX` atau `RYDNEX LINK`) → ketuk **⋮** (pojok kanan atas) → **Izinkan setelan terbatas (Allow restricted settings)**.
 
+### Transparansi Izin (Apa yang Diakses & TIDAK PERNAH Diakses)
+- **Tidak Pernah Diminta (`0` di `AndroidManifest.xml`, terverifikasi Exodus Privacy):** Tanpa akses SMS/OTP (`READ_SMS`/`RECEIVE_SMS`/`SEND_SMS`), tanpa layanan Accessibility/kontrol layar (`BIND_ACCESSIBILITY_SERVICE`), tanpa Kontak/Kamera/Akun (`READ_CONTACTS`/`CAMERA`/`GET_ACCOUNTS`), dan tanpa server cloud, login, maupun analitik (**0 tracker** — data dikirim langsung dari HP ke motor via BLE terenkripsi).
+- **Izin Opt-In (semua fitur opsional berawal `OFF`):**
+  - **Akses Notifikasi:** Digunakan `RYDNEX` untuk kontrol musik `MediaSession`, dan oleh `RYDNEX LINK` untuk meneruskan **hanya aplikasi yang Anda aktifkan secara manual** (semua aplikasi—termasuk perbankan & email—secara default **OFF**).
+  - **Lokasi & Bluetooth:** Navigasi GPS/speedometer offline, area cuaca lokal kasar (`RYDNEX LINK`), dan pairing BLE terenkripsi.
+  - **Ekstra Head Unit Opsional (khusus `RYDNEX`, nonaktif hingga diaktifkan):** Mikrofon (hanya saat mengetuk `🎤 Mic`), Riwayat Panggilan (hanya jika *Intercom redial starts voice* diaktifkan), dan Akses Semua File (hanya jika *Persistent Data* lintas instalasi ulang diaktifkan).
+
 ### Pengaturan Awal di Head Unit
 1. Jadikan **RYDNEX** sebagai aplikasi Home (launcher) bawaan.
 2. Buka **Apps (grid) → Settings → Setup**, lalu berikan izin Lokasi (Selalu izinkan), Mikrofon (perintah suara), dan Akses Notifikasi (kontrol musik).

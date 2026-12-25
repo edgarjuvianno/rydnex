@@ -2,7 +2,7 @@ name: Exodus Privacy Audit (0 Trackers)
 
 on:
   release:
-    types: [published, edited]
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:

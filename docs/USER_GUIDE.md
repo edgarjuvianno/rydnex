@@ -33,6 +33,13 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
 2. **Method B (ADB):** Install from a computer via `adb install -r <apk-filename>.apk`.
 3. **Android 13+ Notification Access:** If Android restricts Notification Access when enabling Music Controls or Notification Relay, open **Settings → Apps → RYDNEX (or RYDNEX LINK) → ⋮ (top-right) → Allow restricted settings**.
 
+### Permission Transparency (What RYDNEX Can & Never Accesses)
+- **Never Requested (`0` in `AndroidManifest.xml`, verified by Exodus Privacy):** No SMS/OTP (`READ_SMS`/`RECEIVE_SMS`/`SEND_SMS`), no Accessibility/screen-control service (`BIND_ACCESSIBILITY_SERVICE`), no Contacts/Camera/Accounts (`READ_CONTACTS`/`CAMERA`/`GET_ACCOUNTS`), and no cloud server, login, or analytics (**0 trackers** — data travels directly phone-to-bike over encrypted BLE).
+- **Opt-In Permissions (all optional features start `OFF`):**
+  - **Notification Access:** Used by `RYDNEX` for `MediaSession` Music Controls, and by `RYDNEX LINK` to forward **only the specific apps you manually switch ON** (every app—including banking & email—starts **OFF** by default).
+  - **Location & Bluetooth:** Offline GPS navigation/speedometer, coarse local weather area (`RYDNEX LINK`), and encrypted BLE pairing.
+  - **Optional Head-Unit Extras (`RYDNEX` only, off until enabled):** Microphone (only while tapping `🎤 Mic`), Call Log (only if *Intercom redial starts voice* is enabled), and All-Files Access (only if *Persistent Data* across reinstalls is enabled).
+
 ### Initial Setup on the Head Unit
 1. Set **RYDNEX** as your default Home app (launcher).
 2. Open **Apps (grid) → Settings → Setup** and grant Location (Always), Microphone (for voice commands), and Notification access (for Music Controls).
