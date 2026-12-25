@@ -199,7 +199,7 @@ public final class MotoBar extends LinearLayout
         if (!mActivity.getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
         {
           if (BuildConfig.MOTO_ROOTED)
-            MotoRoot.run("am start -n " + mActivity.getPackageName() + "/id.moto.nav.MotoMainActivity");
+            MotoRoot.bringMainToFront(mActivity.getPackageName());
           else
             mActivity.startActivity(new Intent(mActivity, id.moto.nav.MotoMainActivity.class)
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
@@ -1685,8 +1685,7 @@ public final class MotoBar extends LinearLayout
     mPark.setBackground(parkBackground(false));
     mPark.setContentDescription(MotoI18n.t("Park"));
     mPark.setOnClickListener(v -> togglePark());
-    if (BuildConfig.MOTO_ROOTED)
-      mPark.setVisibility(GONE);
+    updateParkButton(MotoLinkServer.get(activity).isLinked());
     LayoutParams parkLp = new LayoutParams(dp(44), dp(44));
     parkLp.topMargin = dp(8);
     addView(mPark, parkLp);
@@ -2295,8 +2294,28 @@ public final class MotoBar extends LinearLayout
     return bg;
   }
 
+  private void updateParkButton(boolean connected)
+  {
+    if (mPark == null)
+      return;
+    if (BuildConfig.MOTO_ROOTED)
+    {
+      mPark.setVisibility(GONE);
+      return;
+    }
+    if (!connected && mParked)
+    {
+      mParked = false;
+      mPark.setBackground(parkBackground(false));
+      mPark.setContentDescription(MotoI18n.t("Park"));
+    }
+    mPark.setVisibility(connected ? VISIBLE : GONE);
+  }
+
   private void togglePark()
   {
+    if (BuildConfig.MOTO_ROOTED || !MotoLinkServer.get(mActivity).isLinked())
+      return;
     mParked = !mParked;
     MotoLinkServer.get(mActivity).setBikeParkedManually(mParked);
     mPark.setBackground(parkBackground(mParked));
@@ -2462,6 +2481,7 @@ public final class MotoBar extends LinearLayout
     mSignalText.setTextColor(mColors.textDim);
     mSignalText.setText(link.getPhoneNet());
     mSignalText.setVisibility(signal >= 0 && !link.getPhoneNet().isEmpty() ? VISIBLE : GONE);
+    updateParkButton(connected);
     styleDock();
   }
 

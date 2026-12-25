@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.0.1 / 2026-12-25]
+### Added
+- **Option C Full-Map HUD:** Full-bleed map layout with unified `1-Capsule` Search + `⛽ Fuel` bar, seamless 3-state Location Puck with `➤ Re-centre`, floating left telemetry/weather/music/notification pods, and floating right dock (`🎤 Mic`, conditional `P` Park, `Apps` grid + up to 6 favourite apps).
+- **Documentation & User Guides:** Added bilingual [User Guide (EN)](docs/USER_GUIDE.md) and [Panduan Pengguna (ID)](docs/USER_GUIDE.id.md), tested devices matrix, and Google Play Protect first-install instructions.
+
+### Changed
+- **Non-Rooted `P` (Park) Button Gating:** On non-rooted builds (`noroot`), the manual `P` (Park) button in the right dock now appears **only when connected to RYDNEX LINK** over Bluetooth (`MotoLinkServer.isLinked()`) and resets cleanly on disconnect; rooted builds continue to hide `P` and record parking automatically via ignition power.
+- **Noroot / Rooted Flavor & DEX Isolation:** Isolated `noroot` and `rooted` manifests, resources, and release build outputs (`RYDNEX-v3.0.1-<abi>.apk` & `rooted-RYDNEX-v3.0.1-<abi>.apk`), and hardened 60 cockpit/navigation audit items.
+
+### Fixed
+- **Release Packaging & Cockpit Polish:** Cleaned up temporary capture artifacts, verified release signing across all 6 split APKs, and resolved remaining HUD/navigation edge cases.
+
 ## [3.0.0 / 2026-12-23]
 ### Added
 - **Standalone FOSS Navigation Engine (`:nav-engine`):** Replaced the Organic Maps C++ core (`app.organicmaps.*`) and Google Play Services with a pure Android + Gradle + CMake architecture.

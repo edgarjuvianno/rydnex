@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+        <service android:name="id.moto.nav.moto.MotoIgnitionService"
+            android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Reacts to the motorcycle ignition (charger plugged or unplugged) to wake the head unit and park it" />
+        </service>
+        <receiver android:name="id.moto.nav.moto.MotoBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name="id.moto.nav.moto.MotoIgnitionService$ShutdownReceiver" android:exported="false" />
+        <receiver android:name="id.moto.nav.moto.MotoIgnitionService$BluetoothOffReceiver" android:exported="false" />
+        <receiver android:name="id.moto.nav.moto.MotoUpdater$StatusReceiver" android:exported="false" />
+    </application>
+</manifest>

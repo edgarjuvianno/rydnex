@@ -1043,7 +1043,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
           addSwitchRow(card, MotoI18n.t("Hide system pop-ups"), MotoI18n.t("Keeps Android pop-ups off the map"),
                        prefs.getBoolean("hide_popups", false), on -> {
                          prefs.edit().putBoolean("hide_popups", on).apply();
-                         MotoRoot.run("settings put global heads_up_notifications_enabled " + (on ? 0 : 1));
+                         MotoRoot.setHeadsUpEnabled(on);
                        });
 
       setRowEnabled(popups, false, null);

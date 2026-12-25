@@ -1,40 +1,132 @@
-# RYDNEX Standalone (`v3.0.0`) & RYDNEX LINK (`v1.12.4`)
+<h1 align="center">RYDNEX Standalone (v3.0.1) &amp; RYDNEX LINK (v1.12.4)</h1>
 
-**RYDNEX** (`id.moto.nav`) is a standalone, 100% FOSS, offline-first motorcycle cockpit launcher (`823×387dp` landscape) and navigation system for Android head units, paired with **RYDNEX LINK** (`id.moto.link`) over BLE.
+<p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
-Version **3.0.0** completely removes the legacy Organic Maps C++ core (`app.organicmaps.*`) and Google Play Services dependencies, running on a pure Android + Gradle + CMake stack.
+**RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
+
+Version **3.0.1** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
 
 <p align="center">
-  <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Home (Light)" />
-  <img src="docs/screenshots/home_dark.jpg" width="49%" alt="RYDNEX Home (Dark)" />
+  <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Light)" />
+  <img src="docs/screenshots/home_dark.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Dark)" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/route_planning.jpg" width="49%" alt="Offline Motorcycle Route Planning" />
+  <img src="docs/screenshots/route_planning.jpg" width="49%" alt="Offline Motorcycle Route Planning with Alternates" />
   <img src="docs/screenshots/navigation_3d.jpg" width="49%" alt="3D Turn-by-Turn Navigation" />
 </p>
 <p align="center">
   <img src="docs/screenshots/splash.jpg" width="37%" alt="Cockpit Splash" />
-  <img src="docs/screenshots/settings.jpg" width="37%" alt="Offline Maps Manager" />
+  <img src="docs/screenshots/settings.jpg" width="37%" alt="Offline 9-Region Maps Manager" />
   <img src="docs/screenshots/link_send_trip.jpg" width="21%" alt="RYDNEX LINK Send Trip" />
 </p>
 
+**New here?** Read the **[User Guide (English)](docs/USER_GUIDE.md)** · **[Panduan Pengguna (Bahasa Indonesia)](docs/USER_GUIDE.id.md)**
+
 ---
 
-## 1. Architecture (4 Gradle Modules)
+## Features
+
+**Option C Full-Map HUD & Cockpit**
+- Full-bleed offline vector map (`MapLibre OpenGL ES 12.+`) with `1-Capsule` Search + `⛽ Fuel` bar, seamless 3-state Location Puck (Follow → Compass/Heading-Up → Free pan + `➤ Re-centre`), floating left telemetry/weather/music/notification pods, and floating right dock (`🎤 Mic`, conditional `P` Park, `Apps` grid + up to 6 favourite apps)
+- Light, Dark, or Auto theme driven by light sensor or NOAA astronomical `SolarCalculator` (sunrise/sunset)
+- `Light map` toggle keeps crisp 2D building footprints without 3D extrusion to reduce GPU heat and battery draw
+- Maintenance & fuel economy log with distance/time oil-change reminders and check-engine indicator, Trip history, thermal warning, and Storage breakdown (`Maps`, `Voices`, `Trips & logs`, `Temp cache`, `Backup`)
+
+**Offline Motorcycle Navigation & Search**
+- **Valhalla `3.9.3` JNI** offline motorcycle routing (`no-toll`, `[Fast | Touring | ADV]` presets, up to 2 alternate routes with interactive tap-to-switch, and `trace_route` GPX map-matching)
+- **Ferrostar Core `0.58.0`** turn-by-turn navigation with 35 m heading-aware offline reroute, speed limit alerts, and sharp-bend lookahead warnings (`100–320 m`, `>55°`)
+- **SQLite `3.55.0` (`FTS5` + `R*Tree`)** instant offline POI & address search (`<10 ms` category chips), merged with `RYDNEX LINK` online relay when connected
+- **1-Click `.zst` Regional Packs:** 9 Indonesian regions (`jawa-barat` through `maluku-papua`) with HTTP Range resume, SHA-256 verification, and automatic Wi-Fi updates when not riding
+- **Sherpa-ONNX (Piper)** offline guidance voices + device speech recognizer (e.g. FUTO Voice Input offline) supporting **English & Bahasa Indonesia**
+
+**Phone Link (`RYDNEX LINK v1.12.4`) & Park (`P`)**
+- Companion app for your main phone over encrypted BLE: app notifications with icons, incoming call banners (including WhatsApp), 12-hour rain forecast, TomTom live traffic & road-closure/incident alerts, online search relay, GPX trip sending, recorded ride sync, Find my bike, and Find your phone
+- On **RYDNEX (non-rooted)**, the manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth—tap it to send or clear your parked motorcycle location for *Find my bike* on your main phone (rooted builds hide `P` and record parking automatically via ignition power)
+
+**Ignition Automation (Rooted Builds)**
+- Charger plugged in: wakes screen, enables location, disables airplane mode, and recenters position
+- Charger unplugged: turns screen off, disables location and enables airplane mode after 15 s (Bluetooth turns off immediately if idle or 2 min after disconnect), and optional 48 h auto-shutdown
+- Returns RYDNEX to the foreground on screen-off so the map is always ready
+
+---
+
+## Tested Devices
+
+| Build / App | Tested Device |
+| :--- | :--- |
+| **RYDNEX Rooted (`v3.0.1`)** | Asus Zenfone Max Pro M1 (LineageOS) |
+| **RYDNEX Non-Rooted (`v3.0.1`)** | Samsung Galaxy S23 FE |
+| **RYDNEX LINK (`v1.12.4`)** | Samsung Galaxy S23 FE |
+
+---
+
+## APK Selection & Installation
+
+Download the matching ABI (`arm64-v8a` for modern 64-bit phones/head units, `armeabi-v7a` for older 32-bit hardware) from **[Releases](https://github.com/edgarjuvianno/rydnex/releases/latest)**:
+
+| File | Target Device |
+| :--- | :--- |
+| `RYDNEX-v3.0.1-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
+| `rooted-RYDNEX-v3.0.1-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
+| `RYDNEX-LINK-v1.12.4-<abi>.apk` | Your **main phone** (Android 12+, `minSdk 31`) |
+
+1. Install the chosen `RYDNEX` APK on your head unit / spare phone and set **RYDNEX** as the default Home app (launcher).
+2. In **Settings → Maps**, download your regional offline map packs (`.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst`), and in **Settings → Voice**, download a Piper TTS voice.
+3. On your main phone, install `RYDNEX-LINK-v1.12.4-<abi>.apk` and pair over Bluetooth (see the [User Guide](docs/USER_GUIDE.md)).
+
+### Google Play Protect First-Install Notice
+
+On some devices/regions, Android's **Enhanced Fraud Protection** may show a warning on **first-time sideloads** from Browser, Files, or Chat apps:
+
+> *"Google Play Protect — App blocked to protect your device — This app can request access to sensitive data..."*
+
+This happens because `RYDNEX` (for Music Controls) and `RYDNEX LINK` (for forwarding notifications to your head unit) declare `NotificationListenerService`. **In-place app updates are not blocked.** To complete a first-time install safely:
+
+- **Option A (On-device):** Open **Google Play Store** → tap your **Profile icon** → **Play Protect** → **⚙️ (Settings)** → temporarily turn **OFF** *"Scan apps with Play Protect"* → install the APK → **immediately turn Play Protect back ON** (Play Protect's daily scans remain clean).
+- **Option B (ADB):** Install via USB/Wi-Fi ADB: `adb install -r <apk-filename>.apk`.
+- **Android 13+ Notification Access Tip:** If Android restricts Notification Access for sideloaded apps, open **App info** (`RYDNEX` or `RYDNEX LINK`) → tap **⋮** (top-right) → **Allow restricted settings**.
+
+---
+
+## Free, Not for Sale
+
+RYDNEX is free and open source. Please don't sell it, bundle it with phones or head units you sell, or charge people to install it. If you paid for RYDNEX, you were overcharged—ask for a refund and get it here instead.
+
+Official builds come only from this repository's **[Releases](https://github.com/edgarjuvianno/rydnex/releases)** and are signed with the official RYDNEX release key:
+
+```text
+SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D
+```
+
+Only official builds receive in-app updates via **Settings → About → Check again**. If you see RYDNEX being sold, please [open an issue](https://github.com/edgarjuvianno/rydnex/issues).
+
+---
+
+## Custom Splash
+
+Show your own picture when RYDNEX starts or when the screen turns on:
+
+1. Open **Settings → Display**.
+2. Under **Splash**, tap the **Light** or **Dark** image slot and pick a photo (if you pick only one, it is used for both themes).
+3. Tap **Preview** to check it, or **Use default** to restore the RYDNEX artwork.
+
+Photos are center-cropped to fill the landscape cockpit, with the loading bar along the lower right. **Falling petals** adds drifting red petals on top. Custom images survive app updates.
+
+---
+
+## Architecture (4 Gradle Modules)
 
 ```text
 rydnex/
-├── app/                 # Head Unit Launcher & Cockpit UI (id.moto.nav, flavors: rooted / noroot)
-├── nav-engine/          # MapLibre, Valhalla JNI, Ferrostar Core, SQLite FTS5/R-Tree, Zstd Pack Manager
-├── motolink/            # Phone Companion App (id.moto.link, Android 12+ minSdk 31)
-├── motolink-protocol/   # Shared BLE Binary Protocol
+├── app/                  # Head Unit Launcher & Cockpit UI (id.moto.nav, flavors: rooted / noroot)
+├── nav-engine/           # MapLibre, Valhalla JNI, Ferrostar Core, SQLite FTS5/R-Tree, Zstd Pack Manager
+├── motolink/             # Phone Companion App (id.moto.link, Android 12+ minSdk 31)
+├── motolink-protocol/    # Shared BLE Binary Protocol
 └── tools/
-    ├── map-packer/      # Docker/Python pipeline for 9 Indonesian regional offline map packs
-    ├── valhalla-android/# Dual-ABI Boost 1.86 + Protobuf 25.4 dependency builder for libvalhalla_jni.so
+    ├── map-packer/       # Docker/Python pipeline for 9 Indonesian regional offline map packs
+    ├── valhalla-android/ # Dual-ABI Boost 1.86 + Protobuf 25.4 dependency builder for libvalhalla_jni.so
     └── generate_glyphs.py # Offline FreeType SDF glyph PBF generator
 ```
-
-### Core FOSS Engine Stack (Zero Organic Maps, Zero GMS)
 
 | Layer | Technology | Key Capabilities |
 | :--- | :--- | :--- |
@@ -43,16 +135,16 @@ rydnex/
 | **Turn-by-Turn** | **Ferrostar Core `0.58.0`** (`com.stadiamaps.ferrostar:core`) | Kotlin shim (`FerrostarEngine` + `FerrostarNavigationBridge`), 35 m heading-aware offline reroute, `SpeedLimitLookup`, `SharpBendScanner` (`100–320 m`, `>55°`), `CameraDirector` + 60 FPS `LinearInterpolator` puck |
 | **Offline Search** | **SQLite 3.55.0** (`FTS5` + `R*Tree`) | Embedded in `libvalhalla_jni.so` (`poi_sqlite_jni.cpp`, `mmap_size=64MB`); `<10 ms` category chips (`poi_rtree`) + prefix BM25+distance (`poi_fts`) + `SearchMerger` (`MotoOnlineRelay`, `<40 m` & `MotoNameMatcher` dedup) |
 | **Map Packs** | **Streaming Zstd (`.zst`)** | 1-click 9 Indonesian regional packs (`IslandPackManager` + `AtomicPackInstaller`), 64 KB streaming buffers, HTTP Range resume, SHA-256 verification, `nativeClose()` mmap guard |
-| **Voice & ASR** | **Sherpa-ONNX `v1.13.8`** + **Whisper** | Dual-ABI Piper TTS (`libonnxruntime.so` + `libsherpa-onnx-jni.so`) & offline voice commands |
+| **Voice & ASR** | **Sherpa-ONNX `v1.13.8`** + device ASR | Dual-ABI Piper TTS (`libonnxruntime.so` + `libsherpa-onnx-jni.so`) & offline voice commands (EN / ID) |
 | **Companion Relay** | **RYDNEX LINK** (`id.moto.link`) | BLE relay for TomTom live traffic/incidents (`TrafficLayerRenderer`), online search, weather, media, and notifications |
 
 ---
 
-## 2. Building Native Dependencies & Release APKs
+## Building from Source (`v3.0.1`)
 
 ### Prerequisites
 - JDK 17, Android SDK (`compileSdk 36`, `minSdk 25`, `targetSdk 36`), NDK `29.0.14206865`, CMake `3.22.1`
-- `curl`, `tar`, `cmake`, `ninja` (for native Valhalla dependencies)
+- `curl`, `tar`, `cmake`, `ninja`
 
 ### Step 1: Build Dual-ABI Valhalla Dependencies (Once)
 ```bash
@@ -68,31 +160,23 @@ This prepares Boost `1.86.0` flattened headers, host `protoc 25.4`, and Android 
 
 **Output APKs:**
 - **Head Unit (Rooted):**
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.0-arm64-v8a.apk`
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.0-armeabi-v7a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.1-arm64-v8a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.1-armeabi-v7a.apk`
 - **Head Unit (No-Root):**
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.0-arm64-v8a.apk`
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.0-armeabi-v7a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.1-arm64-v8a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.1-armeabi-v7a.apk`
 - **Phone Companion:**
   - `motolink/build/outputs/apk/release/RYDNEX-LINK-v1.12.4-arm64-v8a.apk`
   - `motolink/build/outputs/apk/release/RYDNEX-LINK-v1.12.4-armeabi-v7a.apk`
 
-Each RYDNEX APK bundles its single-ABI native libraries (`libvalhalla_jni.so`, `libmaplibre.so`, `libferrostar.so`, `libjnidispatch.so`, `libsherpa-onnx-jni.so`, `libonnxruntime.so`); each RYDNEX LINK APK bundles `libmaplibre.so`.
-
 ---
 
-## 3. Offline Map Pack Pipeline (`tools/map-packer/`)
+## Offline Map Pack Pipeline (`tools/map-packer/`)
 
-For full step-by-step instructions (including full Indonesia builds, `.zst` compression, `make_manifest.py`, GitHub Releases `maps-latest` publishing, and `world-base.pmtiles` / SDF glyph regeneration), see **[tools/map-packer/README.md](tools/map-packer/README.md)**.
+For full step-by-step instructions (including full Indonesia builds, `.zst` compression, `make_manifest.py`, GitHub Releases `maps-latest` rolling updates, and `world-base.pmtiles` / SDF glyph regeneration), see **[tools/map-packer/README.md](tools/map-packer/README.md)**.
 
-Packs are built once from an OSM `.osm.pbf` extract and split cleanly across **9 Indonesian regions** (`regions.json`: `jawa-barat`, `jawa-tengah`, `jawa-timur`, `bali-nusa`, `sumatera-selatan`, `sumatera-utara`, `kalimantan`, `sulawesi`, `maluku-papua`) so cross-border roads and ferries are never severed.
+Packs are built once from an OSM `.osm.pbf` extract and split cleanly across **9 Indonesian regions** (`regions.json`: `jawa-barat`, `jawa-tengah`, `jawa-timur`, `bali-nusa`, `sumatera-selatan`, `sumatera-utara`, `kalimantan`, `sulawesi`, `maluku-papua`) so cross-border roads and ferries are never severed:
 
-Requires `docker`, `python3`, and `sqlite3`:
 ```bash
 bash tools/map-packer/build_pack.sh work/java-latest.osm.pbf jawa-barat,jawa-tengah,jawa-timur
 ```
-
-1. **Vector Tiles (`<region>.pmtiles`):** Planetiler full build cut per region via `go-pmtiles extract`.
-2. **Valhalla Tiles (`<region>.valhalla.tar`):** Single motorcycle-only `valhalla_build_tiles` run split by `.gph` bbox subsets (all level-0 tiles included in every pack).
-3. **POI & Address Index (`<region>.poi.db`):** Extracted via `extract_poi_fts.py` (`SQLite FTS5` + `R*Tree`) and split per region.
-4. **World Basemap & Manifest:** `build_world_base.sh` generates `world-base.pmtiles` (zoom `0–8`), and `make_manifest.py` produces `.zst` compressed archives with `SHA-256` checksums and `latest.json`.

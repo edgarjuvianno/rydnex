@@ -1,0 +1,123 @@
+# RYDNEX User Guide (`v3.0.1` & RYDNEX LINK `v1.12.4`)
+
+[Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
+
+**RYDNEX** (`id.moto.nav`) is an offline-first motorcycle cockpit launcher (`823×387dp` landscape) powered by a 100% FOSS standalone stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**). Pair it with **RYDNEX LINK** (`id.moto.link`) on your main phone over encrypted Bluetooth (BLE) for notifications, calls, live weather, TomTom traffic/incidents, GPX trip sending, and *Find my bike*.
+
+---
+
+## 1. Tested Devices & Choosing the Right APK
+
+| Build / App | Tested Device | When to Use |
+| :--- | :--- | :--- |
+| **`RYDNEX-v3.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
+| **`rooted-RYDNEX-v3.0.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
+| **`RYDNEX-LINK-v1.12.4-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 12+, `minSdk 31`) |
+
+- Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
+- All official APKs are signed with the RYDNEX release key (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
+
+---
+
+## 2. First-Time Installation & Google Play Protect Notice
+
+### Google Play Protect "Sensitive Data" Notice
+On first-time sideloads from a browser, file manager, or chat app, Android's regional **Enhanced Fraud Protection** may display:
+
+> *"Google Play Protect — App blocked to protect your device — This app can request access to sensitive data..."*
+
+**Why this appears:** `RYDNEX` (for Music Controls) and `RYDNEX LINK` (for forwarding phone notifications to your head unit) declare `NotificationListenerService`. **In-place updates are not blocked.**
+
+**How to install cleanly:**
+1. **Method A (On-device):** Open **Google Play Store** → tap your **Profile icon** → **Play Protect** → **⚙️ (Settings)** → temporarily turn **OFF** *"Scan apps with Play Protect"* → install the APK → **immediately turn Play Protect back ON** (daily Play Protect scans remain clean).
+2. **Method B (ADB):** Install from a computer via `adb install -r <apk-filename>.apk`.
+3. **Android 13+ Notification Access:** If Android restricts Notification Access when enabling Music Controls or Notification Relay, open **Settings → Apps → RYDNEX (or RYDNEX LINK) → ⋮ (top-right) → Allow restricted settings**.
+
+### Initial Setup on the Head Unit
+1. Set **RYDNEX** as your default Home app (launcher).
+2. Open **Apps (grid) → Settings → Setup** and grant Location (Always), Microphone (for voice commands), and Notification access (for Music Controls).
+3. Open **Settings → Maps** and tap **Download** on the Indonesian regions you ride in (1-click `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` download with resume support).
+4. Open **Settings → Voice** and download an offline Piper voice for turn-by-turn guidance.
+
+---
+
+## 3. Option C Full-Map HUD & Controls
+
+RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
+
+- **Top `1-Capsule` Bar:** Tap **Search places or addresses** to search offline (`SQLite FTS5` + `R*Tree`) or online via `RYDNEX LINK`, or tap **⛽ Fuel** for instant nearest gas stations (`<10 ms`).
+- **Seamless 3-State Location Puck (bottom-right of map):**
+  1. **Follow** (centered blue dot)
+  2. **Compass / Heading-Up** (rotates map to your riding direction)
+  3. **Free Pan** (drag the map freely; tap **`➤ Re-centre`** to snap back)
+- **Floating Left Pods:**
+  - **Telemetry & Weather Card:** Speed (`KM/H`), compass heading, altitude, GPS accuracy (`±m`), and current weather/rain alert.
+  - **Music & Notifications Card:** Media playback controls and incoming phone notifications/calls from `RYDNEX LINK`.
+  - **Clock & Battery Pod:** Time, date, head-unit battery, phone battery, and cellular signal from `RYDNEX LINK`.
+- **Floating Right Dock:**
+  - **Bluetooth / Files / Settings** quick icons (top)
+  - **`🎤 Mic`:** Trigger offline voice commands
+  - **`P` (Park) — Non-Rooted Only:** Manually mark or clear your parked bike location (*see Section 4*)
+  - **`Apps` Grid:** Open Trips, Maintenance, Bookmarks, Trip Planner, Settings, and up to **6 favourite apps**
+
+---
+
+## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
+
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.0.1-*.apk`):**
+  The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.0.1-*.apk`):**
+  The `P` button is hidden; RYDNEX automatically records your parking spot when ignition/charger power is cut.
+
+---
+
+## 5. Offline Motorcycle Routing, 3D Navigation & Voice
+
+### Planning a Route
+1. Tap the search bar, tap a category chip (`Fuel`, `Food`, `Parking`, `ATM`, `Repair`, `Mosque`, `Toilet`), or long-press any point on the map.
+2. In the route panel, choose a motorcycle preset (**no tolls** by default):
+   - **Fast** — prioritizes main roads and speed
+   - **Touring** — prefers scenic backroads over highways
+   - **ADV** — includes unpaved trails and adventure routes
+3. Valhalla calculates up to **3 route options** (primary + 2 alternates) completely offline. Tap any alternate route line on the map or its card in the left panel to switch instantly, then tap **Start**.
+
+### Active 3D Navigation
+- **Ferrostar Core** drives turn-by-turn guidance with 3D perspective, speed limit warnings, sharp-bend lookahead alerts (`100–320 m`, `>55°`), and automatic **35 m heading-aware offline rerouting** if you take a detour.
+- **Left Pod:** Displays next maneuver, distance, ETA, and **`[＋ Stop | Mute | ✕]`** controls.
+- **GPX Import:** Import `.gpx` routes/tracks from Kurviger, Calimoto, or `RYDNEX LINK`; Valhalla `trace_route` map-matches the track into clean turn-by-turn instructions.
+
+### Voice Commands (English & Bahasa Indonesia)
+Tap **`🎤 Mic`** (or double-tap your helmet intercom) using an offline device speech recognizer such as **FUTO Voice Input**:
+- *"Navigate to Garut"*, *"Take me home"*, *"Find a gas station"*
+- *"Navigasi ke Bandung"*, *"Cari pom bensin"*, *"Bawa saya pulang"*
+- *"Next song"*, *"Pause music"*, *"Open Musicolet"*
+
+---
+
+## 6. Display, `Light map` & Custom Splash
+
+Open **Settings → Display**:
+- **Theme (`Auto` / `Light` / `Dark`):** `Auto` follows your light sensor or NOAA sunrise/sunset calculation (`SolarCalculator`).
+- **`Light map`:** Keeps clean 2D building footprints without 3D extrusion to reduce GPU load and keep your device cool in direct sunlight.
+- **Custom Splash:** Pick custom Light/Dark photos (e.g. your motorcycle) and toggle **Falling petals**. Images survive app updates.
+
+---
+
+## 7. Connecting Your Main Phone (`RYDNEX LINK v1.12.4`)
+
+1. Install `RYDNEX-LINK-v1.12.4-<abi>.apk` on your main phone (Android 12+).
+2. Open `RYDNEX LINK`, grant Bluetooth/Nearby Devices, and pair with your head unit.
+3. Toggle only the features you want:
+   - **Notifications & Calls:** App icons, message previews, and incoming/WhatsApp call banners
+   - **Weather & TomTom Traffic:** 12-hour rain forecast plus live traffic flow & road-closure/incident alerts rendered on the head unit map
+   - **Online Search Relay:** Supplements offline `FTS5` results when your phone has data
+   - **Send Trip / Pull Rides:** Share places from Google Maps or send `.gpx` routes to the bike; pull recorded rides back to your phone
+   - **Find My Bike / Find Phone:** Navigate back to your parked motorcycle on foot, or ring your phone from the cockpit
+
+---
+
+## 8. Offline Maps, Storage & Updates
+
+- **Maps (`Settings → Maps`):** Download, update, or remove any of the 9 Indonesian regional packs. When Wi-Fi is connected and you are not riding, RYDNEX can auto-update changed regions safely in the background.
+- **Storage (`Settings → Storage`):** Inspect space used by Maps, Voices, Trips & logs, Temp cache, and Backup, with 1-tap `Clear cache`, `Clear log`, and `Clear backup`.
+- **App Updates (`Settings → About → Check again`):** Checks GitHub Releases for newer official `v3.0.x` builds. Rooted builds install silently; non-rooted builds open Android's package installer.
