@@ -7,7 +7,9 @@
 #                            protoc version must exactly match the Android libprotobuf)
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${ANDROID_NDK_HOME:=$HOME/Library/Android/sdk/ndk/29.0.14206865}"
+SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+: "${ANDROID_NDK_HOME:=$SDK_ROOT/ndk/29.0.14206865}"
+JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 DEPS="$(pwd)/deps"
 BOOST_VER=1.86.0
 PROTOBUF_VER=25.4
@@ -41,9 +43,14 @@ fi
 
 # Local patch: Abseil's generated copts leak x86 -msse4.1/-maes into arm64 builds
 # (host Apple Silicon + Android clang both reject them). HW-AES random is optional.
-perl -pi -e 's/^\s*"-(msse4\.1|maes)"\s*$//' protobuf-src/third_party/abseil-cpp/absl/copts/GENERATED_AbseilCopts.cmake
+if [ -d protobuf-src ]; then
+  perl -pi -e 's/^\s*"-(msse4\.1|maes)"\s*$//' protobuf-src/third_party/abseil-cpp/absl/copts/GENERATED_AbseilCopts.cmake
+fi
 
-CMAKE="$(ls -d "$HOME/Library/Android/sdk/cmake/"*/bin/cmake | head -1)"
+CMAKE="$(ls -d "$SDK_ROOT/cmake/"*/bin/cmake 2>/dev/null | sort -V | tail -1 || true)"
+if [ -z "$CMAKE" ]; then
+  CMAKE="$(command -v cmake)"
+fi
 TOOLCHAIN="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
 
 if [ ! -x "$DEPS/protoc-host/bin/protoc" ]; then
@@ -51,8 +58,8 @@ if [ ! -x "$DEPS/protoc-host/bin/protoc" ]; then
   "$CMAKE" -S protobuf-src -B pb-host -DCMAKE_BUILD_TYPE=Release \
     -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_CONFORMANCE=OFF -DABSL_RANDOM_HWAES=OFF \
     -DCMAKE_INSTALL_PREFIX="$DEPS/protoc-host"
-  cmake --build pb-host -j8
-  cmake --install pb-host --prefix "$DEPS/protoc-host"
+  "$CMAKE" --build pb-host -j"$JOBS"
+  "$CMAKE" --install pb-host --prefix "$DEPS/protoc-host"
 fi
 
 if [ ! -f "$DEPS/protobuf-arm64/lib/libprotobuf.a" ]; then
@@ -62,8 +69,8 @@ if [ ! -f "$DEPS/protobuf-arm64/lib/libprotobuf.a" ]; then
     -DCMAKE_BUILD_TYPE=Release -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_CONFORMANCE=OFF -DABSL_RANDOM_HWAES=OFF \
     -DProtobuf_PROTOC_EXECUTABLE="$DEPS/protoc-host/bin/protoc" \
     -DCMAKE_INSTALL_PREFIX="$DEPS/protobuf-arm64"
-  cmake --build pb-android -j8
-  cmake --install pb-android --prefix "$DEPS/protobuf-arm64"
+  "$CMAKE" --build pb-android -j"$JOBS"
+  "$CMAKE" --install pb-android --prefix "$DEPS/protobuf-arm64"
 fi
 if [ ! -f "$DEPS/protobuf-armeabi-v7a/lib/libprotobuf.a" ]; then
   echo "== Protobuf Android armeabi-v7a build (same protoc-host $PROTOBUF_VER)"
@@ -75,8 +82,8 @@ if [ ! -f "$DEPS/protobuf-armeabi-v7a/lib/libprotobuf.a" ]; then
     -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_CONFORMANCE=OFF -DABSL_RANDOM_HWAES=OFF \
     -DProtobuf_PROTOC_EXECUTABLE="$DEPS/protoc-host/bin/protoc" \
     -DCMAKE_INSTALL_PREFIX="$DEPS/protobuf-armeabi-v7a"
-  cmake --build pb-android-v7a -j8
-  cmake --install pb-android-v7a --prefix "$DEPS/protobuf-armeabi-v7a"
+  "$CMAKE" --build pb-android-v7a -j"$JOBS"
+  "$CMAKE" --install pb-android-v7a --prefix "$DEPS/protobuf-armeabi-v7a"
 fi
 # Valhalla/CMake resolves protobuf::protoc from the installed Android config; point those
 # cross-built (non-executable on host) binaries at the version-matched host protoc.
@@ -93,3 +100,7 @@ echo "deps done:"
 ls "$DEPS/protobuf-arm64/lib/" | head -5
 ls "$DEPS/protobuf-armeabi-v7a/lib/" | head -5
 ls "$DEPS/boost/boost/version.hpp"
+
+if [ "${CLEAN_WORK:-0}" = "1" ]; then
+  rm -rf "$DEPS/../work"
+fi

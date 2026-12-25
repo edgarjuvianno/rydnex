@@ -2,7 +2,12 @@
 
 <p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
-<p align="center"><a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml/badge.svg" alt="Exodus Privacy Audit (0 Trackers)" /></a></p>
+<p align="center">
+  <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/release-build.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/release-build.yml/badge.svg" alt="SLSA Release Build &amp; Provenance" /></a>
+  <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml/badge.svg" alt="Exodus Privacy Audit (0 Trackers)" /></a>
+  <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/virustotal-scan.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/virustotal-scan.yml/badge.svg" alt="VirusTotal Antivirus Scan" /></a>
+  <a href="https://securityscorecards.dev/viewer/?uri=github.com/edgarjuvianno/rydnex"><img src="https://api.securityscorecards.dev/projects/github.com/edgarjuvianno/rydnex/badge" alt="OpenSSF Scorecard" /></a>
+</p>
 
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
 
@@ -87,7 +92,11 @@ This happens because `RYDNEX` (for Music Controls) and `RYDNEX LINK` (for forwar
 - **Option A (On-device):** Open **Google Play Store** → tap your **Profile icon** → **Play Protect** → **⚙️ (Settings)** → temporarily turn **OFF** *"Scan apps with Play Protect"* → install the APK → **immediately turn Play Protect back ON** (Play Protect's daily scans remain clean).
 - **Option B (ADB):** Install via USB/Wi-Fi ADB: `adb install -r <apk-filename>.apk`.
 - **Android 13+ Notification Access Tip:** If Android restricts Notification Access for sideloaded apps, open **App info** (`RYDNEX` or `RYDNEX LINK`) → tap **⋮** (top-right) → **Allow restricted settings**.
-- **Public Privacy Audit:** Every official GitHub Release APK is automatically scanned in public GitHub Actions using **[Exodus Privacy (`exodus-standalone`)](https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml)** to verify **0 embedded trackers** and matching `SHA-256` checksums.
+- **Public Security & Privacy Audits:** Every official GitHub Release APK is automatically scanned in public GitHub Actions via **[Exodus Privacy (`exodus-standalone`)](https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml)** (**0 embedded trackers**) and **[VirusTotal](https://github.com/edgarjuvianno/rydnex/actions/workflows/virustotal-scan.yml)**, with repository supply-chain checks by **[OpenSSF Scorecard](https://github.com/edgarjuvianno/rydnex/actions/workflows/scorecard.yml)** (see [SECURITY.md](SECURITY.md)).
+- **SLSA Provenance Verification:** Verify any downloaded APK against its GitHub Actions build provenance:
+  ```bash
+  gh attestation verify <apk-filename>.apk -R edgarjuvianno/rydnex
+  ```
 
 ---
 
@@ -149,11 +158,12 @@ rydnex/
 - JDK 17, Android SDK (`compileSdk 36`, `minSdk 25`, `targetSdk 36`), NDK `29.0.14206865`, CMake `3.22.1`
 - `curl`, `tar`, `cmake`, `ninja`
 
-### Step 1: Build Dual-ABI Valhalla Dependencies (Once)
+### Step 1: Fetch Valhalla 3.9.3 & Build Dual-ABI Dependencies (Once)
 ```bash
+bash tools/valhalla-android/fetch_valhalla_src.sh
 bash tools/valhalla-android/build_deps.sh
 ```
-This prepares Boost `1.86.0` flattened headers, host `protoc 25.4`, and Android `libprotobuf` (`arm64-v8a` & `armeabi-v7a`, API 24+, `-D_FILE_OFFSET_BITS=64`) under `tools/valhalla-android/deps/`. Valhalla `3.9.3` sources reside in `nav-engine/src/main/cpp/valhalla-src`.
+This clones Valhalla `3.9.3` (with its 11 runtime submodules) into `nav-engine/src/main/cpp/valhalla-src` and prepares Boost `1.86.0` flattened headers, host `protoc 25.4`, and Android `libprotobuf` (`arm64-v8a` & `armeabi-v7a`, API 24+, `-D_FILE_OFFSET_BITS=64`) under `tools/valhalla-android/deps/`.
 
 ### Step 2: Build All 6 Dual-ABI Release Split APKs
 `splits.abi` is enabled with `universalApk false` for both `:app` and `:motolink`:

@@ -1,0 +1,194 @@
+name: VirusTotal Antivirus Scan
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to scan (leave empty for latest)"
+        required: false
+        default: ""
+      max_malicious:
+        description: "Maximum allowed malicious detections per APK"
+        required: false
+        default: "0"
+
+permissions: {}
+
+jobs:
+  virustotal:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check VT_API_KEY secret
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          if [ -z "$VT_API_KEY" ]; then
+            {
+              echo "## VirusTotal Antivirus Scan — Missing Secret"
+              echo ""
+              echo "\`VT_API_KEY\` is not configured. Add a VirusTotal API key in **Settings → Secrets and variables → Actions → New repository secret** named \`VT_API_KEY\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Resolve release & download APK assets
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ]; then
+            TAG="$EVENT_TAG"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          APK_COUNT=$(gh release view "$TAG" --repo "$REPO" \
+            --json assets -q '[.assets[].name | select(endswith(".apk"))] | length')
+          if [ "${APK_COUNT:-0}" -eq 0 ]; then
+            echo "has_apks=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## VirusTotal Antivirus Scan — \`$TAG\`"
+              echo ""
+              echo "Skipped: release \`$TAG\` contains no \`.apk\` assets."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "has_apks=true" >> "$GITHUB_OUTPUT"
+          mkdir -p /tmp/apks
+          gh release download "$TAG" --repo "$REPO" \
+            -p "*.apk" -p "SHA256SUMS" -D /tmp/apks
+
+          if [ -f /tmp/apks/SHA256SUMS ]; then
+            (cd /tmp/apks && sha256sum -c SHA256SUMS)
+            echo "sha_status=Verified (\`SHA256SUMS\` passed)" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha_status=Not provided in release" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Scan APKs via VirusTotal v3 API & write Step Summary
+        if: steps.download.outputs.has_apks == 'true'
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          RELEASE_TAG: ${{ steps.download.outputs.tag }}
+          SHA_STATUS: ${{ steps.download.outputs.sha_status }}
+          MAX_MALICIOUS: ${{ inputs.max_malicious || '0' }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+
+          api_key = os.environ["VT_API_KEY"]
+          tag = os.environ["RELEASE_TAG"]
+          sha_status = os.environ["SHA_STATUS"]
+          max_mal = int(os.environ.get("MAX_MALICIOUS") or "0")
+          summary_path = os.environ["GITHUB_STEP_SUMMARY"]
+
+          last_req = 0.0
+
+          def pace():
+              global last_req
+              elapsed = time.time() - last_req
+              if last_req > 0 and elapsed < 16.0:
+                  time.sleep(16.0 - elapsed)
+              last_req = time.time()
+
+          def vt_curl(args):
+              pace()
+              cmd = ["curl", "-sS", "-w", "\n%{http_code}", "-H", f"x-apikey: {api_key}"] + args
+              out = subprocess.check_output(cmd, text=True)
+              body, code = out.rsplit("\n", 1)
+              return int(code), (json.loads(body) if body.strip() else {})
+
+          apks = sorted(glob.glob("/tmp/apks/*.apk"))
+          rows = []
+          failed = False
+
+          for apk in apks:
+              name = os.path.basename(apk)
+              size = os.path.getsize(apk)
+              h = hashlib.sha256()
+              with open(apk, "rb") as f:
+                  for chunk in iter(lambda: f.read(1 << 20), b""):
+                      h.update(chunk)
+              sha = h.hexdigest()
+
+              code, data = vt_curl([f"https://www.virustotal.com/api/v3/files/{sha}"])
+              if code == 404:
+                  if size > 32_000_000:
+                      ucode, udata = vt_curl(["https://www.virustotal.com/api/v3/files/upload_url"])
+                      if ucode != 200 or "data" not in udata:
+                          print(f"ERROR: upload_url failed for {name}: {ucode} {udata}", file=sys.stderr)
+                          sys.exit(1)
+                      upload_url = udata["data"]
+                  else:
+                      upload_url = "https://www.virustotal.com/api/v3/files"
+
+                  acode, adata = vt_curl(["-F", f"file=@{apk}", upload_url])
+                  if acode not in (200, 201) or "data" not in adata:
+                      print(f"ERROR: upload failed for {name}: {acode} {adata}", file=sys.stderr)
+                      sys.exit(1)
+                  analysis_id = adata["data"]["id"]
+
+                  for _ in range(24):
+                      time.sleep(25.0)
+                      last_req = time.time()
+                      pcode, pdata = vt_curl([f"https://www.virustotal.com/api/v3/analyses/{analysis_id}"])
+                      status = pdata.get("data", {}).get("attributes", {}).get("status")
+                      if pcode == 200 and status == "completed":
+                          break
+                  else:
+                      print(f"ERROR: analysis timed out for {name}", file=sys.stderr)
+                      sys.exit(1)
+
+                  code, data = vt_curl([f"https://www.virustotal.com/api/v3/files/{sha}"])
+
+              if code != 200:
+                  print(f"ERROR: VT lookup failed for {name}: {code} {data}", file=sys.stderr)
+                  sys.exit(1)
+
+              stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
+              mal = int(stats.get("malicious", 0))
+              susp = int(stats.get("suspicious", 0))
+              total = sum(int(v) for v in stats.values()) if stats else 0
+              if mal > max_mal:
+                  failed = True
+
+              link = f"https://www.virustotal.com/gui/file/{sha}"
+              rows.append(
+                  f"| `{name}` | `{mal} / {total}` | `{susp}` | [{sha[:12]}…]({link}) |"
+              )
+
+          lines = [
+              f"## VirusTotal Antivirus Scan — `{tag}`",
+              "",
+              f"- **SHA-256 Verification:** {sha_status}",
+              f"- **Max Malicious Allowed:** {max_mal}",
+              f"- **Result:** {'FAIL — Threshold exceeded' if failed else 'PASS — Clean across all APKs'}",
+              "",
+              "| APK | Malicious / Total | Suspicious | VirusTotal Report |",
+              "| :--- | :---: | :---: | :--- |",
+              *rows,
+          ]
+          with open(summary_path, "a", encoding="utf-8") as sf:
+              sf.write("\n".join(lines) + "\n")
+
+          if failed:
+              sys.exit(1)
+          PY

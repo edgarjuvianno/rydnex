@@ -10,15 +10,16 @@ on:
         required: false
         default: ""
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   exodus-audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Ensure Android build-tools (dexdump, aapt, apksigner) on PATH
         run: |
@@ -36,7 +37,7 @@ jobs:
           fi
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
         with:
           python-version: "3.11"
 
@@ -51,6 +52,7 @@ jobs:
         id: download
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           INPUT_TAG: ${{ inputs.tag }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_TAG: ${{ github.event.release.tag_name }}
@@ -60,11 +62,11 @@ jobs:
           elif [ -n "$INPUT_TAG" ]; then
             TAG="$INPUT_TAG"
           else
-            TAG=$(gh release view --repo "${{ github.repository }}" --json tagName -q .tagName)
+            TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-          APK_COUNT=$(gh release view "$TAG" --repo "${{ github.repository }}" \
+          APK_COUNT=$(gh release view "$TAG" --repo "$REPO" \
             --json assets -q '[.assets[].name | select(endswith(".apk"))] | length')
           if [ "${APK_COUNT:-0}" -eq 0 ]; then
             echo "has_apks=false" >> "$GITHUB_OUTPUT"
@@ -78,7 +80,7 @@ jobs:
 
           echo "has_apks=true" >> "$GITHUB_OUTPUT"
           mkdir -p /tmp/apks
-          gh release download "$TAG" --repo "${{ github.repository }}" \
+          gh release download "$TAG" --repo "$REPO" \
             -p "*.apk" -p "SHA256SUMS" -D /tmp/apks
 
           if [ -f /tmp/apks/SHA256SUMS ]; then
@@ -209,7 +211,7 @@ jobs:
 
       - name: Upload Exodus JSON reports
         if: steps.download.outputs.has_apks == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
           name: exodus-privacy-reports-${{ steps.download.outputs.tag }}
           path: /tmp/reports/*.json

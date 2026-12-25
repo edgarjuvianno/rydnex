@@ -1,0 +1,200 @@
+name: SLSA Release Build & Provenance
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref or tag to build (leave empty for current branch)"
+        required: false
+        default: ""
+      release_tag:
+        description: "GitHub Release tag to upload to (when upload_to_release is true)"
+        required: false
+        default: "v3.0.1"
+      upload_to_release:
+        description: "Upload built APKs and SHA256SUMS to matching GitHub Release"
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Resolve target ref
+        id: ref
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_REF" ]; then
+            TARGET="$INPUT_REF"
+          else
+            TARGET="$GITHUB_REF_NAME"
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RELEASE_TAG="${INPUT_RELEASE_TAG:-$TARGET}"
+          else
+            RELEASE_TAG="$GITHUB_REF_NAME"
+          fi
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ steps.ref.outputs.target }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Install Android SDK components
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1" >/dev/null
+
+      - name: Cache Valhalla 3.9.3 sources
+        id: cache-valhalla
+        uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: nav-engine/src/main/cpp/valhalla-src
+          key: valhalla-3.9.3-submodules-v1
+
+      - name: Fetch Valhalla 3.9.3 sources
+        if: steps.cache-valhalla.outputs.cache-hit != 'true'
+        run: bash tools/valhalla-android/fetch_valhalla_src.sh
+
+      - name: Cache Valhalla Boost/Protobuf dependencies
+        id: cache-deps
+        uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: tools/valhalla-android/deps
+          key: valhalla-deps-${{ runner.os }}-${{ hashFiles('tools/valhalla-android/build_deps.sh') }}
+
+      - name: Build Valhalla Boost/Protobuf dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        env:
+          CLEAN_WORK: "1"
+        run: bash tools/valhalla-android/build_deps.sh
+
+      - name: Configure release signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_STORE_PASSWORD" ] || [ -z "$RELEASE_KEY_ALIAS" ] || [ -z "$RELEASE_KEY_PASSWORD" ]; then
+            echo "ERROR: Missing release signing secrets (RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD)." >&2
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > /tmp/rydnex-release.jks
+          python3 - <<'PY'
+          import json
+          import os
+
+          lines = [
+              "ext {",
+              f"  spropStoreFile = {json.dumps('/tmp/rydnex-release.jks')}",
+              f"  spropStorePassword = {json.dumps(os.environ['RELEASE_STORE_PASSWORD'])}",
+              f"  spropKeyAlias = {json.dumps(os.environ['RELEASE_KEY_ALIAS'])}",
+              f"  spropKeyPassword = {json.dumps(os.environ['RELEASE_KEY_PASSWORD'])}",
+              "}",
+              "",
+          ]
+          with open("app/secure.properties", "w", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          PY
+
+      - name: Build all 6 dual-ABI release APKs
+        run: ./gradlew :app:assembleRootedRelease :app:assembleNorootRelease :motolink:assembleRelease --console=plain -q
+
+      - name: Stage dist/, verify apksigner SHA-256 & write SHA256SUMS
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/noroot/release/*.apk \
+             app/build/outputs/apk/rooted/release/*.apk \
+             motolink/build/outputs/apk/release/*.apk \
+             dist/
+
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          EXPECTED_SHA="07bc3172299524f9ab95a22451c84ba2951d41fcde7ec3a4a878bf4d0c01ce8d"
+          for apk in dist/*.apk; do
+            CERT_OUT=$("$APKSIGNER" verify --print-certs "$apk")
+            echo "$CERT_OUT" | grep -q "SHA-256 digest: $EXPECTED_SHA" || {
+              echo "ERROR: Unexpected signing certificate on $apk" >&2
+              echo "$CERT_OUT" >&2
+              exit 1
+            }
+          done
+
+          (cd dist && sha256sum *.apk > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Clean up signing secrets
+        if: always()
+        run: rm -f /tmp/rydnex-release.jks app/secure.properties
+
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517141b2 # v2.2.3
+        with:
+          subject-path: 'dist/*.apk'
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: rydnex-release-${{ steps.ref.outputs.target }}
+          path: dist/*
+
+      - name: Write GitHub Step Summary
+        env:
+          TARGET_REF: ${{ steps.ref.outputs.target }}
+          REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "## SLSA Release Build & Provenance — \`$TARGET_REF\`"
+            echo ""
+            echo "### SHA256SUMS"
+            echo '```text'
+            cat dist/SHA256SUMS
+            echo '```'
+            echo ""
+            echo "### Verify Provenance"
+            echo '```bash'
+            echo "gh attestation verify <apk-filename>.apk -R $REPO"
+            echo '```'
+            echo ""
+            echo "Browse attestations: https://github.com/$REPO/attestations"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APKs & SHA256SUMS to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.upload_to_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.ref.outputs.release_tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" --repo "$REPO" --clobber dist/*.apk dist/SHA256SUMS
+          else
+            gh release create "$RELEASE_TAG" --repo "$REPO" --generate-notes dist/*.apk dist/SHA256SUMS
+          fi
