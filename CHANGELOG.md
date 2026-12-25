@@ -1,5 +1,14 @@
 # Changelog
 
+## [RYDNEX LINK 2.0.0 / 2026-12-25]
+### Added
+- **3-Tab Cockpit Redesign (`Bike` · `Rides` · `Settings & Relay`):** Rebuilt `RYDNEX LINK` (`id.moto.link`) with a modern 3-tab cockpit layout, `LinkTheme` (`Auto` / `Light` / `Dark` + sub-1.0 `fontScale` readability guard), and `LinkRadarView` ride list thumbnails.
+- **Notifications Filter & Search:** Added single-row app search and an **`All | On (N)`** toggle filter in `Notifications` to manage forwarded apps cleanly.
+- **Fullscreen 2D Light Map & Parking Notes:** Upgraded `InteractiveMapActivity` to an edge-to-edge fullscreen 2D Light map with a Parking Note preview bar and distinct `Add note`, `Note`, `Note & photo`, and `Photo` vector icons.
+
+### Changed
+- **MapPreview & Traffic Validation:** Hardened `MapPreview` `TextureView` lifecycle handling and validated TomTom `Live traffic` relay updates.
+
 ## [3.0.2 / 2026-12-25]
 ### Added
 - **Cockpit Radar Grid in Trips List (`MotoRouteView`, `MotoTripsActivity`):** Replaced the flat route thumbnail in `Trips` with a zero-MapLibre `64×54dp` Cockpit Radar Grid (`3×3` micro-grid, route glow, ringed start/finish pins, `N/NE/.../LOOP` cardinal badge, recessed `Morning`/`Afternoon`/`Night` pill, and right-aligned telemetry columns).

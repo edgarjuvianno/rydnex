@@ -35,11 +35,13 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
   private boolean mAltitude;
   private Uri mSaved;
   private ChartView mChart;
-  private TextView mChartUnit;
+  private TextView mPeakReadout;
   private TextView mSpeedTab;
   private TextView mAltitudeTab;
   private int[] mSpeedValues;
   private int[] mAltitudeValues;
+  private MapPreview mPreviewMap;
+  private boolean mResumed;
 
   @Override
   protected void onCreate(Bundle savedInstanceState)
@@ -54,16 +56,64 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
   protected void onStart()
   {
     super.onStart();
+    if (mPreviewMap != null)
+      mPreviewMap.onStart();
     mRepo.addListener(this);
     mRepo.open(mId);
     render();
   }
 
   @Override
+  protected void onResume()
+  {
+    super.onResume();
+    mResumed = true;
+    if (mPreviewMap != null)
+      mPreviewMap.onResume();
+  }
+
+  @Override
+  protected void onPause()
+  {
+    mResumed = false;
+    if (mPreviewMap != null)
+      mPreviewMap.onPause();
+    super.onPause();
+  }
+
+  @Override
   protected void onStop()
   {
+    if (mPreviewMap != null)
+      mPreviewMap.onStop();
     super.onStop();
     mRepo.removeListener(this);
+  }
+
+  @Override
+  public void onLowMemory()
+  {
+    super.onLowMemory();
+    if (mPreviewMap != null)
+      mPreviewMap.onLowMemory();
+  }
+
+  @Override
+  protected void onDestroy()
+  {
+    destroyPreviewMap();
+    super.onDestroy();
+  }
+
+  private void destroyPreviewMap()
+  {
+    if (mPreviewMap != null)
+    {
+      mPreviewMap.onPause();
+      mPreviewMap.onStop();
+      mPreviewMap.onDestroy();
+      mPreviewMap = null;
+    }
   }
 
   @Override
@@ -74,9 +124,10 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
 
   private void render()
   {
+    destroyPreviewMap();
     mBody.removeAllViews();
     mChart = null;
-    mChartUnit = null;
+    mPeakReadout = null;
     mSpeedTab = null;
     mAltitudeTab = null;
     mSpeedValues = null;
@@ -134,27 +185,40 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
         line[2 * i + 1] = t.lon[i];
       }
       MapPreview map = new MapPreview(this, new Gpx.Trip("", pts, line, s == null ? 0 : s.meters, 1, 0),
-                                      0xFFE8EEF5, mAccent, mOk, mDark);
+                                      mTheme.subtle, mAccent, mOk, mDark);
+      mPreviewMap = map;
+      if (mResumed)
+      {
+        map.onStart();
+        map.onResume();
+      }
       LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220));
       mlp.topMargin = dp(8);
       mlp.bottomMargin = dp(12);
       mBody.addView(map, mlp);
-      map.setOnClickListener(v -> InteractiveMap.show(this, I18n.t("Ride route"), 0, 0, -1, line, mAccent,
-                                                      mDark));
+      String statsSub = s == null ? ""
+                                  : RidesActivity.km(s.meters) + " · " + RidesActivity.duration(s.movingMs) + " · "
+                                        + Math.round(s.maxKmh) + " km/h";
+      map.setOnClickListener(v -> InteractiveMap.showRide(this, day.format(new Date(startMs)), statsSub, line, mAccent));
     }
     if (s != null)
     {
       LinearLayout r1 = new LinearLayout(this);
-      r1.setPadding(0, 0, 0, 0);
-      r1.addView(tile(I18n.t("Distance"), RidesActivity.km(s.meters)));
-      r1.addView(tile(I18n.t("Moving"), RidesActivity.duration(s.movingMs)));
-      r1.addView(tile(I18n.t("Average"), Math.round(s.avgKmh) + " km/h"));
-      mBody.addView(r1);
+      r1.addView(tile(I18n.t("Distance"), RidesActivity.km(s.meters), mText, 0));
+      r1.addView(tile(I18n.t("Moving"), RidesActivity.duration(s.movingMs), mText, 1));
+      r1.addView(tile(I18n.t("Average"), Math.round(s.avgKmh) + " km/h", mText, 2));
+      LinearLayout.LayoutParams r1Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+      r1Lp.bottomMargin = dp(10);
+      mBody.addView(r1, r1Lp);
       LinearLayout r2 = new LinearLayout(this);
-      r2.addView(tile(I18n.t("Top speed"), Math.round(s.maxKmh) + " km/h"));
-      r2.addView(tile(I18n.t("Climb"), t.ele == null ? "–" : s.climbM + " m"));
-      r2.addView(tile(I18n.t("Max lean"), s.maxLeanDeg < 0 ? "–" : s.maxLeanDeg + "°"));
-      mBody.addView(r2);
+      r2.addView(tile(I18n.t("Top speed"), Math.round(s.maxKmh) + " km/h", mAccent, 0));
+      r2.addView(tile(I18n.t("Climb"), t.ele == null ? "–" : s.climbM + " m", mText, 1));
+      r2.addView(tile(I18n.t("Max lean"), s.maxLeanDeg < 0 ? "–" : s.maxLeanDeg + "°", mText, 2));
+      LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+      r2Lp.bottomMargin = dp(12);
+      mBody.addView(r2, r2Lp);
     }
     if (t.speedChart.length > 1 || t.altChart.length > 1)
     {
@@ -162,6 +226,7 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
       mAltitudeValues = t.altChart;
       LinearLayout c = card();
       LinearLayout tabs = new LinearLayout(this);
+      tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
       mSpeedTab = pill(I18n.t("Speed"), !mAltitude);
       mSpeedTab.setOnClickListener(v -> showChart(false));
       mAltitudeTab = pill(I18n.t("Altitude"), mAltitude);
@@ -171,12 +236,14 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
       tl.rightMargin = dp(8);
       tabs.addView(mSpeedTab, tl);
       tabs.addView(mAltitudeTab);
+      mPeakReadout = text(peakLabel(mAltitude, mAltitude ? mAltitudeValues : mSpeedValues), 13, true, mAccent);
+      mPeakReadout.setGravity(android.view.Gravity.END);
+      tabs.addView(mPeakReadout, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
       c.addView(tabs);
-      mChartUnit = text(mAltitude ? "m" : "km/h", 12, false, mDim);
-      mChartUnit.setPadding(dp(4), dp(8), 0, 0);
-      c.addView(mChartUnit);
       mChart = new ChartView(mAltitude ? mAltitudeValues : mSpeedValues);
-      c.addView(mChart, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
+      LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130));
+      clp.topMargin = dp(8);
+      c.addView(mChart, clp);
       mBody.addView(c);
     }
     if (s != null && t.size() > 1 && s.meters / (t.size() - 1) >= 90)
@@ -195,7 +262,7 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
         startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(mSaved, "application/gpx+xml")
                           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
     });
-    TextView share = pill(I18n.t("Share"), false);
+    TextView share = pill(I18n.t("Share GPX"), false);
     share.setOnClickListener(v -> {
       if (mSaved == null && !saveGpx(t))
         return;
@@ -205,12 +272,12 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
                                          null));
     });
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    lp.rightMargin = dp(8);
+    lp.rightMargin = dp(12);
     row.addView(save, lp);
     row.addView(share, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                   ViewGroup.LayoutParams.WRAP_CONTENT);
-    rlp.topMargin = dp(8);
+    rlp.topMargin = 0;
     mBody.addView(row, rlp);
   }
 
@@ -219,16 +286,29 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
     if (mAltitude == altitude || mChart == null)
       return;
     mAltitude = altitude;
-    mChart.setValues(altitude ? mAltitudeValues : mSpeedValues);
-    mChartUnit.setText(altitude ? "m" : "km/h");
+    int[] values = altitude ? mAltitudeValues : mSpeedValues;
+    mChart.setValues(values);
+    if (mPeakReadout != null)
+      mPeakReadout.setText(peakLabel(altitude, values));
     styleTab(mSpeedTab, !altitude);
     styleTab(mAltitudeTab, altitude);
+  }
+
+  private static String peakLabel(boolean altitude, int[] values)
+  {
+    if (values == null || values.length == 0)
+      return "";
+    int max = Integer.MIN_VALUE;
+    for (int v : values)
+      if (v > max) max = v;
+    return altitude ? I18n.t("Max ") + max + " m" : I18n.t("Peak ") + max + " km/h";
   }
 
   private void styleTab(TextView tab, boolean active)
   {
     tab.setTextColor(active ? 0xFFFFFFFF : mText);
-    tab.setBackground(rounded(active ? mAccent : mHigh, dp(24)));
+    tab.setBackground(active ? LinkTheme.rounded(mAccent, 0, 0, dp(14))
+                             : LinkTheme.rounded(mHigh, Math.max(1, dp(1)), mStroke, dp(14)));
   }
 
   private boolean saveGpx(Rides.Track t)
@@ -263,16 +343,22 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
     return true;
   }
 
-  private View tile(String label, String value)
+  private View tile(String label, String value, int valueColor, int col)
   {
     LinearLayout c = card();
     c.setPadding(dp(12), dp(10), dp(12), dp(10));
-    c.addView(label(label, mDim));
-    c.addView(text(value, 18, true, mText));
+    TextView lbl = label(label, mDim);
+    lbl.setSingleLine(true);
+    lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    c.addView(lbl);
+    TextView val = text(value, 19, true, valueColor);
+    val.setSingleLine(true);
+    val.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    c.addView(val);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-    lp.leftMargin = dp(4);
-    lp.rightMargin = dp(4);
-    lp.bottomMargin = dp(8);
+    lp.leftMargin = col == 0 ? 0 : dp(10);
+    lp.rightMargin = 0;
+    lp.bottomMargin = 0;
     c.setLayoutParams(lp);
     return c;
   }
@@ -297,25 +383,39 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
     @Override
     protected void onDraw(Canvas canvas)
     {
-      if (mValues.length < 2)
+      if (mValues == null || mValues.length < 2)
         return;
       int min = Integer.MAX_VALUE;
       int max = Integer.MIN_VALUE;
-      for (int v : mValues)
+      int peakIdx = 0;
+      for (int i = 0; i < mValues.length; i++)
       {
+        int v = mValues[i];
         min = Math.min(min, v);
-        max = Math.max(max, v);
+        if (v > max)
+        {
+          max = v;
+          peakIdx = i;
+        }
       }
       if (max == min)
         max = min + 1;
-      float left = dp(52);
-      float w = getWidth() - left;
-      float h = getHeight() - dp(12);
+      float left = dp(48);
+      float rightPad = dp(8);
+      float w = getWidth() - left - rightPad;
+      float h = getHeight() - dp(16);
       Path p = new Path();
+      float peakX = left;
+      float peakY = dp(8);
       for (int i = 0; i < mValues.length; i++)
       {
         float x = left + w * i / (mValues.length - 1);
-        float y = dp(6) + h * (1 - (mValues[i] - min) / (float) (max - min));
+        float y = dp(8) + h * (1 - (mValues[i] - min) / (float) (max - min));
+        if (i == peakIdx)
+        {
+          peakX = x;
+          peakY = y;
+        }
         if (i == 0)
           p.moveTo(x, y);
         else
@@ -326,14 +426,20 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
       mPaint.setColor(mAccent);
       mPaint.setStrokeJoin(Paint.Join.ROUND);
       canvas.drawPath(p, mPaint);
+
       mPaint.setStyle(Paint.Style.FILL);
+      mPaint.setColor(0xFFFFFFFF);
+      canvas.drawCircle(peakX, peakY, dp(5), mPaint);
+      mPaint.setColor(mAccent);
+      canvas.drawCircle(peakX, peakY, dp(3), mPaint);
+
       mPaint.setColor(mDim);
       mPaint.setTextSize(dp(11));
       canvas.drawText(String.valueOf(max), 0, dp(14), mPaint);
       canvas.drawText(String.valueOf(min), 0, getHeight() - dp(4), mPaint);
       mPaint.setStrokeWidth(dp(1));
-      mPaint.setColor(mHigh);
-      canvas.drawLine(left, getHeight() - dp(6), getWidth(), getHeight() - dp(6), mPaint);
+      mPaint.setColor(mStroke);
+      canvas.drawLine(left, getHeight() - dp(8), getWidth() - rightPad, getHeight() - dp(8), mPaint);
     }
   }
 }

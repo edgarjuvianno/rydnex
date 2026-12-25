@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.0.2` & RYDNEX LINK `v1.12.4`)
+# RYDNEX User Guide (`v3.0.2` & RYDNEX LINK `v2.0.0`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **`RYDNEX-v3.0.2-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
 | **`rooted-RYDNEX-v3.0.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
-| **`RYDNEX-LINK-v1.12.4-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 12+, `minSdk 31`) |
+| **`RYDNEX-LINK-v2.0.0-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 12+, `minSdk 31`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
 - All official APKs are signed with the RYDNEX release key (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
@@ -157,21 +157,26 @@ Open **Settings → Display**:
 
 ---
 
-## 8. Connecting Your Main Phone (`RYDNEX LINK v1.12.4`)
+## 8. Connecting Your Main Phone (`RYDNEX LINK v2.0.0`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_send_trip.jpg" width="29%" alt="RYDNEX LINK Send Trip" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.0 — Bike Tab" />
+</p>
+<p align="center">
+  <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Fullscreen 2D Light Map" />
+  <img src="screenshots/link_rides.jpg" width="23%" alt="RYDNEX LINK — Rides Radar List" />
+  <img src="screenshots/link_notifications.jpg" width="23%" alt="RYDNEX LINK — Notifications" />
+  <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Settings &amp; Relay" />
 </p>
 
-1. Install `RYDNEX-LINK-v1.12.4-<abi>.apk` on your main phone (Android 12+).
+1. Install `RYDNEX-LINK-v2.0.0-<abi>.apk` on your main phone (Android 12+).
 2. Open `RYDNEX LINK`, grant Bluetooth/Nearby Devices, and pair with your head unit.
-3. Toggle only the features you want:
-   - **Notifications & Calls:** App icons, message previews, and incoming/WhatsApp call banners
+3. Navigate the 3-tab layout (**Bike**, **Rides**, and **Settings & Relay**) and toggle only the features you want:
+   - **Notifications & Calls:** Single-row app search with **`All | On (N)`** filter, app icons, message previews, and incoming/WhatsApp call banners
    - **Weather & TomTom Traffic:** 12-hour rain forecast plus live traffic flow & road-closure/incident alerts rendered on the head unit map
-   - **Online Search Relay:** Supplements offline `FTS5` results when your phone has data
-   - **Send Trip / Pull Rides:** Share places from Google Maps or send `.gpx` routes to the bike; pull recorded rides back to your phone
-   - **Find My Bike / Find Phone:** Navigate back to your parked motorcycle on foot, or ring your phone from the cockpit
+   - **Send Trip / Pull Rides:** Share places from Google Maps or send `.gpx` routes to the bike; pull recorded rides back to your phone with Cockpit Radar Grid thumbnails
+   - **Fullscreen Parked-Bike Map & Find Phone:** Open the edge-to-edge 2D Light map to inspect or walk back to your parked motorcycle with optional notes & photos, or ring your phone from the cockpit
 
 ---
 

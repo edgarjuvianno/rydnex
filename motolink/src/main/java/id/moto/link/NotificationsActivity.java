@@ -5,14 +5,12 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.content.res.ColorStateList;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -37,15 +35,20 @@ import java.util.Map;
 public final class NotificationsActivity extends Activity
 {
   private NotifPrefs mPrefs;
-  private int mCard, mHigh, mText, mDim, mAccent;
+  private LinkTheme mTheme;
+  private String mThemeMode;
   private LinearLayout mList;
+  private TextView mSubtitle;
+  private TextView mChipAll;
+  private TextView mChipOn;
   /// Installed apps once loaded, switched-on ones first; null while loading.
   private List<App> mApps;
   private String mQuery = "";
+  private boolean mFilterOnOnly;
 
   private int dp(int v)
   {
-    return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    return LinkTheme.dp(this, v);
   }
 
   @Override
@@ -54,15 +57,12 @@ public final class NotificationsActivity extends Activity
     super.onCreate(savedInstanceState);
     I18n.init(this);
     mPrefs = new NotifPrefs(this);
-    boolean dark = getResources().getConfiguration().isNightModeActive();
-    mCard = dark ? 0xFF151A21 : 0xFFFFFFFF;
-    mHigh = dark ? 0xFF1F252D : 0xFFDDE2E8;
-    mText = dark ? 0xFFF2F4F7 : 0xFF0B0D10;
-    mDim = dark ? 0xFFB4BCC8 : 0xFF4A515B;
-    mAccent = dark ? 0xFFF01826 : 0xFFD8101C;
+    mThemeMode = LinkTheme.getMode(this);
+    mTheme = LinkTheme.of(this);
+    mTheme.applyWindow(this);
 
     ScrollView scroll = new ScrollView(this);
-    scroll.setBackgroundColor(dark ? 0xFF12161B : 0xFFEFF2F5);
+    scroll.setBackgroundColor(mTheme.bg);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(16), dp(8), dp(16), dp(24));
@@ -78,16 +78,22 @@ public final class NotificationsActivity extends Activity
     LinearLayout top = new LinearLayout(this);
     top.setOrientation(LinearLayout.HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    top.setPadding(dp(2), dp(8), 0, dp(10));
-    TextView back = text(I18n.t("Back"), 14, true, mText);
-    back.setPadding(dp(16), dp(8), dp(16), dp(8));
-    back.setBackground(rounded(mHigh, dp(20)));
-    back.setOnClickListener(v -> finish());
-    top.addView(back);
-    TextView title = text(I18n.t("Notifications"), 26, true, mText);
+    top.setPadding(dp(2), dp(8), 0, dp(12));
+    ImageView back = mTheme.backButton(this, () -> LinkTheme.navigateBack(this));
+    top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
+    LinearLayout titles = new LinearLayout(this);
+    titles.setOrientation(LinearLayout.VERTICAL);
+    titles.setPadding(dp(12), 0, 0, 0);
+    TextView title = text(I18n.t("Notifications"), 26, true, mTheme.text);
     title.setTypeface(Fonts.condensedBold(this));
-    title.setPadding(dp(12), 0, 0, 0);
-    top.addView(title);
+    title.setSingleLine(true);
+    title.setEllipsize(TextUtils.TruncateAt.END);
+    titles.addView(title);
+    mSubtitle = text("", 14, false, mTheme.dim);
+    mSubtitle.setSingleLine(true);
+    mSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+    titles.addView(mSubtitle);
+    top.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     root.addView(top);
 
     LinearLayout options = card();
@@ -97,23 +103,32 @@ public final class NotificationsActivity extends Activity
                      mPrefs.skipSilent(), mPrefs::setSkipSilent));
     root.addView(options);
 
-    TextView apps = text(I18n.t("Apps"), 12, true, mAccent);
-    apps.setAllCaps(true);
-    apps.setLetterSpacing(0.08f);
-    apps.setPadding(dp(4), dp(12), 0, dp(4));
-    root.addView(apps);
-    TextView hint = text(I18n.t("Only apps switched on are sent, calls included. Calls from the Phone app always come through."),
-                         13, false, mDim);
-    hint.setPadding(dp(4), 0, dp(4), dp(8));
-    root.addView(hint);
+    // Single horizontal row: [Search box (weight 1f)] [All] [On (N)]
+    LinearLayout filterRow = new LinearLayout(this);
+    filterRow.setOrientation(LinearLayout.HORIZONTAL);
+    filterRow.setGravity(Gravity.CENTER_VERTICAL);
+
+    LinearLayout searchBox = new LinearLayout(this);
+    searchBox.setOrientation(LinearLayout.HORIZONTAL);
+    searchBox.setGravity(Gravity.CENTER_VERTICAL);
+    searchBox.setMinimumHeight(dp(46));
+    searchBox.setPadding(dp(12), 0, dp(12), 0);
+    searchBox.setBackground(LinkTheme.rounded(mTheme.card, Math.max(1, dp(1)), mTheme.stroke, dp(12)));
+
+    ImageView searchIcon = new ImageView(this);
+    searchIcon.setImageDrawable(new SearchIconDrawable(this, mTheme.dim));
+    LinearLayout.LayoutParams siLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+    siLp.rightMargin = dp(8);
+    searchBox.addView(searchIcon, siLp);
+
     EditText search = new EditText(this);
-    search.setHint(I18n.t("Search apps"));
+    search.setHint(I18n.t("Search installed apps…"));
     search.setSingleLine(true);
-    search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-    search.setTextColor(mText);
-    search.setHintTextColor(mDim);
-    search.setPadding(dp(16), dp(12), dp(16), dp(12));
-    search.setBackground(rounded(mCard, dp(18)));
+    LinkTheme.setTextSize(search, 16);
+    search.setTextColor(mTheme.text);
+    search.setHintTextColor(mTheme.dim);
+    search.setBackground(null);
+    search.setPadding(0, dp(8), 0, dp(8));
     search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
     search.addTextChangedListener(new TextWatcher() {
       @Override
@@ -129,23 +144,109 @@ public final class NotificationsActivity extends Activity
         showApps();
       }
     });
-    LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                                                                       ViewGroup.LayoutParams.WRAP_CONTENT);
-    searchLp.bottomMargin = dp(8);
-    root.addView(search, searchLp);
+    searchBox.addView(search, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    filterRow.addView(searchBox, new LinearLayout.LayoutParams(0, dp(46), 1f));
+
+    mChipAll = chip(I18n.t("All"), true, v -> {
+      if (mFilterOnOnly)
+      {
+        mFilterOnOnly = false;
+        updateCounts();
+        showApps();
+      }
+    });
+    mChipOn = chip(I18n.t("On") + " (0)", false, v -> {
+      if (!mFilterOnOnly)
+      {
+        mFilterOnOnly = true;
+        updateCounts();
+        showApps();
+      }
+    });
+    LinearLayout.LayoutParams allLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+    allLp.leftMargin = dp(8);
+    filterRow.addView(mChipAll, allLp);
+    LinearLayout.LayoutParams onLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+    onLp.leftMargin = dp(8);
+    filterRow.addView(mChipOn, onLp);
+
+    LinearLayout.LayoutParams frLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                   ViewGroup.LayoutParams.WRAP_CONTENT);
+    frLp.bottomMargin = dp(12);
+    root.addView(filterRow, frLp);
+
     mList = card();
-    mList.addView(text(I18n.t("Loading apps…"), 14, false, mDim));
+    mList.addView(text(I18n.t("Loading apps…"), 14, false, mTheme.dim));
     root.addView(mList);
+    updateCounts();
+
     // Labels and icons of every installed app take a moment; keep the screen responsive meanwhile.
     new Thread(() -> {
       List<App> found = installedApps();
       runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed())
+          return;
         mApps = found;
+        updateCounts();
         showApps();
       });
     }, "apps").start();
 
     setContentView(scroll);
+  }
+
+  @Override
+  protected void onResume()
+  {
+    super.onResume();
+    if (mTheme != null && (!LinkTheme.getMode(this).equals(mThemeMode) || LinkTheme.isDark(this) != mTheme.dark))
+      recreate();
+  }
+
+  @Override
+  @SuppressWarnings("deprecation")
+  public void onBackPressed()
+  {
+    LinkTheme.navigateBack(this);
+  }
+
+  private int countAllowed()
+  {
+    if (mApps == null)
+      return 0;
+    int n = 0;
+    for (App app : mApps)
+      if (mPrefs.isAllowed(app.pkg))
+        n++;
+    return n;
+  }
+
+  private void updateCounts()
+  {
+    int on = countAllowed();
+    mSubtitle.setText(on + " " + I18n.t("apps allowed · banking stays off"));
+    mChipOn.setText(I18n.t("On") + " (" + on + ")");
+    styleChip(mChipAll, !mFilterOnOnly);
+    styleChip(mChipOn, mFilterOnOnly);
+  }
+
+  private TextView chip(String label, boolean active, View.OnClickListener onClick)
+  {
+    TextView t = text(label, 13.5f, true, active ? 0xFFFFFFFF : mTheme.text);
+    t.setSingleLine(true);
+    t.setPadding(dp(14), dp(8), dp(14), dp(8));
+    t.setMinHeight(dp(46));
+    t.setGravity(Gravity.CENTER);
+    styleChip(t, active);
+    t.setOnClickListener(onClick);
+    return t;
+  }
+
+  private void styleChip(TextView t, boolean active)
+  {
+    t.setTextColor(active ? 0xFFFFFFFF : mTheme.text);
+    t.setBackground(active ? LinkTheme.rounded(mTheme.accent, 0, 0, dp(12))
+                           : LinkTheme.rounded(mTheme.card, Math.max(1, dp(1)), mTheme.stroke, dp(12)));
   }
 
   private static final class App
@@ -210,15 +311,22 @@ public final class NotificationsActivity extends Activity
     mList.removeAllViews();
     for (App app : mApps)
     {
+      boolean allowed = mPrefs.isAllowed(app.pkg);
+      if (mFilterOnOnly && !allowed)
+        continue;
       if (!mQuery.isEmpty() && !app.label.toLowerCase(Locale.getDefault()).contains(mQuery)
           && !app.pkg.contains(mQuery))
         continue;
       ImageView icon = new ImageView(this);
       icon.setImageDrawable(app.icon);
-      add(mList, row(icon, app.label, null, mPrefs.isAllowed(app.pkg), on -> mPrefs.setAllowed(app.pkg, on)));
+      add(mList, row(icon, app.label, null, allowed, on -> {
+        mPrefs.setAllowed(app.pkg, on);
+        updateCounts();
+      }));
     }
     if (mList.getChildCount() == 0)
-      mList.addView(text(I18n.t("No app matches “") + mQuery + "”", 14, false, mDim));
+      mList.addView(text(mQuery.isEmpty() ? I18n.t("No apps") : I18n.t("No app matches “") + mQuery + "”",
+                         14, false, mTheme.dim));
   }
 
   private interface Toggle
@@ -240,11 +348,11 @@ public final class NotificationsActivity extends Activity
     }
     LinearLayout texts = new LinearLayout(this);
     texts.setOrientation(LinearLayout.VERTICAL);
-    texts.addView(text(title, 16, true, mText));
+    texts.addView(text(title, 16, true, mTheme.text));
     if (desc != null)
-      texts.addView(text(desc, 13, false, mDim));
+      texts.addView(text(desc, 14, false, mTheme.dim));
     row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    Switch sw = toggle();
+    Switch sw = mTheme.toggle(this);
     sw.setChecked(on);
     sw.setOnCheckedChangeListener((b, checked) -> toggle.set(checked));
     row.addView(sw);
@@ -258,71 +366,79 @@ public final class NotificationsActivity extends Activity
     if (card.getChildCount() > 0)
     {
       View div = new View(this);
-      div.setBackgroundColor(mHigh);
+      div.setBackgroundColor(mTheme.stroke);
       card.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
     }
     card.addView(row);
-  }
-
-  /// Red pill switch matching RYDNEX: white knob on red when on, dim knob on grey when off.
-  private GradientDrawable knob(int fill, int ring)
-  {
-    GradientDrawable d = new GradientDrawable();
-    d.setShape(GradientDrawable.OVAL);
-    d.setSize(dp(24), dp(24));
-    d.setColor(fill);
-    d.setStroke(dp(3), ring);
-    return d;
-  }
-
-  private Switch toggle()
-  {
-    int[][] states = {{android.R.attr.state_checked}, {}};
-    GradientDrawable track = new GradientDrawable();
-    track.setCornerRadius(dp(12));
-    track.setSize(dp(44), dp(24));
-    // The knob carries a ring in the track colour, so a white knob still shows on a white card.
-    StateListDrawable knob = new StateListDrawable();
-    knob.addState(new int[] {android.R.attr.state_checked}, knob(0xFFFFFFFF, mAccent));
-    knob.addState(new int[0], knob(mDim, mHigh));
-    Switch sw = new Switch(this);
-    sw.setTrackDrawable(track);
-    sw.setTrackTintList(new ColorStateList(states, new int[] {mAccent, mHigh}));
-    sw.setThumbDrawable(knob);
-    sw.setSwitchMinWidth(dp(44));
-    sw.setShowText(false);
-    return sw;
-  }
-
-  private static GradientDrawable rounded(int color, int radius)
-  {
-    GradientDrawable d = new GradientDrawable();
-    d.setColor(color);
-    d.setCornerRadius(radius);
-    return d;
   }
 
   private LinearLayout card()
   {
     LinearLayout c = new LinearLayout(this);
     c.setOrientation(LinearLayout.VERTICAL);
-    c.setPadding(dp(16), dp(4), dp(16), dp(4));
-    c.setBackground(rounded(mCard, dp(18)));
+    c.setPadding(dp(16), dp(8), dp(16), dp(8));
+    c.setBackground(mTheme.cardBg(this));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                  ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = dp(8);
+    lp.bottomMargin = dp(12);
     c.setLayoutParams(lp);
     return c;
   }
 
-  private TextView text(String s, int sp, boolean bold, int color)
+  private TextView text(String s, float sp, boolean bold, int color)
   {
     TextView t = new TextView(this);
     t.setText(s);
-    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+    LinkTheme.setTextSize(t, sp);
     t.setTextColor(color);
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     return t;
+  }
+
+  private static final class SearchIconDrawable extends Drawable
+  {
+    private final android.graphics.Paint mPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    SearchIconDrawable(android.content.Context ctx, int color)
+    {
+      mPaint.setStyle(android.graphics.Paint.Style.STROKE);
+      mPaint.setStrokeWidth(LinkTheme.dp(ctx, 1.7f));
+      mPaint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+      mPaint.setColor(color);
+    }
+
+    @Override
+    public void draw(android.graphics.Canvas canvas)
+    {
+      android.graphics.Rect b = getBounds();
+      float w = b.width();
+      float h = b.height();
+      if (w <= 0f || h <= 0f)
+        return;
+      float r = w * 0.30f;
+      float cx = b.left + w * 0.42f;
+      float cy = b.top + h * 0.42f;
+      canvas.drawCircle(cx, cy, r, mPaint);
+      canvas.drawLine(cx + r * 0.72f, cy + r * 0.72f, b.left + w * 0.88f, b.top + h * 0.88f, mPaint);
+    }
+
+    @Override
+    public void setAlpha(int alpha)
+    {
+      mPaint.setAlpha(alpha);
+    }
+
+    @Override
+    public void setColorFilter(android.graphics.ColorFilter colorFilter)
+    {
+      mPaint.setColorFilter(colorFilter);
+    }
+
+    @Override
+    public int getOpacity()
+    {
+      return android.graphics.PixelFormat.TRANSLUCENT;
+    }
   }
 }

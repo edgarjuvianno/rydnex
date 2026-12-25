@@ -2,12 +2,12 @@ package id.moto.link;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import id.moto.link.protocol.Protocol;
 import id.moto.link.protocol.Rides;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -80,49 +80,99 @@ public final class RidesActivity extends LinkScreen implements RidesRepo.Listene
       return;
     }
     LinearLayout totals = new LinearLayout(this);
-    totals.addView(total(I18n.t("This week"), list.week));
-    totals.addView(total(I18n.t("This month"), list.month));
-    totals.addView(total(I18n.t("All time"), list.all));
-    mBody.addView(totals);
+    totals.addView(total(I18n.t("Week"), list.week, 0));
+    totals.addView(total(I18n.t("Month"), list.month, dp(10)));
+    totals.addView(total(I18n.t("All time"), list.all, dp(10)));
+    LinearLayout.LayoutParams totalsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                       ViewGroup.LayoutParams.WRAP_CONTENT);
+    totalsLp.bottomMargin = dp(12);
+    mBody.addView(totals, totalsLp);
     if (!LinkService.isLinked())
     {
       TextView off = text(I18n.t("Not connected: showing the last list."), 14, false, mWarn);
-      off.setPadding(dp(4), dp(10), dp(4), 0);
+      off.setPadding(dp(4), 0, dp(4), dp(12));
       mBody.addView(off);
     }
-    LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10));
-    mBody.addView(new View(this), gap);
     if (list.rides.isEmpty())
       mBody.addView(text(I18n.t("No rides yet."), 16, false, mDim));
     SimpleDateFormat day = new SimpleDateFormat("EEE d MMM · HH:mm", I18n.locale());
     for (Rides.Summary s : list.rides)
     {
       LinearLayout c = card();
+      c.setOrientation(LinearLayout.HORIZONTAL);
+      c.setGravity(Gravity.CENTER_VERTICAL);
+      c.setPadding(dp(12), dp(12), dp(14), dp(12));
+      c.setBackground(mTheme.pressableCardBg(this));
+
+      boolean onPhone = mRepo.onPhone(s.id);
+      Rides.Track tr = onPhone ? mRepo.track(s.id) : null;
+      LinkRadarView radar = new LinkRadarView(this, tr != null ? tr.lat : null, tr != null ? tr.lon : null, mTheme);
+      LinearLayout.LayoutParams radarLp = new LinearLayout.LayoutParams(dp(60), dp(50));
+      radarLp.rightMargin = dp(12);
+      c.addView(radar, radarLp);
+
+      LinearLayout info = new LinearLayout(this);
+      info.setOrientation(LinearLayout.VERTICAL);
+
       LinearLayout head = new LinearLayout(this);
       head.setGravity(Gravity.CENTER_VERTICAL);
-      TextView when = text(day.format(new Date(s.id * 1000)), 16, true, mText);
+      TextView when = text(day.format(new Date(s.id * 1000)), 15, true, mText);
+      when.setSingleLine(true);
+      when.setEllipsize(TextUtils.TruncateAt.END);
       head.addView(when, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      if (mRepo.onPhone(s.id))
-        head.addView(text(I18n.t("On phone"), 12, true, mOk));
-      head.addView(text("  ›", 20, false, mDim));
-      c.addView(head);
-      c.addView(text(km(s.meters) + " · " + duration(s.movingMs) + " · " + Math.round(s.avgKmh) + " km/h " + I18n.t("avg") + " · "
-                         + Math.round(s.maxKmh) + " " + I18n.t("max"),
-                     14, false, mDim));
+
+      TextView statusPill = text(onPhone ? I18n.t("On phone") : "BLE \u2193", 11, true, onPhone ? mOk : mDim);
+      statusPill.setSingleLine(true);
+      statusPill.setPadding(dp(7), dp(2), dp(7), dp(2));
+      statusPill.setBackground(mTheme.recessedBg(this, 6));
+      LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                       ViewGroup.LayoutParams.WRAP_CONTENT);
+      pillLp.leftMargin = dp(8);
+      head.addView(statusPill, pillLp);
+      info.addView(head);
+
+      android.text.SpannableStringBuilder stats = new android.text.SpannableStringBuilder();
+      String distDur = km(s.meters) + " · " + duration(s.movingMs);
+      stats.append(distDur, new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0);
+      stats.setSpan(new android.text.style.ForegroundColorSpan(mText), 0, distDur.length(), 0);
+      int avgStart = stats.length();
+      stats.append(" · " + Math.round(s.avgKmh) + " km/h · ");
+      stats.setSpan(new android.text.style.ForegroundColorSpan(mDim), avgStart, stats.length(), 0);
+      int maxStart = stats.length();
+      stats.append(Math.round(s.maxKmh) + " km/h", new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0);
+      stats.setSpan(new android.text.style.ForegroundColorSpan(mAccent), maxStart, stats.length(), 0);
+      TextView statsView = text("", 14, false, mDim);
+      statsView.setText(stats);
+      statsView.setSingleLine(true);
+      statsView.setEllipsize(TextUtils.TruncateAt.END);
+      statsView.setPadding(0, dp(4), 0, 0);
+      info.addView(statsView);
+
+      c.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
       c.setOnClickListener(v -> startActivity(new Intent(this, RideDetailActivity.class).putExtra("id", s.id)));
       mBody.addView(c);
     }
   }
 
-  private View total(String label, Rides.Totals t)
+  private View total(String label, Rides.Totals t, int leftMargin)
   {
     LinearLayout c = card();
     c.setPadding(dp(12), dp(10), dp(12), dp(10));
-    c.addView(label(label, mAccent));
-    c.addView(text(km(t.meters), 18, true, mText));
-    c.addView(text(t.count + (t.count == 1 ? I18n.t(" ride") : I18n.t(" rides")), 13, false, mDim));
+    TextView lbl = text(label, 12.5f, true, mDim);
+    lbl.setSingleLine(true);
+    lbl.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(lbl);
+    TextView val = text(km(t.meters), 19, true, mText);
+    val.setSingleLine(true);
+    val.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(val);
+    TextView cnt = text(t.count + (t.count == 1 ? I18n.t(" ride") : I18n.t(" rides")), 13, false, mDim);
+    cnt.setSingleLine(true);
+    cnt.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(cnt);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    lp.rightMargin = dp(6);
+    lp.leftMargin = leftMargin;
+    lp.bottomMargin = 0;
     c.setLayoutParams(lp);
     return c;
   }

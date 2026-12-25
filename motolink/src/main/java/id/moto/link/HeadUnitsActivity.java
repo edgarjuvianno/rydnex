@@ -24,6 +24,7 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -40,14 +41,16 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
   static final String EXTRA_ADDRESS = "address";
 
   private LinkState mState;
+  private LinkTheme mTheme;
+  private String mThemeMode;
   private String mAddress;
-  private int mCard, mHigh, mText, mDim, mAccent, mOk, mWarn;
+  private int mCard, mHigh, mText, mDim, mAccent, mOk, mWarn, mStroke;
   private LinearLayout mBody;
   private TextView mTitle;
 
   private int dp(int v)
   {
-    return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    return LinkTheme.dp(this, v);
   }
 
   @Override
@@ -57,18 +60,21 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     I18n.init(this);
     mState = LinkState.get(this);
     mAddress = getIntent().getStringExtra(EXTRA_ADDRESS);
-    boolean dark = getResources().getConfiguration().isNightModeActive();
-    mCard = dark ? 0xFF151A21 : 0xFFFFFFFF;
-    mHigh = dark ? 0xFF1F252D : 0xFFDDE2E8;
-    mText = dark ? 0xFFF2F4F7 : 0xFF0B0D10;
-    mDim = dark ? 0xFFB4BCC8 : 0xFF4A515B;
-    mAccent = dark ? 0xFFF01826 : 0xFFD8101C;
-    mOk = dark ? 0xFF3DDC84 : 0xFF00702A;
-    mWarn = dark ? 0xFFFFB300 : 0xFF9A5B00;
+    mThemeMode = LinkTheme.getMode(this);
+    mTheme = LinkTheme.of(this);
+    mCard = mTheme.card;
+    mHigh = mTheme.subtle;
+    mStroke = mTheme.stroke;
+    mText = mTheme.text;
+    mDim = mTheme.dim;
+    mAccent = mTheme.accent;
+    mOk = mTheme.ok;
+    mWarn = mTheme.warn;
+    mTheme.applyWindow(this);
 
     ScrollView scroll = new ScrollView(this);
     scroll.setFillViewport(true);
-    scroll.setBackgroundColor(dark ? 0xFF12161B : 0xFFEFF2F5);
+    scroll.setBackgroundColor(mTheme.bg);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(16), dp(8), dp(16), dp(24));
@@ -82,10 +88,9 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     LinearLayout top = new LinearLayout(this);
     top.setOrientation(LinearLayout.HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    top.setPadding(dp(2), dp(8), 0, dp(10));
-    TextView back = pill(I18n.t("Back"), false);
-    back.setOnClickListener(v -> finish());
-    top.addView(back);
+    top.setPadding(dp(2), dp(8), 0, dp(12));
+    ImageView back = mTheme.backButton(this, this::handleBack);
+    top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
     mTitle = text(I18n.t("Head units"), 26, true, mText);
     mTitle.setTypeface(Fonts.condensedBold(this));
     mTitle.setPadding(dp(12), 0, 0, 0);
@@ -102,6 +107,11 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
   protected void onResume()
   {
     super.onResume();
+    if (mTheme != null && (!LinkTheme.getMode(this).equals(mThemeMode) || LinkTheme.isDark(this) != mTheme.dark))
+    {
+      recreate();
+      return;
+    }
     mState.addListener(this);
     render();
   }
@@ -111,6 +121,21 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
   {
     super.onPause();
     mState.removeListener(this);
+  }
+
+  private void handleBack()
+  {
+    if (mAddress != null && !isTaskRoot())
+      finish();
+    else
+      LinkTheme.navigateBack(this);
+  }
+
+  @Override
+  @SuppressWarnings("deprecation")
+  public void onBackPressed()
+  {
+    handleBack();
   }
 
   @Override
@@ -180,9 +205,7 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     row.setOrientation(LinearLayout.HORIZONTAL);
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.setPadding(dp(16), dp(14), dp(16), dp(14));
-    GradientDrawable bg = rounded(mCard, dp(18));
-    if (isLinked(u))
-      bg.setStroke(dp(2), mAccent);
+    GradientDrawable bg = isLinked(u) ? LinkTheme.rounded(mCard, dp(2), mAccent, dp(18)) : mTheme.cardBg(this);
     row.setBackground(bg);
     LinearLayout texts = new LinearLayout(this);
     texts.setOrientation(LinearLayout.VERTICAL);
@@ -200,7 +223,7 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
         v -> startActivity(new Intent(this, HeadUnitsActivity.class).putExtra(EXTRA_ADDRESS, u.address)));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                  ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = dp(8);
+    lp.bottomMargin = dp(12);
     row.setLayoutParams(lp);
     return row;
   }
@@ -211,7 +234,7 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     LinearLayout card = new LinearLayout(this);
     card.setOrientation(LinearLayout.VERTICAL);
     card.setPadding(dp(16), dp(14), dp(16), dp(16));
-    card.setBackground(rounded(mCard, dp(18)));
+    card.setBackground(mTheme.cardBg(this));
     TextView label = text(status(u), 12, true, statusColor(u));
     label.setAllCaps(true);
     label.setLetterSpacing(0.1f);
@@ -237,14 +260,17 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     TextView rename = pill(I18n.t("Rename"), false);
     rename.setOnClickListener(v -> rename(u));
     LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1f);
-    half.rightMargin = dp(8);
+    half.rightMargin = dp(12);
     buttons.addView(rename, half);
     TextView forget = pill(I18n.t("Forget"), false);
     forget.setTextColor(mAccent);
     forget.setOnClickListener(v -> confirmForget(u));
     buttons.addView(forget, new LinearLayout.LayoutParams(0, dp(48), 1f));
     card.addView(buttons);
-    mBody.addView(card);
+    LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+    cardLp.bottomMargin = dp(12);
+    mBody.addView(card, cardLp);
     TextView note = text(I18n.t("Forget removes ") + u.name + I18n.t(" from this phone and from Android's Bluetooth list, so ")
                              + I18n.t("pairing again asks for the 6-digit code."),
                          14, false, mDim);
@@ -367,26 +393,14 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
 
   private TextView pill(String label, boolean primary)
   {
-    TextView t = text(label, 15, true, primary ? 0xFFFFFFFF : mText);
-    t.setGravity(Gravity.CENTER);
-    t.setPadding(dp(16), dp(8), dp(16), dp(8));
-    t.setBackground(rounded(primary ? mAccent : mHigh, dp(24)));
-    return t;
+    return mTheme.button(this, label, primary, null);
   }
 
-  private static GradientDrawable rounded(int color, int radius)
-  {
-    GradientDrawable d = new GradientDrawable();
-    d.setColor(color);
-    d.setCornerRadius(radius);
-    return d;
-  }
-
-  private TextView text(String s, int sp, boolean bold, int color)
+  private TextView text(String s, float sp, boolean bold, int color)
   {
     TextView t = new TextView(this);
     t.setText(s);
-    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+    LinkTheme.setTextSize(t, sp);
     t.setTextColor(color);
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));

@@ -1,4 +1,4 @@
-<h1 align="center">RYDNEX Standalone (v3.0.2) &amp; RYDNEX LINK (v1.12.4)</h1>
+<h1 align="center">RYDNEX Standalone (v3.0.2) &amp; RYDNEX LINK (v2.0.0)</h1>
 
 <p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
@@ -25,11 +25,11 @@ Version **3.0.2** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 <p align="center">
   <img src="docs/screenshots/splash.jpg" width="37%" alt="Cockpit Splash" />
   <img src="docs/screenshots/menu.jpg" width="37%" alt="Bento Menu &amp; App Drawer" />
-  <img src="docs/screenshots/link_send_trip.jpg" width="21%" alt="RYDNEX LINK Send Trip" />
+  <img src="docs/screenshots/link_home.jpg" width="21%" alt="RYDNEX LINK v2.0.0 Companion" />
 </p>
 
 <details>
-<summary><b>View All Menus, Telemetry &amp; Settings Screenshots (14 More Screens)</b></summary>
+<summary><b>View All Menus, Telemetry, Companion &amp; Settings Screenshots (20 More Screens)</b></summary>
 <br />
 
 <h4 align="center">Search, Bookmarks, Trip Planner, Ride History &amp; Maintenance</h4>
@@ -65,6 +65,18 @@ Version **3.0.2** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 <p align="center">
   <img src="docs/screenshots/settings_about.jpg" width="49%" alt="Settings — About &amp; Device Telemetry" />
 </p>
+
+<h4 align="center">RYDNEX LINK v2.0.0 — Android Phone Companion (Bike, Fullscreen Map, Rides, Notifications, Send Trip &amp; Settings)</h4>
+<p align="center">
+  <img src="docs/screenshots/link_home.jpg" width="31%" alt="RYDNEX LINK — Bike Tab" />
+  <img src="docs/screenshots/link_map.jpg" width="31%" alt="RYDNEX LINK — Fullscreen 2D Light Map" />
+  <img src="docs/screenshots/link_rides.jpg" width="31%" alt="RYDNEX LINK — Rides Radar List" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/link_notifications.jpg" width="31%" alt="RYDNEX LINK — Notifications Filter" />
+  <img src="docs/screenshots/link_send_trip.jpg" width="31%" alt="RYDNEX LINK — Send GPX Trip" />
+  <img src="docs/screenshots/link_settings.jpg" width="31%" alt="RYDNEX LINK — Settings &amp; Relay" />
+</p>
 </details>
 
 **New here?** Read the **[User Guide (English)](docs/USER_GUIDE.md)** · **[Panduan Pengguna (Bahasa Indonesia)](docs/USER_GUIDE.id.md)**
@@ -82,12 +94,13 @@ Version **3.0.2** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 **Offline Motorcycle Navigation & Search**
 - **Valhalla `3.9.3` JNI** offline motorcycle routing (`no-toll`, `[Fast | Touring | ADV]` presets, up to 2 alternate routes with interactive tap-to-switch, and `trace_route` GPX map-matching)
 - **Ferrostar Core `0.58.0`** turn-by-turn navigation with 35 m heading-aware offline reroute, speed limit alerts, and sharp-bend lookahead warnings (`100–320 m`, `>55°`)
-- **SQLite `3.55.0` (`FTS5` + `R*Tree`)** instant offline POI & address search (`<10 ms` category chips), merged with `RYDNEX LINK` online relay when connected
+- **SQLite `3.55.0` (`FTS5` + `R*Tree`)** 100% offline POI & address search (`<10 ms` category chips)
 - **1-Click `.zst` Regional Packs:** 9 Indonesian regions (`jawa-barat` through `maluku-papua`) with HTTP Range resume, SHA-256 verification, and automatic Wi-Fi updates when not riding
 - **Sherpa-ONNX (Piper)** offline guidance voices + device speech recognizer (e.g. FUTO Voice Input offline) supporting **English & Bahasa Indonesia**
 
-**Phone Link (`RYDNEX LINK v1.12.4`) & Park (`P`)**
-- Companion app for your main phone over encrypted BLE: app notifications with icons, incoming call banners (including WhatsApp), 12-hour rain forecast, TomTom live traffic & road-closure/incident alerts, online search relay, GPX trip sending, recorded ride sync, Find my bike, and Find your phone
+**Phone Link (`RYDNEX LINK v2.0.0`) & Park (`P`)**
+- Companion app for your main phone over encrypted BLE with a 3-tab Cockpit UI (`Bike` · `Rides` · `Settings`), Auto/Light/Dark theme, Cockpit Radar Grid rides, `All | On (N)` notification filter, fullscreen 2D Light map, and parking note + photo
+- Relays app notifications with icons, incoming call banners (including WhatsApp), 12-hour rain forecast, TomTom live traffic flow & road-closure/incident alerts, GPX trip sending, recorded ride sync, Find my bike, and Find your phone
 - On **RYDNEX (non-rooted)**, the manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth—tap it to send or clear your parked motorcycle location for *Find my bike* on your main phone (rooted builds hide `P` and record parking automatically via ignition power)
 
 **Ignition Automation (Rooted Builds)**
@@ -103,7 +116,7 @@ Version **3.0.2** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 | :--- | :--- |
 | **RYDNEX Rooted (`v3.0.2`)** | Asus Zenfone Max Pro M1 (LineageOS) |
 | **RYDNEX Non-Rooted (`v3.0.2`)** | Samsung Galaxy S23 FE |
-| **RYDNEX LINK (`v1.12.4`)** | Samsung Galaxy S23 FE |
+| **RYDNEX LINK (`v2.0.0`)** | Samsung Galaxy S23 FE |
 
 ---
 
@@ -115,11 +128,11 @@ Download the matching ABI (`arm64-v8a` for modern 64-bit phones/head units, `arm
 | :--- | :--- |
 | `RYDNEX-v3.0.2-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
 | `rooted-RYDNEX-v3.0.2-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
-| `RYDNEX-LINK-v1.12.4-<abi>.apk` | Your **main phone** (Android 12+, `minSdk 31`) |
+| `RYDNEX-LINK-v2.0.0-<abi>.apk` | Your **main phone** (Android 12+, `minSdk 31`) |
 
 1. Install the chosen `RYDNEX` APK on your head unit / spare phone and set **RYDNEX** as the default Home app (launcher).
 2. In **Settings → Maps**, download your regional offline map packs (`.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst`), and in **Settings → Voice**, download a Piper TTS voice.
-3. On your main phone, install `RYDNEX-LINK-v1.12.4-<abi>.apk` and pair over Bluetooth (see the [User Guide](docs/USER_GUIDE.md)).
+3. On your main phone, install `RYDNEX-LINK-v2.0.0-<abi>.apk` and pair over Bluetooth (see the [User Guide](docs/USER_GUIDE.md)).
 
 ### Google Play Protect First-Install Notice
 
@@ -198,10 +211,10 @@ rydnex/
 | **Map Rendering** | `org.maplibre.gl:android-sdk-opengl:12.+` | `LocalPmtilesServer` (`127.0.0.1` loopback HTTP Range), `MapLibre.setConnected(true)` offline mode, offline SDF glyphs (`0-255`, `256-511`, `8192-8447`), Google Maps Day/Night styles, `buildings-3d` (`Light map` toggle), NOAA `SolarCalculator` |
 | **Offline Routing** | **Valhalla 3.9.3 JNI** (`libvalhalla_jni.so`) | Dual-ABI (`arm64-v8a` & `armeabi-v7a`), `tile_dir` mode, `mjolnir.max_cache_size` (`64 MB` 32-bit / `128 MB` 64-bit), `costing: "motorcycle"` (`use_tolls: 0`), presets (**Fastest**, **Touring**, **Adventure**), `alternates: 2`, `trace_route` GPX map-matching |
 | **Turn-by-Turn** | **Ferrostar Core `0.58.0`** (`com.stadiamaps.ferrostar:core`) | Kotlin shim (`FerrostarEngine` + `FerrostarNavigationBridge`), 35 m heading-aware offline reroute, `SpeedLimitLookup`, `SharpBendScanner` (`100–320 m`, `>55°`), `CameraDirector` + 60 FPS `LinearInterpolator` puck |
-| **Offline Search** | **SQLite 3.55.0** (`FTS5` + `R*Tree`) | Embedded in `libvalhalla_jni.so` (`poi_sqlite_jni.cpp`, `mmap_size=64MB`); `<10 ms` category chips (`poi_rtree`) + prefix BM25+distance (`poi_fts`) + `SearchMerger` (`MotoOnlineRelay`, `<40 m` & `MotoNameMatcher` dedup) |
+| **Offline Search** | **SQLite 3.55.0** (`FTS5` + `R*Tree`) | Embedded in `libvalhalla_jni.so` (`poi_sqlite_jni.cpp`, `mmap_size=64MB`); `<10 ms` category chips (`poi_rtree`) + prefix BM25+distance (`poi_fts`) |
 | **Map Packs** | **Streaming Zstd (`.zst`)** | 1-click 9 Indonesian regional packs (`IslandPackManager` + `AtomicPackInstaller`), 64 KB streaming buffers, HTTP Range resume, SHA-256 verification, `nativeClose()` mmap guard |
 | **Voice & ASR** | **Sherpa-ONNX `v1.13.8`** + device ASR | Dual-ABI Piper TTS (`libonnxruntime.so` + `libsherpa-onnx-jni.so`) & offline voice commands (EN / ID) |
-| **Companion Relay** | **RYDNEX LINK** (`id.moto.link`) | BLE relay for TomTom live traffic/incidents (`TrafficLayerRenderer`), online search, weather, media, and notifications |
+| **Companion Relay** | **RYDNEX LINK `v2.0.0`** (`id.moto.link`) | BLE relay for TomTom live traffic/incidents (`TrafficLayerRenderer`), 12-hour rain weather, media, calls, notifications, GPX trips, rides, and Find my bike |
 
 ---
 
@@ -232,8 +245,8 @@ This clones Valhalla `3.9.3` (with its 11 runtime submodules) into `nav-engine/s
   - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.2-arm64-v8a.apk`
   - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.2-armeabi-v7a.apk`
 - **Phone Companion:**
-  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v1.12.4-arm64-v8a.apk`
-  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v1.12.4-armeabi-v7a.apk`
+  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.0.0-arm64-v8a.apk`
+  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.0.0-armeabi-v7a.apk`
 
 ---
 

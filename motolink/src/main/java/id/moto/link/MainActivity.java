@@ -21,12 +21,12 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -37,6 +37,7 @@ import android.os.Parcelable;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
+import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.util.Log;
@@ -47,6 +48,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -59,6 +62,8 @@ import id.moto.link.protocol.Forecast;
 import id.moto.link.protocol.Messages;
 import id.moto.link.protocol.Protocol;
 import id.moto.link.protocol.ProtocolException;
+import id.moto.link.protocol.Rides;
+import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -66,43 +71,118 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/// Status and setup: permissions, pairing with Moto Nav (CompanionDeviceManager + bonding) and the battery
-/// exemption.
+/// Option A 3-Tab Companion (`Bike` · `Rides` · `Settings`): BLE/CDM pairing, parked-bike radar/map,
+/// live relay bento, rides list, and settings.
 @SuppressLint("MissingPermission")
-public final class MainActivity extends Activity implements LinkState.Listener
+public final class MainActivity extends Activity implements LinkState.Listener, RidesRepo.Listener
 {
   private static final String TAG = "MotoLink";
+  private static final String STATE_TAB = "tab";
   private static final int REQ_NEARBY = 1;
   private static final int REQ_NOTIFICATIONS = 2;
   private static final int REQ_FIND = 5;
   private static final int REQ_ASSOCIATE = 3;
-  private Dialog mPinDialog;
-  private Dialog mLastSheet;
   private static final int REQ_LOCATION = 4;
   private static final long BOND_TIMEOUT_MS = 60_000L;
+  static final String EXTRA_ADD_HEAD_UNIT = "add_head_unit";
 
+  private Dialog mPinDialog;
+  private Dialog mLastSheet;
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   private LinkState mState;
+  private RidesRepo mRidesRepo;
   private CompanionDeviceManager mCdm;
-
+  private LinkTheme mTheme;
+  private String mThemeMode;
   private boolean mDark;
-  private int mBg, mCard, mText, mDim, mAccent, mOk, mWarn;
+  private int mBg, mCard, mText, mDim, mAccent, mOk, mWarn, mStroke, mSubtle;
 
-  private TextView mStatusLabel;
+  private int mTab;
+  private boolean mResumed;
+  private boolean mAskedRides;
+
+  private ScrollView mScroll;
+  private LinearLayout mRoot;
+  private LinearLayout mTabBike;
+  private LinearLayout mTabRides;
+  private LinearLayout mTabSettings;
+  private LinearLayout mBottomBar;
+  private final ImageView[] mNavIcons = new ImageView[3];
+  private final TextView[] mNavLabels = new TextView[3];
+
+  // Tab 0 (Bike) views
+  private LinearLayout mStatusCard;
   private View mStatusDot;
+  private TextView mStatusLabel;
+  private TextView mAppVerBadge;
   private TextView mStatusTitle;
   private TextView mStatusDetail;
+  private LinearLayout mBatteryBadge;
+  private TextView mBatteryVal;
+  private TextView mBatterySub;
   private TextView mConnectNow;
-  private TextView mUnitsRow;
   private TextView mPairCancel;
-  /// Set when the last pairing attempt failed; cleared by the next Pair.
+  private LinearLayout mUnitsBar;
+  private TextView mUnitsText;
+  private TextView mUnitsAction;
+  private LinearLayout mNearbyWarnCard;
+  private LinearLayout mBikeCard;
+  private TextView mBikeOutdatedTag;
+  private TextView mBikeStatusText;
+  private TextView mBikeWhenText;
+  private TextView mBikeHintText;
+  private TextView mBikeStaleText;
+  private FrameLayout mBikeMapFrame;
+  private FrameLayout mBikeMapHost;
+  private TextView mBikeMapPill;
+  private MapPreview mBikeMap;
+  private MapPreview mShareMap;
+  private double mBikeMapLat = Double.NaN;
+  private double mBikeMapLon = Double.NaN;
+  private LinearLayout mBikeNoteBar;
+  private ImageView mBikeNoteIcon;
+  private TextView mBikeNoteText;
+  private ImageView mBikeNoteThumb;
+  private long mThumbMod = -1L;
+  private LinearLayout mBikeButtonsRow;
+  private TextView mBikeWalkBtn;
+  private LinearLayout mBikeNoteBtn;
+  private ImageView mBikeNoteBtnIcon;
+  private TextView mBikeNoteBtnLabel;
+  private LinearLayout mQueuedGpxStrip;
+  private LinearLayout mBentoGrid;
+  private LinearLayout mPlacesCard;
+
+  // Tab 2 (Settings) views
+  private LinearLayout mHeadUnitsCard;
+  private LinearLayout mFeaturesCard;
+  private LinearLayout mOnlineBox;
+  private EditText mTomTomInput;
+  private TextView mTomTomStatus;
+  private LinearLayout mUpdateCard;
+  private TextView mUpdateStatus;
+  private TextView mUpdateButton;
+
+  // Share bottom sheet
+  private FrameLayout mShareScrim;
+  private LinearLayout mShare;
+  private int mShareSeq;
+  private @androidx.annotation.Nullable OnBackInvokedCallback mBackCallback;
+  private boolean mBackRegistered;
+
+  // Pairing & permissions
   private boolean mPairingFailed;
   private long mBondStart;
+  private Features mAwaiting;
+  private String mPairingNote;
+  private AssociationInfo mNewAssociation;
+  private BluetoothDevice mBonding;
+  private boolean mReceiverRegistered;
+
   private final Runnable mBondTick = new Runnable() {
     @Override
     public void run()
     {
-      // The bond broadcast doesn't always reach us (seen on Android 16), so also look at the state itself.
       BluetoothDevice bonding = mBonding;
       if (bonding != null && bonding.getBondState() == BluetoothDevice.BOND_BONDED)
       {
@@ -114,42 +194,11 @@ public final class MainActivity extends Activity implements LinkState.Listener
         mHandler.postDelayed(this, 1000);
     }
   };
-  private TextView mUpdateStatus;
-  private TextView mUpdateButton;
-  static final String EXTRA_ADD_HEAD_UNIT = "add_head_unit";
-  private TextView mNotifsDetail;
-  private ScrollView mScroll;
-  private LinearLayout mRoot;
-  /// Scrim and bottom sheet for a place shared from a maps app, on top of the main screen.
-  private FrameLayout mShareScrim;
-  private LinearLayout mShare;
-  /// Bumped per share so a slow lookup can't overwrite a newer one.
-  private int mShareSeq;
-  private LinearLayout mPlaces;
-  private LinearLayout mTrips;
-  private LinearLayout mBike;
-  private LinearLayout mWeather;
-  private LinearLayout mStatusCard;
-  private LinearLayout mNotifsCard;
-  private LinearLayout mNeededBox;
-  private LinearLayout mNeeded;
-  private LinearLayout mFeaturesBox;
-  private LinearLayout mFeatures;
-  private LinearLayout mOnlineBox;
-  private EditText mTomTomInput;
-  private TextView mTomTomStatus;
-  private LinearLayout mUpdateRow;
-  /// A feature whose permission is being granted on an Android settings page.
-  private Features mAwaiting;
-  /// Progress or error of the pairing flow, shown under the Pair step; null when idle.
-  private String mPairingNote;
 
-  private AssociationInfo mNewAssociation;
-  private BluetoothDevice mBonding;
-  private boolean mReceiverRegistered;
   private final Runnable mBondTimeout = ()
       -> pairingFailed(
           I18n.t("RYDNEX didn't answer Android's pairing prompt in time. Open Pair a phone on RYDNEX again, then try."));
+
   private final Runnable mTick = new Runnable() {
     @Override
     public void run()
@@ -179,7 +228,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
 
   private int dp(int v)
   {
-    return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    return LinkTheme.dp(this, v);
   }
 
   @Override
@@ -189,123 +238,74 @@ public final class MainActivity extends Activity implements LinkState.Listener
     getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     I18n.init(this);
     mState = LinkState.get(this);
+    mRidesRepo = RidesRepo.get(this);
     mCdm = getSystemService(CompanionDeviceManager.class);
-    mDark = getResources().getConfiguration().isNightModeActive();
-    mBg = mDark ? 0xFF12161B : 0xFFEFF2F5;
-    mCard = mDark ? 0xFF151A21 : 0xFFFFFFFF;
-    mText = mDark ? 0xFFF2F4F7 : 0xFF0B0D10;
-    mDim = mDark ? 0xFFB4BCC8 : 0xFF4A515B;
-    mAccent = mDark ? 0xFFF01826 : 0xFFD8101C;
-    mOk = mDark ? 0xFF3DDC84 : 0xFF00702A;
-    mWarn = mDark ? 0xFFFFB300 : 0xFF9A5B00;
+    mThemeMode = LinkTheme.getMode(this);
+    mTheme = LinkTheme.of(this);
+    mDark = mTheme.dark;
+    mBg = mTheme.bg;
+    mCard = mTheme.card;
+    mSubtle = mTheme.subtle;
+    mStroke = mTheme.stroke;
+    mText = mTheme.text;
+    mDim = mTheme.dim;
+    mAccent = mTheme.accent;
+    mOk = mTheme.ok;
+    mWarn = mTheme.warn;
+    mTheme.applyWindow(this, mCard);
+
+    mTab = savedInstanceState != null ? savedInstanceState.getInt(STATE_TAB, 0) : 0;
+    if (mTab < 0 || mTab > 2)
+      mTab = 0;
+
+    LinearLayout chrome = new LinearLayout(this);
+    chrome.setOrientation(LinearLayout.VERTICAL);
+    chrome.setBackgroundColor(mBg);
+
+    LinearLayout topBar = buildTopBar();
+    chrome.addView(topBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                         ViewGroup.LayoutParams.WRAP_CONTENT));
 
     ScrollView scroll = new ScrollView(this);
+    scroll.setFillViewport(true);
     mScroll = scroll;
-    scroll.setBackgroundColor(mBg);
-    LinearLayout root = new LinearLayout(this);
-    root.setOrientation(LinearLayout.VERTICAL);
-    mRoot = root;
-    root.setPadding(dp(16), dp(8), dp(16), dp(24));
-    scroll.addView(root);
+    LinearLayout bodyHost = new LinearLayout(this);
+    bodyHost.setOrientation(LinearLayout.VERTICAL);
+    bodyHost.setPadding(dp(16), dp(8), dp(16), dp(24));
+    mRoot = bodyHost;
+    scroll.addView(bodyHost);
 
-    TextView title = text("RYDNEX LINK", 30, true, mText);
-    title.setTypeface(Fonts.condensedBold(this));
-    title.setPadding(dp(4), dp(8), 0, dp(8));
-    LinearLayout titleRow = new LinearLayout(this);
-    titleRow.setOrientation(LinearLayout.HORIZONTAL);
-    titleRow.setGravity(Gravity.CENTER_VERTICAL);
-    titleRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    titleRow.addView(languageToggle());
-    root.addView(titleRow);
+    mTabBike = new LinearLayout(this);
+    mTabBike.setOrientation(LinearLayout.VERTICAL);
+    buildBikeTab();
+    bodyHost.addView(mTabBike, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                             ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    LinearLayout status = card();
-    LinearLayout statusHead = new LinearLayout(this);
-    statusHead.setOrientation(LinearLayout.HORIZONTAL);
-    statusHead.setGravity(Gravity.CENTER_VERTICAL);
-    mStatusDot = new View(this);
-    LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(10), dp(10));
-    dotLp.rightMargin = dp(10);
-    statusHead.addView(mStatusDot, dotLp);
-    mStatusLabel = text("", 13, true, mAccent);
-    mStatusLabel.setAllCaps(true);
-    mStatusLabel.setLetterSpacing(0.1f);
-    statusHead.addView(mStatusLabel);
-    status.addView(statusHead);
-    mStatusTitle = text("", 30, true, mText);
-    mStatusTitle.setTypeface(Fonts.condensedBold(this));
-    status.addView(mStatusTitle);
-    mStatusDetail = text("", 14, false, mDim);
-    status.addView(mStatusDetail);
-    mConnectNow = button(I18n.t("Connect now"), true, v -> LinkService.start(this, "manual"));
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                                                                 ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.topMargin = dp(10);
-    status.addView(mConnectNow, lp);
-    mPairCancel = button(I18n.t("Cancel"), false, v -> cancelPairing());
-    LinearLayout.LayoutParams cancelLp =
-        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    cancelLp.topMargin = dp(10);
-    status.addView(mPairCancel, cancelLp);
-    mUnitsRow = text("", 15, true, mText);
-    mUnitsRow.setPadding(dp(12), dp(10), dp(12), dp(10));
-    mUnitsRow.setBackground(rounded(mDark ? 0xFF1F252D : 0xFFEFF2F5, dp(12)));
-    mUnitsRow.setOnClickListener(v -> startActivity(new Intent(this, HeadUnitsActivity.class)));
-    LinearLayout.LayoutParams unitsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                                                                      ViewGroup.LayoutParams.WRAP_CONTENT);
-    unitsLp.topMargin = dp(10);
-    status.addView(mUnitsRow, unitsLp);
-    mStatusCard = status;
-    root.addView(status);
-    mBike = card();
-    root.addView(mBike);
-    mTrips = card();
-    root.addView(mTrips);
-    mWeather = card();
-    root.addView(mWeather);
+    mTabRides = new LinearLayout(this);
+    mTabRides.setOrientation(LinearLayout.VERTICAL);
+    bodyHost.addView(mTabRides, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                              ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    LinearLayout notifs = card();
-    LinearLayout notifsHead = new LinearLayout(this);
-    notifsHead.setOrientation(LinearLayout.HORIZONTAL);
-    notifsHead.setGravity(Gravity.CENTER_VERTICAL);
-    TextView notifsLabel = text(I18n.t("Notifications"), 12, true, mAccent);
-    notifsLabel.setAllCaps(true);
-    notifsLabel.setLetterSpacing(0.08f);
-    notifsHead.addView(notifsLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    notifsHead.addView(text("›", 20, false, mDim));
-    notifs.addView(notifsHead);
-    mNotifsDetail = text("", 16, false, mText);
-    notifs.addView(mNotifsDetail);
-    notifs.setOnClickListener(v -> startActivity(new Intent(this, NotificationsActivity.class)));
-    mNotifsCard = notifs;
-    root.addView(notifs);
+    mTabSettings = new LinearLayout(this);
+    mTabSettings.setOrientation(LinearLayout.VERTICAL);
+    buildSettingsTab();
+    bodyHost.addView(mTabSettings, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    mPlaces = card();
-    root.addView(mPlaces);
-    TextView placesHint = text(I18n.t("To send a place, tap Share in your maps app and pick RYDNEX LINK."), 14, false, mDim);
-    placesHint.setPadding(dp(4), dp(2), dp(4), dp(6));
-    root.addView(placesHint);
+    chrome.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-    mNeededBox = new LinearLayout(this);
-    mNeededBox.setOrientation(LinearLayout.VERTICAL);
-    mNeededBox.addView(sectionLabel(I18n.t("Needed")));
-    mNeeded = card();
-    mNeededBox.addView(mNeeded);
-    root.addView(mNeededBox);
+    View navDivider = new View(this);
+    navDivider.setBackgroundColor(mStroke);
+    chrome.addView(navDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
 
-    mFeaturesBox = new LinearLayout(this);
-    mFeaturesBox.setOrientation(LinearLayout.VERTICAL);
-    mFeaturesBox.addView(sectionLabel(I18n.t("Features · off until you turn them on")));
-    mFeatures = card();
-    mFeaturesBox.addView(mFeatures);
-    root.addView(mFeaturesBox);
-
-    root.addView(sectionLabel(I18n.t("Online data")));
-    mOnlineBox = card();
-    root.addView(mOnlineBox);
-    mUpdateRow = updateRow();
+    mBottomBar = buildBottomBar();
+    chrome.addView(mBottomBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                           ViewGroup.LayoutParams.WRAP_CONTENT));
 
     FrameLayout frame = new FrameLayout(this);
-    frame.addView(scroll);
+    frame.addView(chrome, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                       ViewGroup.LayoutParams.MATCH_PARENT));
+
     mShareScrim = new FrameLayout(this);
     mShareScrim.setBackgroundColor(0x99000000);
     mShareScrim.setVisibility(View.GONE);
@@ -317,21 +317,22 @@ public final class MainActivity extends Activity implements LinkState.Listener
     GradientDrawable sheet = new GradientDrawable();
     sheet.setColor(mCard);
     sheet.setCornerRadii(new float[] {dp(22), dp(22), dp(22), dp(22), 0, 0, 0, 0});
+    sheet.setStroke(Math.max(1, dp(1)), mStroke);
     mShare.setBackground(sheet);
     mShareScrim.addView(mShare, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                              ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
     frame.addView(mShareScrim);
 
-    // Attach inset listener only after mShare exists.
-    scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+    chrome.setOnApplyWindowInsetsListener((v, insets) -> {
       Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
       Insets ime = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
           ? insets.getInsets(WindowInsets.Type.ime())
           : Insets.NONE;
-      int bottom = Math.max(bars.bottom, ime.bottom);
-      v.setPadding(bars.left, bars.top, bars.right, bottom);
+      v.setPadding(bars.left, bars.top, bars.right, 0);
+      mBottomBar.setPadding(0, dp(4), 0, bars.bottom + dp(4));
+      int sheetBottom = Math.max(bars.bottom, ime.bottom);
       if (mShare != null)
-        mShare.setPadding(dp(24), dp(12), dp(24), dp(24) + bottom);
+        mShare.setPadding(dp(24), dp(12), dp(24), dp(24) + sheetBottom);
       if (ime.bottom > 0 && mTomTomInput != null && mTomTomInput.hasFocus())
       {
         int target = Math.max(0, mOnlineBox.getTop() - dp(24));
@@ -341,8 +342,524 @@ public final class MainActivity extends Activity implements LinkState.Listener
     });
 
     setContentView(frame);
+    selectTab(mTab);
+
     if (savedInstanceState == null)
-      handleShare(getIntent());
+    {
+      if (getIntent().getBooleanExtra(EXTRA_ADD_HEAD_UNIT, false))
+        pair();
+      else
+        handleShare(getIntent());
+    }
+  }
+
+  private LinearLayout buildTopBar()
+  {
+    LinearLayout top = new LinearLayout(this);
+    top.setOrientation(LinearLayout.HORIZONTAL);
+    top.setGravity(Gravity.CENTER_VERTICAL);
+    top.setPadding(dp(16), dp(10), dp(16), dp(8));
+
+    TextView mark = text("R", 15, true, 0xFFFFFFFF);
+    mark.setGravity(Gravity.CENTER);
+    mark.setBackground(LinkTheme.rounded(mAccent, 0, 0, dp(8)));
+    LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(dp(28), dp(28));
+    markLp.rightMargin = dp(10);
+    top.addView(mark, markLp);
+
+    SpannableStringBuilder brand = new SpannableStringBuilder();
+    brand.append("RYDNEX ");
+    int linkStart = brand.length();
+    brand.append("LINK");
+    brand.setSpan(new ForegroundColorSpan(mAccent), linkStart, brand.length(), 0);
+    TextView title = new TextView(this);
+    title.setText(brand);
+    title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+    title.setTypeface(Fonts.condensedBold(this));
+    title.setTextColor(mText);
+    title.setSingleLine(true);
+    top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    top.addView(languageToggle());
+    return top;
+  }
+
+  private LinearLayout buildBottomBar()
+  {
+    LinearLayout bar = new LinearLayout(this);
+    bar.setOrientation(LinearLayout.HORIZONTAL);
+    bar.setBackgroundColor(mCard);
+    bar.setPadding(0, dp(4), 0, dp(4));
+
+    String[] names = {I18n.t("Bike"), I18n.t("Rides"), I18n.t("Settings")};
+    for (int i = 0; i < 3; i++)
+    {
+      final int idx = i;
+      LinearLayout item = new LinearLayout(this);
+      item.setOrientation(LinearLayout.VERTICAL);
+      item.setGravity(Gravity.CENTER);
+      item.setMinimumHeight(dp(54));
+      item.setPadding(dp(4), dp(4), dp(4), dp(4));
+
+      ImageView iv = new ImageView(this);
+      iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+      item.addView(iv, new LinearLayout.LayoutParams(dp(24), dp(24)));
+      mNavIcons[i] = iv;
+
+      TextView tv = text(names[i], 12.5f, true, mDim);
+      tv.setGravity(Gravity.CENTER);
+      tv.setSingleLine(true);
+      tv.setEllipsize(TextUtils.TruncateAt.END);
+      tv.setPadding(0, dp(3), 0, 0);
+      item.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                     ViewGroup.LayoutParams.WRAP_CONTENT));
+      mNavLabels[i] = tv;
+
+      item.setOnClickListener(v -> selectTab(idx));
+      bar.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    }
+    return bar;
+  }
+
+  private void selectTab(int tab)
+  {
+    mTab = tab;
+    mTabBike.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+    mTabRides.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
+    mTabSettings.setVisibility(tab == 2 ? View.VISIBLE : View.GONE);
+
+    for (int i = 0; i < 3; i++)
+    {
+      boolean active = i == tab;
+      int c = active ? mAccent : mDim;
+      mNavIcons[i].setImageDrawable(LinkTheme.tabIcon(this, i, c));
+      mNavLabels[i].setTextColor(c);
+      mNavLabels[i].setTypeface(Typeface.create(Typeface.DEFAULT, active ? Typeface.BOLD : Typeface.NORMAL));
+    }
+    if (mScroll != null)
+      mScroll.scrollTo(0, 0);
+    if (tab == 1 && LinkService.isLinked() && !mAskedRides)
+    {
+      mAskedRides = true;
+      mRidesRepo.requestList();
+    }
+    syncBackCallback();
+    render();
+  }
+
+  private void buildBikeTab()
+  {
+    // 1. Hero Head-Unit Connection Card
+    mStatusCard = card();
+    LinearLayout statusHead = new LinearLayout(this);
+    statusHead.setOrientation(LinearLayout.HORIZONTAL);
+    statusHead.setGravity(Gravity.CENTER_VERTICAL);
+    mStatusDot = new View(this);
+    LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(9), dp(9));
+    dotLp.rightMargin = dp(8);
+    statusHead.addView(mStatusDot, dotLp);
+    mStatusLabel = text("", 12, true, mAccent);
+    mStatusLabel.setAllCaps(true);
+    mStatusLabel.setLetterSpacing(0.08f);
+    mStatusLabel.setSingleLine(true);
+    mStatusLabel.setEllipsize(TextUtils.TruncateAt.END);
+    statusHead.addView(mStatusLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mAppVerBadge = text("", 11, true, mDim);
+    mAppVerBadge.setPadding(dp(7), dp(2), dp(7), dp(2));
+    mAppVerBadge.setBackground(mTheme.recessedBg(this, 6));
+    mAppVerBadge.setVisibility(View.GONE);
+    statusHead.addView(mAppVerBadge);
+    mStatusCard.addView(statusHead);
+
+    LinearLayout heroMid = new LinearLayout(this);
+    heroMid.setOrientation(LinearLayout.HORIZONTAL);
+    heroMid.setGravity(Gravity.CENTER_VERTICAL);
+    heroMid.setPadding(0, dp(6), 0, 0);
+    LinearLayout heroTitles = new LinearLayout(this);
+    heroTitles.setOrientation(LinearLayout.VERTICAL);
+    mStatusTitle = text("", 26, true, mText);
+    mStatusTitle.setTypeface(Fonts.condensedBold(this));
+    mStatusTitle.setSingleLine(true);
+    mStatusTitle.setEllipsize(TextUtils.TruncateAt.END);
+    heroTitles.addView(mStatusTitle);
+    mStatusDetail = text("", 14, false, mDim);
+    mStatusDetail.setPadding(0, dp(2), 0, 0);
+    heroTitles.addView(mStatusDetail);
+    heroMid.addView(heroTitles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    mBatteryBadge = new LinearLayout(this);
+    mBatteryBadge.setOrientation(LinearLayout.VERTICAL);
+    mBatteryBadge.setGravity(Gravity.CENTER);
+    mBatteryBadge.setPadding(dp(10), dp(6), dp(10), dp(6));
+    mBatteryBadge.setBackground(mTheme.recessedBg(this, 10));
+    mBatteryBadge.setVisibility(View.GONE);
+    mBatteryVal = text("", 13, true, mText);
+    mBatterySub = text("", 10, false, mDim);
+    mBatteryBadge.addView(mBatteryVal);
+    mBatteryBadge.addView(mBatterySub);
+    LinearLayout.LayoutParams batLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+    batLp.leftMargin = dp(10);
+    heroMid.addView(mBatteryBadge, batLp);
+    mStatusCard.addView(heroMid);
+
+    mConnectNow = mTheme.button(this, I18n.t("Connect now"), true, () -> LinkService.start(this, "manual"));
+    LinearLayout.LayoutParams connLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                      ViewGroup.LayoutParams.WRAP_CONTENT);
+    connLp.topMargin = dp(12);
+    mStatusCard.addView(mConnectNow, connLp);
+
+    mPairCancel = mTheme.button(this, I18n.t("Cancel"), false, this::cancelPairing);
+    LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                        ViewGroup.LayoutParams.WRAP_CONTENT);
+    cancelLp.topMargin = dp(10);
+    mStatusCard.addView(mPairCancel, cancelLp);
+
+    mUnitsBar = new LinearLayout(this);
+    mUnitsBar.setOrientation(LinearLayout.HORIZONTAL);
+    mUnitsBar.setGravity(Gravity.CENTER_VERTICAL);
+    mUnitsBar.setPadding(dp(12), dp(9), dp(12), dp(9));
+    mUnitsBar.setBackground(mTheme.recessedBg(this, 12));
+    mUnitsText = text("", 13, false, mDim);
+    mUnitsText.setSingleLine(true);
+    mUnitsText.setEllipsize(TextUtils.TruncateAt.END);
+    mUnitsBar.addView(mUnitsText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mUnitsAction = text("", 13, true, mAccent);
+    mUnitsAction.setSingleLine(true);
+    LinearLayout.LayoutParams uaLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                    ViewGroup.LayoutParams.WRAP_CONTENT);
+    uaLp.leftMargin = dp(8);
+    mUnitsBar.addView(mUnitsAction, uaLp);
+    mUnitsBar.setOnClickListener(v -> startActivity(new Intent(this, HeadUnitsActivity.class)));
+    LinearLayout.LayoutParams unitsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                      ViewGroup.LayoutParams.WRAP_CONTENT);
+    unitsLp.topMargin = dp(12);
+    mStatusCard.addView(mUnitsBar, unitsLp);
+    mTabBike.addView(mStatusCard);
+
+    // Nearby devices warning card
+    mNearbyWarnCard = card();
+    mNearbyWarnCard.setBackground(LinkTheme.rounded(mCard, Math.max(1, dp(1)), mWarn, dp(18)));
+    LinearLayout nwRow = new LinearLayout(this);
+    nwRow.setOrientation(LinearLayout.HORIZONTAL);
+    nwRow.setGravity(Gravity.CENTER_VERTICAL);
+    LinearLayout nwTexts = new LinearLayout(this);
+    nwTexts.setOrientation(LinearLayout.VERTICAL);
+    nwTexts.addView(text(I18n.t("Nearby devices"), 15, true, mText));
+    nwTexts.addView(text(I18n.t("To connect to RYDNEX"), 13, false, mDim));
+    nwRow.addView(nwTexts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    nwRow.addView(mTheme.button(this, I18n.t("Allow"), true,
+                                () -> requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, REQ_NEARBY)));
+    mNearbyWarnCard.addView(nwRow);
+    mTabBike.addView(mNearbyWarnCard);
+
+    // 2. Parked Bike Card (built ONCE to avoid MapLibre SurfaceView/TextureView detach races)
+    mBikeCard = card();
+    buildBikeCardViews();
+    mTabBike.addView(mBikeCard);
+
+    // Queued GPX strip
+    mQueuedGpxStrip = card();
+    mQueuedGpxStrip.setVisibility(View.GONE);
+    mTabBike.addView(mQueuedGpxStrip);
+
+    // 3. 2x2 Companion Relay Bento Grid
+    mBentoGrid = new LinearLayout(this);
+    mBentoGrid.setOrientation(LinearLayout.VERTICAL);
+    mTabBike.addView(mBentoGrid);
+
+    // 4. Recent Shared Places Card
+    mPlacesCard = card();
+    mTabBike.addView(mPlacesCard);
+  }
+
+  private void buildBikeCardViews()
+  {
+    LinearLayout head = new LinearLayout(this);
+    head.setGravity(Gravity.CENTER_VERTICAL);
+    head.addView(label(I18n.t("Parked bike")), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mBikeOutdatedTag = text(I18n.t("May be outdated"), 11, true, mWarn);
+    mBikeOutdatedTag.setPadding(dp(8), dp(2), dp(8), dp(2));
+    mBikeOutdatedTag.setBackground(rounded((mWarn & 0x00FFFFFF) | 0x26000000, dp(8)));
+    mBikeOutdatedTag.setVisibility(View.GONE);
+    head.addView(mBikeOutdatedTag);
+    mBikeCard.addView(head);
+
+    mBikeStatusText = text("", 19, true, mText);
+    mBikeStatusText.setPadding(0, dp(4), 0, 0);
+    mBikeCard.addView(mBikeStatusText);
+
+    mBikeWhenText = text("", 14, false, mDim);
+    mBikeCard.addView(mBikeWhenText);
+
+    mBikeHintText = text("", 14, false, mWarn);
+    mBikeHintText.setPadding(0, dp(6), 0, 0);
+    mBikeHintText.setVisibility(View.GONE);
+    mBikeCard.addView(mBikeHintText);
+
+    mBikeStaleText = text(I18n.t("RYDNEX hasn't sent a newer position since then."), 14, false, mDim);
+    mBikeStaleText.setPadding(0, dp(6), 0, 0);
+    mBikeStaleText.setVisibility(View.GONE);
+    mBikeCard.addView(mBikeStaleText);
+
+    mBikeMapFrame = new FrameLayout(this);
+    mBikeMapHost = new FrameLayout(this);
+    mBikeMapFrame.addView(mBikeMapHost, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                    ViewGroup.LayoutParams.MATCH_PARENT));
+
+    mBikeMapPill = text("", 12, true, mText);
+    mBikeMapPill.setSingleLine(true);
+    mBikeMapPill.setEllipsize(TextUtils.TruncateAt.END);
+    mBikeMapPill.setPadding(dp(10), dp(5), dp(10), dp(5));
+    mBikeMapPill.setBackground(LinkTheme.rounded(mCard, Math.max(1, dp(1)), mStroke, dp(10)));
+    FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                  ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                  Gravity.BOTTOM | Gravity.START);
+    pillLp.setMargins(dp(8), 0, dp(8), dp(8));
+    mBikeMapFrame.addView(mBikeMapPill, pillLp);
+
+    LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(136));
+    mlp.topMargin = dp(10);
+    mBikeCard.addView(mBikeMapFrame, mlp);
+
+    mBikeNoteBar = new LinearLayout(this);
+    mBikeNoteBar.setOrientation(LinearLayout.HORIZONTAL);
+    mBikeNoteBar.setGravity(Gravity.CENTER_VERTICAL);
+    mBikeNoteBar.setMinimumHeight(dp(52));
+    mBikeNoteBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+    mBikeNoteBar.setBackground(mTheme.recessedBg(this, 14));
+    mBikeNoteBar.setOnClickListener(v -> startActivity(new Intent(this, BikeNoteActivity.class)));
+
+    mBikeNoteIcon = new ImageView(this);
+    mBikeNoteIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    LinearLayout.LayoutParams niLp = new LinearLayout.LayoutParams(dp(30), dp(20));
+    niLp.rightMargin = dp(10);
+    mBikeNoteBar.addView(mBikeNoteIcon, niLp);
+
+    mBikeNoteText = text("", 15, false, mText);
+    mBikeNoteText.setMaxLines(2);
+    mBikeNoteText.setEllipsize(TextUtils.TruncateAt.END);
+    mBikeNoteBar.addView(mBikeNoteText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    mBikeNoteThumb = new ImageView(this);
+    mBikeNoteThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    mBikeNoteThumb.setClipToOutline(true);
+    mBikeNoteThumb.setBackground(LinkTheme.rounded(mSubtle, 0, 0, dp(8)));
+    LinearLayout.LayoutParams thLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+    thLp.leftMargin = dp(8);
+    mBikeNoteBar.addView(mBikeNoteThumb, thLp);
+
+    TextView nbChev = text("›", 20, false, mDim);
+    nbChev.setPadding(dp(8), 0, 0, 0);
+    mBikeNoteBar.addView(nbChev);
+
+    LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                   ViewGroup.LayoutParams.WRAP_CONTENT);
+    barLp.topMargin = dp(10);
+    mBikeCard.addView(mBikeNoteBar, barLp);
+
+    mBikeButtonsRow = new LinearLayout(this);
+    mBikeButtonsRow.setOrientation(LinearLayout.HORIZONTAL);
+    mBikeButtonsRow.setPadding(0, dp(10), 0, 0);
+    mBikeWalkBtn = mTheme.button(this, I18n.t("Walk to bike"), true, null);
+    mBikeWalkBtn.setMinHeight(dp(50));
+    mBikeButtonsRow.addView(mBikeWalkBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    mBikeNoteBtn = new LinearLayout(this);
+    mBikeNoteBtn.setOrientation(LinearLayout.HORIZONTAL);
+    mBikeNoteBtn.setGravity(Gravity.CENTER);
+    mBikeNoteBtn.setMinimumHeight(dp(50));
+    mBikeNoteBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
+    mBikeNoteBtn.setOnClickListener(v -> startActivity(new Intent(this, BikeNoteActivity.class)));
+    mBikeNoteBtnIcon = new ImageView(this);
+    mBikeNoteBtnIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    mBikeNoteBtn.addView(mBikeNoteBtnIcon, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)));
+    mBikeNoteBtnLabel = text("", 15.5f, true, mText);
+    mBikeNoteBtnLabel.setSingleLine(true);
+    mBikeNoteBtnLabel.setEllipsize(TextUtils.TruncateAt.END);
+    mBikeNoteBtnLabel.setPadding(dp(8), 0, 0, 0);
+    mBikeNoteBtn.addView(mBikeNoteBtnLabel);
+
+    LinearLayout.LayoutParams nbLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+    nbLp.leftMargin = dp(10);
+    mBikeButtonsRow.addView(mBikeNoteBtn, nbLp);
+    mBikeCard.addView(mBikeButtonsRow);
+  }
+
+  private void buildSettingsTab()
+  {
+    TextView header = text(I18n.t("Settings & Relay"), 22, true, mText);
+    header.setTypeface(Fonts.condensedBold(this));
+    header.setPadding(dp(2), dp(2), dp(2), dp(12));
+    mTabSettings.addView(header);
+
+    // 1. Appearance Card
+    LinearLayout appCard = card();
+    appCard.addView(label(I18n.t("Appearance")));
+    LinearLayout themeRow = new LinearLayout(this);
+    themeRow.setOrientation(LinearLayout.HORIZONTAL);
+    themeRow.setGravity(Gravity.CENTER_VERTICAL);
+    themeRow.setPadding(0, dp(8), 0, 0);
+    themeRow.addView(text(I18n.t("Theme"), 16, true, mText),
+                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    LinearLayout seg = new LinearLayout(this);
+    seg.setOrientation(LinearLayout.HORIZONTAL);
+    seg.setPadding(dp(3), dp(3), dp(3), dp(3));
+    seg.setBackground(mTheme.recessedBg(this, 12));
+    String cur = LinkTheme.getMode(this);
+    seg.addView(themePill(I18n.t("Auto"), LinkTheme.MODE_AUTO, cur));
+    seg.addView(themePill(I18n.t("Light"), LinkTheme.MODE_LIGHT, cur));
+    seg.addView(themePill(I18n.t("Dark"), LinkTheme.MODE_DARK, cur));
+    themeRow.addView(seg);
+    appCard.addView(themeRow);
+    mTabSettings.addView(appCard);
+
+    // 2. Head Units Card
+    mHeadUnitsCard = card();
+    mTabSettings.addView(mHeadUnitsCard);
+
+    // 3. Features Card
+    mFeaturesCard = card();
+    mTabSettings.addView(mFeaturesCard);
+
+    // 4. Live Traffic Card
+    mOnlineBox = card();
+    mTabSettings.addView(mOnlineBox);
+
+    // 5. App Update Card
+    mUpdateCard = card();
+    mUpdateButton = mTheme.button(this, I18n.t("Check"), false, this::checkUpdate);
+    LinearLayout uRow = setupRow(
+        null, "RYDNEX LINK v" + BuildConfig.VERSION_NAME,
+        I18n.t("Tap Check to look for updates on GitHub"),
+        mDim, mUpdateButton);
+    mUpdateStatus = (TextView) ((LinearLayout) uRow.getChildAt(0)).getChildAt(1);
+    mUpdateCard.addView(uRow);
+    mTabSettings.addView(mUpdateCard);
+  }
+
+  private TextView themePill(String label, String mode, String current)
+  {
+    boolean active = mode.equals(current);
+    TextView t = text(label, 12, true, active ? 0xFFFFFFFF : mDim);
+    t.setPadding(dp(11), dp(6), dp(11), dp(6));
+    t.setBackground(active ? LinkTheme.rounded(mAccent, 0, 0, dp(9)) : null);
+    t.setOnClickListener(v -> {
+      if (!mode.equals(LinkTheme.getMode(this)))
+      {
+        LinkTheme.setMode(this, mode);
+        recreate();
+      }
+    });
+    return t;
+  }
+
+  @Override
+  protected void onSaveInstanceState(Bundle outState)
+  {
+    super.onSaveInstanceState(outState);
+    outState.putInt(STATE_TAB, mTab);
+  }
+
+  @Override
+  protected void onStart()
+  {
+    super.onStart();
+    mRidesRepo.addListener(this);
+    if (mBikeMap != null)
+      mBikeMap.onStart();
+    if (mShareMap != null)
+      mShareMap.onStart();
+    if (LinkService.isLinked() && (!mAskedRides || mTab == 1))
+    {
+      mAskedRides = true;
+      mRidesRepo.requestList();
+    }
+  }
+
+  @Override
+  protected void onResume()
+  {
+    super.onResume();
+    if (mTheme != null && (!LinkTheme.getMode(this).equals(mThemeMode) || LinkTheme.isDark(this) != mDark))
+    {
+      recreate();
+      return;
+    }
+    mResumed = true;
+    if (mBikeMap != null)
+      mBikeMap.onResume();
+    if (mShareMap != null)
+      mShareMap.onResume();
+    mState.addListener(this);
+    onBackFromSettings();
+    mHandler.post(mTick);
+    render();
+  }
+
+  @Override
+  protected void onPause()
+  {
+    mResumed = false;
+    if (mBikeMap != null)
+      mBikeMap.onPause();
+    if (mShareMap != null)
+      mShareMap.onPause();
+    super.onPause();
+    mState.removeListener(this);
+    mHandler.removeCallbacks(mTick);
+  }
+
+  @Override
+  protected void onStop()
+  {
+    if (mBikeMap != null)
+      mBikeMap.onStop();
+    if (mShareMap != null)
+      mShareMap.onStop();
+    mRidesRepo.removeListener(this);
+    super.onStop();
+  }
+
+  @Override
+  public void onLowMemory()
+  {
+    super.onLowMemory();
+    if (mBikeMap != null)
+      mBikeMap.onLowMemory();
+    if (mShareMap != null)
+      mShareMap.onLowMemory();
+  }
+
+  @Override
+  protected void onDestroy()
+  {
+    unregisterBackCallback();
+    unregisterBondReceiverIfNeeded();
+    mHandler.removeCallbacksAndMessages(null);
+    if (mPinDialog != null)
+      mPinDialog.dismiss();
+    if (mLastSheet != null)
+      mLastSheet.dismiss();
+    if (mBikeMap != null)
+    {
+      mBikeMap.onDestroy();
+      mBikeMap = null;
+    }
+    destroyShareMap();
+    super.onDestroy();
+  }
+
+  @Override
+  public void onLinkStateChanged()
+  {
+    render();
+  }
+
+  @Override
+  public void onRidesChanged()
+  {
+    render();
   }
 
   @Override
@@ -351,15 +868,66 @@ public final class MainActivity extends Activity implements LinkState.Listener
     super.onNewIntent(intent);
     if (intent.getBooleanExtra(EXTRA_ADD_HEAD_UNIT, false))
     {
+      selectTab(0);
       pair();
       return;
     }
     handleShare(intent);
   }
 
+  private boolean handleBack()
+  {
+    if (mShareScrim.getVisibility() == View.VISIBLE)
+    {
+      hideShare();
+      return true;
+    }
+    if (mTab != 0)
+    {
+      selectTab(0);
+      return true;
+    }
+    return false;
+  }
+
+  private void syncBackCallback()
+  {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+      return;
+    boolean want = mTab != 0 || (mShareScrim != null && mShareScrim.getVisibility() == View.VISIBLE);
+    if (want && !mBackRegistered)
+    {
+      if (mBackCallback == null)
+        mBackCallback = this::handleBack;
+      getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                                                                 mBackCallback);
+      mBackRegistered = true;
+    }
+    else if (!want && mBackRegistered)
+    {
+      unregisterBackCallback();
+    }
+  }
+
+  private void unregisterBackCallback()
+  {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && mBackRegistered && mBackCallback != null)
+    {
+      getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mBackCallback);
+      mBackRegistered = false;
+    }
+  }
+
+  @Override
+  @SuppressWarnings("deprecation")
+  public void onBackPressed()
+  {
+    if (!handleBack())
+      super.onBackPressed();
+  }
+
   // ---- Shared places ----
 
-  /// Share → RYDNEX LINK from a maps app, or a geo: link opened with it.
   private void handleShare(Intent intent)
   {
     String text = sharedText(intent);
@@ -402,7 +970,6 @@ public final class MainActivity extends Activity implements LinkState.Listener
     String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
     if (text == null)
       return subject;
-    // Some apps put the place name in the subject and only the link in the text.
     return subject != null && !text.toString().contains(subject) ? subject + "\n" + text : text.toString();
   }
 
@@ -419,7 +986,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
       return;
     }
     String placeName = r.name.isEmpty() ? I18n.t("Shared place") : r.name;
-    TextView name = text(placeName, 28, true, mText);
+    TextView name = text(placeName, 26, true, mText);
     name.setTypeface(Fonts.condensedBold(this));
     name.setPadding(0, dp(6), 0, dp(6));
     mShare.addView(name);
@@ -427,28 +994,34 @@ public final class MainActivity extends Activity implements LinkState.Listener
       mShare.addView(text(r.addr, 15, false, mDim));
     TextView coords = text(String.format(Locale.ROOT, "%.5f, %.5f · %s", r.lat, r.lon,
                                          r.exact ? I18n.t("exact pin") : I18n.t("approximate")),
-                           15, false, mDim);
+                           14, false, mDim);
     coords.setTypeface(Fonts.mono(this));
     coords.setPadding(0, dp(8), 0, dp(12));
     mShare.addView(coords);
-    MapPreview map = new MapPreview(this, r.lat, r.lon, 0xFFE8EEF5, mAccent, mDark);
+    MapPreview map = new MapPreview(this, r.lat, r.lon, mSubtle, mAccent, mDark);
     LinearLayout.LayoutParams mapLp = fill(0);
     mapLp.height = dp(170);
     mapLp.bottomMargin = dp(14);
     mShare.addView(map, mapLp);
+    mShareMap = map;
+    if (mResumed)
+    {
+      mShareMap.onStart();
+      mShareMap.onResume();
+    }
 
     boolean linked = LinkService.isLinked();
     LinearLayout chip = new LinearLayout(this);
     chip.setOrientation(LinearLayout.HORIZONTAL);
     chip.setGravity(Gravity.CENTER_VERTICAL);
     chip.setPadding(dp(12), dp(6), dp(14), dp(6));
-    chip.setBackground(rounded(mDark ? 0xFF1F252D : 0xFFDDE2E8, dp(16)));
+    chip.setBackground(mTheme.recessedBg(this, 16));
     View dot = new View(this);
     dot.setBackground(rounded(linked ? mOk : mWarn, dp(5)));
     LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(10), dp(10));
     dotLp.rightMargin = dp(8);
     chip.addView(dot, dotLp);
-    chip.addView(text(linked ? I18n.t("RYDNEX connected") : I18n.t("Sends when RYDNEX connects"), 14, true, mText));
+    chip.addView(text(linked ? I18n.t("RYDNEX connected") : I18n.t("Sends when RYDNEX connects"), 13, true, mText));
     LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                                                                      ViewGroup.LayoutParams.WRAP_CONTENT);
     chipLp.bottomMargin = dp(14);
@@ -467,10 +1040,9 @@ public final class MainActivity extends Activity implements LinkState.Listener
 
   private TextView sheetButton(String label, boolean primary, View.OnClickListener onClick)
   {
-    TextView b = text(label, primary ? 17 : 16, true, primary ? 0xFFFFFFFF : mText);
-    b.setGravity(Gravity.CENTER);
-    b.setPadding(dp(16), dp(15), dp(16), dp(15));
-    b.setBackground(rounded(primary ? mAccent : (mDark ? 0xFF1F252D : 0xFFDDE2E8), dp(28)));
+    TextView b = mTheme.button(this, label, primary, null);
+    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, primary ? 16 : 15);
+    b.setPadding(dp(16), dp(14), dp(16), dp(14));
     b.setOnClickListener(onClick);
     return b;
   }
@@ -486,7 +1058,6 @@ public final class MainActivity extends Activity implements LinkState.Listener
 
   private void openSheet()
   {
-    // Cancelling also drops a running fade-out's "hide when done".
     mShareScrim.animate().cancel();
     if (mShareScrim.getVisibility() != View.VISIBLE)
     {
@@ -495,92 +1066,45 @@ public final class MainActivity extends Activity implements LinkState.Listener
       mShare.setTranslationY(dp(400));
       mShare.animate().translationY(0f).setDuration(220L).start();
     }
+    syncBackCallback();
     mShareScrim.animate().alpha(1f).setDuration(150L).start();
   }
 
-  /// Clears the sheet and puts back its grab handle and label.
+  private void destroyShareMap()
+  {
+    if (mShareMap != null)
+    {
+      mShareMap.onPause();
+      mShareMap.onStop();
+      mShareMap.onDestroy();
+      mShareMap = null;
+    }
+  }
+
   private void startSheet()
   {
+    destroyShareMap();
     mShare.removeAllViews();
     View grab = new View(this);
-    grab.setBackground(rounded(mDark ? 0xFF1F252D : 0xFFDDE2E8, dp(2)));
+    grab.setBackground(rounded(mStroke, dp(2)));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(36), dp(4));
     lp.gravity = Gravity.CENTER_HORIZONTAL;
     lp.bottomMargin = dp(18);
     mShare.addView(grab, lp);
     TextView label = label(I18n.t("Send to RYDNEX"));
-    label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+    label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
     label.setLetterSpacing(0.1f);
     mShare.addView(label);
   }
 
   private void hideShare()
   {
-    ++mShareSeq; // A lookup still running must not reopen it.
-    mShareScrim.animate().alpha(0f).setDuration(150L).withEndAction(() -> mShareScrim.setVisibility(View.GONE))
-        .start();
-  }
-
-  @Override
-  @SuppressWarnings("deprecation")
-  public void onBackPressed()
-  {
-    if (mShareScrim.getVisibility() == View.VISIBLE)
-      hideShare();
-    else
-      super.onBackPressed();
-  }
-
-  private TextView label(String s)
-  {
-    TextView t = text(s, 12, true, mAccent);
-    t.setAllCaps(true);
-    t.setLetterSpacing(0.08f);
-    return t;
-  }
-
-  private LinearLayout.LayoutParams fill(int top)
-  {
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                                                                 ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.topMargin = top;
-    return lp;
-  }
-
-  @Override
-  protected void onResume()
-  {
-    super.onResume();
-    mState.addListener(this);
-    mHandler.post(mTick);
-    if (mBonding != null)
-      registerBondReceiverIfNeeded();
-    onBackFromSettings();
-    WeatherUpdater.update(this);
-    if (mState.isPaired())
-      LinkService.start(this, "app");
-  }
-
-  @Override
-  protected void onPause()
-  {
-    super.onPause();
-    mState.removeListener(this);
-    mHandler.removeCallbacks(mTick);
-    unregisterBondReceiverIfNeeded();
-  }
-
-  @Override
-  protected void onDestroy()
-  {
-    stopBonding();
-    super.onDestroy();
-  }
-
-  @Override
-  public void onLinkStateChanged()
-  {
-    render();
+    ++mShareSeq;
+    mShareScrim.animate().alpha(0f).setDuration(150L).withEndAction(() -> {
+      mShareScrim.setVisibility(View.GONE);
+      destroyShareMap();
+      syncBackCallback();
+    }).start();
   }
 
   // ---- Rendering ----
@@ -595,15 +1119,27 @@ public final class MainActivity extends Activity implements LinkState.Listener
   {
     showPinRefusal();
     SimpleDateFormat hm = new SimpleDateFormat("HH:mm", I18n.locale());
+    if (mTab == 0)
+      renderBikeTab(hm);
+    else if (mTab == 1)
+      renderRidesTab();
+    else
+      renderSettingsTab();
+  }
+
+  private void renderBikeTab(SimpleDateFormat hm)
+  {
     String label;
     String title = mState.headName();
     StringBuilder detail = new StringBuilder();
     int labelColor = mAccent;
+    boolean warnBorder = false;
+
     switch (mState.status())
     {
     case NOT_PAIRED:
       label = I18n.t("Not paired");
-      title = I18n.t("No head unit");
+      title = I18n.t("Pair your Head Unit");
       if (mBonding != null)
       {
         long left = Math.max(0, mBondStart + BOND_TIMEOUT_MS - System.currentTimeMillis()) / 1000;
@@ -615,20 +1151,15 @@ public final class MainActivity extends Activity implements LinkState.Listener
       {
         label = I18n.t("Pairing didn't finish");
         labelColor = mWarn;
+        warnBorder = true;
       }
       else if (mPairingNote == null)
         detail.append(I18n.t("On RYDNEX open Settings → Phone link → Pair a phone, then tap Pair here."));
       break;
     case CONNECTED:
-      label = I18n.t("Connected");
+      label = I18n.t("Connected · Encrypted BLE");
       labelColor = mOk;
-      int battery = mState.headBattery();
-      if (battery >= 0)
-        detail.append(I18n.t("Head unit ")).append(battery).append('%').append(mState.headCharging() ? I18n.t(" charging") : "")
-            .append(" · ");
       detail.append(I18n.t("since ")).append(hm.format(new Date(mState.connectedSince())));
-      if (!mState.headApp().isEmpty())
-        detail.append(I18n.t("\nRYDNEX ")).append(mState.headApp());
       break;
     case CONNECTING:
       label = I18n.t("Connecting");
@@ -636,9 +1167,12 @@ public final class MainActivity extends Activity implements LinkState.Listener
       break;
     case BLUETOOTH_OFF:
       label = I18n.t("Bluetooth is off");
+      labelColor = mWarn;
+      warnBorder = true;
       detail.append(I18n.t("Turn Bluetooth on to link with RYDNEX."));
       break;
     case REPAIR_NEEDED:
+      warnBorder = true;
       if (isForgotten())
       {
         label = I18n.t("Forgotten");
@@ -659,6 +1193,9 @@ public final class MainActivity extends Activity implements LinkState.Listener
       label = I18n.t("Waiting");
       detail.append(lastSeen(hm)).append(I18n.t("\nConnects by itself when the bike is on."));
     }
+
+    mStatusCard.setBackground(warnBorder ? LinkTheme.rounded(mCard, Math.max(1, dp(1)), mWarn, dp(18))
+                                         : mTheme.cardBg(this));
     mStatusLabel.setText(label);
     mStatusLabel.setTextColor(labelColor);
     mStatusDot.setBackground(rounded(labelColor, dp(5)));
@@ -666,6 +1203,24 @@ public final class MainActivity extends Activity implements LinkState.Listener
     if (mPairingNote != null)
       detail.append(detail.length() > 0 ? "\n" : "").append(mPairingNote);
     mStatusDetail.setText(detail);
+
+    if (!mState.headApp().isEmpty() && mState.isPaired())
+    {
+      mAppVerBadge.setText("v" + mState.headApp());
+      mAppVerBadge.setVisibility(View.VISIBLE);
+    }
+    else
+      mAppVerBadge.setVisibility(View.GONE);
+
+    if (mState.status() == LinkState.Status.CONNECTED && mState.headBattery() >= 0)
+    {
+      mBatteryVal.setText("\u26A1 " + mState.headBattery() + "%");
+      mBatterySub.setText(mState.headCharging() ? I18n.t("Charging") : I18n.t("Battery"));
+      mBatteryBadge.setVisibility(View.VISIBLE);
+    }
+    else
+      mBatteryBadge.setVisibility(View.GONE);
+
     LinkState.Status s = mState.status();
     boolean pairing = s == LinkState.Status.NOT_PAIRED || (s == LinkState.Status.REPAIR_NEEDED && isForgotten());
     mConnectNow.setText(pairing ? mPairingFailed ? I18n.t("Try again") : I18n.t("Pair with RYDNEX") : I18n.t("Connect now"));
@@ -678,222 +1233,163 @@ public final class MainActivity extends Activity implements LinkState.Listener
                                   : View.GONE);
     mPairCancel.setVisibility(mBonding != null ? View.VISIBLE : View.GONE);
     renderUnitsRow();
-    NotifPrefs prefs = new NotifPrefs(this);
-    int allowed = prefs.allowedCount();
-    if (!NotifListener.isEnabled(this))
-      mNotifsDetail.setText(I18n.t("Off · allow notification access below"));
-    else if (!prefs.enabled())
-      mNotifsDetail.setText(I18n.t("Off"));
-    else if (allowed == 0)
-      mNotifsDetail.setText(I18n.t("No apps switched on yet"));
-    else
-    {
-      SpannableStringBuilder sb = new SpannableStringBuilder();
-      sb.append(String.valueOf(prefs.sentToday()), new StyleSpan(Typeface.BOLD), 0);
-      int dimFrom = sb.length();
-      sb.append(I18n.t(" sent today"));
-      sb.append(" · ").append(String.valueOf(allowed)).append(allowed == 1 ? I18n.t(" app on") : I18n.t(" apps on"));
-      sb.setSpan(new ForegroundColorSpan(mDim), dimFrom, sb.length(), 0);
-      mNotifsDetail.setText(sb);
-    }
-    renderBike();
-    renderTrips(hm);
-    renderWeather(hm);
+
+    mNearbyWarnCard.setVisibility(LinkService.hasPermission(this) ? View.GONE : View.VISIBLE);
+
+    renderBikeCard();
+    renderQueuedGpx(hm);
+    renderBentoGrid(hm);
     renderPlaces(hm);
-    mNotifsCard.setVisibility(Features.isOn(this, Features.FORWARD) ? View.VISIBLE : View.GONE);
-    mWeather.setVisibility(Features.isOn(this, Features.WEATHER) ? mWeather.getVisibility() : View.GONE);
-    renderSetup();
   }
 
-  private void renderWeather(SimpleDateFormat hm)
+  private void renderUnitsRow()
   {
-    mWeather.removeAllViews();
-    Messages.Weather w = null;
-    String json = mState.weather();
-    try
+    List<LinkState.HeadUnit> units = mState.units();
+    if (units.isEmpty())
     {
-      w = json == null ? null : Messages.parseWeather(json);
-    }
-    catch (ProtocolException e)
-    {
-      Log.w(TAG, "Dropping a broken stored forecast", e);
-    }
-    boolean busy = WeatherUpdater.isBusy();
-    mWeather.setVisibility(w == null && !busy ? View.GONE : View.VISIBLE);
-    mWeather.addView(label(I18n.t("Weather")));
-    if (w == null)
-    {
-      TextView loading = text(I18n.t("Getting the weather…"), 17, true, mText);
-      loading.setPadding(0, dp(4), 0, 0);
-      mWeather.addView(loading);
+      mUnitsBar.setVisibility(View.GONE);
       return;
     }
-    LinearLayout row = new LinearLayout(this);
-    row.setOrientation(LinearLayout.HORIZONTAL);
-    row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setPadding(0, dp(4), 0, dp(4));
-    TextView big = text(w.temp + "° " + I18n.t(Forecast.name(w.code)), 30, true, mText);
-    big.setTypeface(Fonts.condensedBold(this));
-    row.addView(big, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    if (!w.city.isEmpty())
-      row.addView(text(w.city, 15, false, mDim));
-    mWeather.addView(row);
-    String rain = I18n.rainHint(Forecast.rainHint(w));
-    if (!rain.isEmpty())
-      mWeather.addView(text(rain, 15, true, mDark ? 0xFF5EA2FF : 0xFF1E63C8));
-    String updated = busy ? I18n.t("Updating…") : I18n.t("Updated ") + hm.format(new Date(w.time * 1000)) + I18n.t(" for this phone's location");
-    TextView when = text(updated, 15, false, mDim);
-    when.setPadding(0, dp(4), 0, 0);
-    mWeather.addView(when);
+    mUnitsBar.setVisibility(View.VISIBLE);
+    StringBuilder names = new StringBuilder();
+    for (int i = 0; i < units.size(); i++)
+    {
+      if (i > 0)
+        names.append(" · ");
+      names.append(units.get(i).name);
+    }
+    SpannableStringBuilder sb = new SpannableStringBuilder();
+    String prefix = I18n.t("Paired head units") + ": ";
+    sb.append(prefix);
+    sb.setSpan(new ForegroundColorSpan(mDim), 0, prefix.length(), 0);
+    int namesStart = sb.length();
+    sb.append(names);
+    sb.setSpan(new ForegroundColorSpan(mText), namesStart, sb.length(), 0);
+    sb.setSpan(new StyleSpan(Typeface.BOLD), namesStart, sb.length(), 0);
+    mUnitsText.setText(sb);
+    mUnitsAction.setText(units.size() > 1 ? I18n.t("Switch ›") : I18n.t("Manage") + " ›");
   }
 
-  private void renderTrips(SimpleDateFormat hm)
+  private void renderBikeCard()
   {
-    mTrips.removeAllViews();
-    mTrips.setVisibility(mState.isPaired() ? View.VISIBLE : View.GONE);
-    TextView label = text(I18n.t("Trips"), 12, true, mAccent);
-    label.setAllCaps(true);
-    label.setLetterSpacing(0.08f);
-    mTrips.addView(label);
-    TripQueue queue = new TripQueue(this);
-    String last = "";
-    for (TripQueue.Entry e : queue.entries())
-    {
-      if (e.sent)
-      {
-        if (last.isEmpty())
-          last = I18n.t(" Last: ") + e.name + ", " + hm.format(new Date(e.time));
-        continue;
-      }
-      LinkState.HeadUnit unit = mState.unit(e.address);
-      LinearLayout row = new LinearLayout(this);
-      row.setOrientation(LinearLayout.HORIZONTAL);
-      row.setGravity(Gravity.CENTER_VERTICAL);
-      row.setPadding(0, dp(8), 0, dp(4));
-      LinearLayout texts = new LinearLayout(this);
-      texts.setOrientation(LinearLayout.VERTICAL);
-      TextView name = text(e.name, 16, true, mText);
-      name.setSingleLine(true);
-      name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      texts.addView(name);
-      texts.addView(text(I18n.t("Waiting for ") + (unit == null ? I18n.t("RYDNEX") : unit.name), 14, false, mWarn));
-      row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      String id = e.id;
-      row.addView(button(I18n.t("Cancel"), false, v -> {
-        queue.cancel(id);
-        render();
-      }));
-      mTrips.addView(row);
-    }
-    TextView hint = text(I18n.t("Send a .gpx route to RYDNEX.") + last, 15, false, mDim);
-    hint.setPadding(0, dp(4), 0, dp(10));
-    mTrips.addView(hint);
-    mTrips.addView(button(I18n.t("Send GPX to RYDNEX"), true, v -> startActivity(new Intent(this, SendTripActivity.class))));
-    LinkState.HeadUnit unit = mState.unit(mState.address());
-    if (unit != null && Protocol.supportsRides(unit.minor))
-    {
-      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                                                                   ViewGroup.LayoutParams.WRAP_CONTENT);
-      lp.topMargin = dp(8);
-      mTrips.addView(button(I18n.t("Rides on RYDNEX ›"), false, v -> startActivity(new Intent(this, RidesActivity.class))),
-                     lp);
-    }
-  }
-
-  private void renderBike()
-  {
-    mBike.removeAllViews();
     BikeStore store = BikeStore.get(this);
     BikeStore.Pos pos = store.pos();
     boolean show = mState.isPaired() && Features.isOn(this, Features.BIKE) && pos != null;
-    mBike.setVisibility(show ? View.VISIBLE : View.GONE);
+    mBikeCard.setVisibility(show ? View.VISIBLE : View.GONE);
     if (!show)
       return;
+
     long ageMs = Math.max(0, System.currentTimeMillis() - pos.fixTime);
     boolean stale = ageMs > 48L * 3_600_000L;
-    LinearLayout head = new LinearLayout(this);
-    head.setGravity(Gravity.CENTER_VERTICAL);
-    TextView label = text(I18n.t("Bike"), 12, true, mAccent);
-    label.setAllCaps(true);
-    label.setLetterSpacing(0.08f);
-    head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    if (pos.parked && calendarDayDiff(pos.fixTime, System.currentTimeMillis()) >= 7)
-    {
-      TextView tag = text(I18n.t("May be outdated"), 11, true, mWarn);
-      tag.setGravity(Gravity.CENTER);
-      tag.setPadding(dp(8), dp(2), dp(8), dp(2));
-      tag.setBackground(rounded((mWarn & 0x00FFFFFF) | 0x33000000, dp(10)));
-      head.addView(tag);
-    }
-    mBike.addView(head);
+    mBikeOutdatedTag.setVisibility(
+        pos.parked && calendarDayDiff(pos.fixTime, System.currentTimeMillis()) >= 7 ? View.VISIBLE : View.GONE);
+    mBikeStaleText.setVisibility(stale ? View.VISIBLE : View.GONE);
+
     String when = new SimpleDateFormat("EEE d MMM · HH:mm", I18n.locale()).format(new Date(pos.fixTime));
     if (!pos.parked)
     {
-      mBike.addView(text(ageMs <= 120_000 ? I18n.t("Riding") : I18n.t("Last seen riding ") + ageSuffix(pos.fixTime),
-                         16, true, mText));
-      mBike.addView(text(when, 13, false, mDim));
-      if (stale)
-        addStaleLine();
+      mBikeStatusText.setText(ageMs <= 120_000 ? I18n.t("Riding")
+                                               : I18n.t("Last seen riding ") + ageSuffix(pos.fixTime));
+      mBikeWhenText.setText(when);
+      mBikeHintText.setVisibility(View.GONE);
+      mBikeMapFrame.setVisibility(View.GONE);
+      mBikeNoteBar.setVisibility(View.GONE);
+      mBikeButtonsRow.setVisibility(View.GONE);
       return;
     }
-    mBike.addView(text(ageMs < 60_000 ? I18n.t("Parked just now") : I18n.t("Parked ") + ageSuffix(pos.fixTime),
-                       16, true, mText));
-    mBike.addView(text(when, 13, false, mDim));
+
+    String ageStr = ageMs < 60_000 ? I18n.t("Parked just now") : I18n.t("Parked ") + ageSuffix(pos.fixTime);
+    mBikeStatusText.setText(ageStr);
+    mBikeWhenText.setText(when);
+
     if (pos.approximate())
     {
-      TextView hint = text(I18n.t("GPS was lost ") + (pos.accuracyM > 0 ? pos.accuracyM + " m " : "")
-                               + I18n.t("from here: probably indoors."),
-                           13, false, mWarn);
-      hint.setPadding(0, dp(6), 0, 0);
-      mBike.addView(hint);
+      mBikeHintText.setText(I18n.t("GPS was lost ") + (pos.accuracyM > 0 ? pos.accuracyM + " m " : "")
+                                + I18n.t("from here: probably indoors."));
+      mBikeHintText.setVisibility(View.VISIBLE);
     }
-    if (stale)
-      addStaleLine();
-    MapPreview map = new MapPreview(this, pos.lat, pos.lon, 0xFFE8EEF5, mAccent, mDark);
-    LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150));
-    mlp.topMargin = dp(8);
-    mBike.addView(map, mlp);
-    map.setOnClickListener(v -> InteractiveMap.show(this, I18n.t("Parked bike"), pos.lat, pos.lon, 16, null,
-                                                    mAccent, mDark));
-    if (store.hasNote())
+    else
     {
-      LinearLayout row = new LinearLayout(this);
-      row.setGravity(Gravity.CENTER_VERTICAL);
-      row.setPadding(dp(14), dp(14), dp(14), dp(14));
-      row.setMinimumHeight(dp(52));
-      row.setBackground(rounded(mDark ? 0xFF1F252D : 0xFFEFF2F5, dp(12)));
-      String note = store.note().isEmpty() ? I18n.t("Photo") : store.note();
-      TextView t = text(note, 16, false, mText);
-      t.setSingleLine(true);
-      t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      row.addView(text("›", 20, false, mDim));
-      row.setOnClickListener(v -> startActivity(new Intent(this, BikeNoteActivity.class)));
-      LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                                                                    ViewGroup.LayoutParams.WRAP_CONTENT);
-      rlp.topMargin = dp(10);
-      mBike.addView(row, rlp);
+      mBikeHintText.setVisibility(View.GONE);
     }
-    LinearLayout buttons = new LinearLayout(this);
-    buttons.setPadding(0, dp(10), 0, 0);
-    TextView walk = button(I18n.t("Walk to bike"), true, v -> walkTo(pos));
-    LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    buttons.addView(walk, wlp);
-    if (!store.hasNote())
+
+    mBikeMapFrame.setVisibility(View.VISIBLE);
+    mBikeButtonsRow.setVisibility(View.VISIBLE);
+
+    if (mBikeMap == null || Math.abs(mBikeMapLat - pos.lat) >= 1e-6 || Math.abs(mBikeMapLon - pos.lon) >= 1e-6)
     {
-      TextView note = button(I18n.t("Note"), false, v -> startActivity(new Intent(this, BikeNoteActivity.class)));
-      LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-      nlp.leftMargin = dp(8);
-      buttons.addView(note, nlp);
+      if (mBikeMap != null)
+      {
+        mBikeMap.onPause();
+        mBikeMap.onStop();
+        mBikeMap.onDestroy();
+        mBikeMapHost.removeAllViews();
+      }
+      mBikeMap = new MapPreview(this, pos.lat, pos.lon, mSubtle, mAccent, mDark);
+      mBikeMapLat = pos.lat;
+      mBikeMapLon = pos.lon;
+      mBikeMapHost.addView(mBikeMap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                 ViewGroup.LayoutParams.MATCH_PARENT));
+      if (mResumed)
+      {
+        mBikeMap.onStart();
+        mBikeMap.onResume();
+      }
     }
-    mBike.addView(buttons);
+    final String mapSub = ageStr + " · " + when;
+    mBikeMap.setOnClickListener(
+        v -> InteractiveMap.showBike(this, I18n.t("Parked bike"), mapSub, pos.lat, pos.lon, mAccent));
+
+    boolean hasText = !store.note().isEmpty();
+    boolean hasPhoto = store.hasPhoto();
+    boolean saved = hasText || hasPhoto;
+    String pillSnippet = hasText ? store.note() : new SimpleDateFormat("HH:mm", I18n.locale()).format(new Date(pos.fixTime));
+    mBikeMapPill.setText(I18n.t("Parked · ") + pillSnippet);
+
+    mBikeNoteBar.setVisibility(saved ? View.VISIBLE : View.GONE);
+    if (saved)
+    {
+      mBikeNoteIcon.setImageDrawable(LinkTheme.noteIcon(this, hasText, hasPhoto, mAccent));
+      mBikeNoteText.setText(hasText ? store.note() : I18n.t("Parking photo saved"));
+      if (hasPhoto)
+      {
+        File pf = store.photo();
+        long mod = pf.lastModified();
+        if (mThumbMod != mod)
+        {
+          mThumbMod = mod;
+          mBikeNoteThumb.setImageBitmap(decodeThumb(pf, dp(38)));
+        }
+        mBikeNoteThumb.setVisibility(View.VISIBLE);
+      }
+      else
+      {
+        mBikeNoteThumb.setVisibility(View.GONE);
+      }
+    }
+
+    mBikeWalkBtn.setOnClickListener(v -> walkTo(pos));
+    String btnLbl = hasText && hasPhoto ? I18n.t("Note & photo")
+                    : hasPhoto          ? I18n.t("Photo")
+                    : hasText           ? I18n.t("Note")
+                                        : I18n.t("Add note");
+    mBikeNoteBtnLabel.setText(btnLbl);
+    mBikeNoteBtnIcon.setImageDrawable(LinkTheme.noteIcon(this, hasText, hasPhoto, saved ? mAccent : mText));
+    mBikeNoteBtn.setBackground(saved ? LinkTheme.rounded(mSubtle, Math.round(LinkTheme.dp(this, 1.5f)), mAccent, dp(14))
+                                     : LinkTheme.rounded(mSubtle, Math.max(1, dp(1)), mStroke, dp(14)));
   }
 
-  private void addStaleLine()
+  private static Bitmap decodeThumb(File file, int targetPx)
   {
-    TextView line = text(I18n.t("RYDNEX hasn't sent a newer position since then."), 13, false, mDim);
-    line.setPadding(0, dp(6), 0, 0);
-    mBike.addView(line);
+    BitmapFactory.Options o = new BitmapFactory.Options();
+    o.inJustDecodeBounds = true;
+    BitmapFactory.decodeFile(file.getPath(), o);
+    int sample = 1;
+    while (o.outWidth / (sample * 2) >= targetPx && o.outHeight / (sample * 2) >= targetPx)
+      sample *= 2;
+    o.inJustDecodeBounds = false;
+    o.inSampleSize = sample;
+    return BitmapFactory.decodeFile(file.getPath(), o);
   }
 
   private void walkTo(BikeStore.Pos pos)
@@ -916,26 +1412,218 @@ public final class MainActivity extends Activity implements LinkState.Listener
     }
   }
 
+  private void renderQueuedGpx(SimpleDateFormat hm)
+  {
+    mQueuedGpxStrip.removeAllViews();
+    TripQueue queue = new TripQueue(this);
+    boolean hasPending = false;
+    for (TripQueue.Entry e : queue.entries())
+    {
+      if (e.sent)
+        continue;
+      hasPending = true;
+      LinkState.HeadUnit unit = mState.unit(e.address);
+      LinearLayout row = new LinearLayout(this);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      row.setGravity(Gravity.CENTER_VERTICAL);
+      LinearLayout texts = new LinearLayout(this);
+      texts.setOrientation(LinearLayout.VERTICAL);
+      TextView name = text(e.name, 15, true, mText);
+      name.setSingleLine(true);
+      name.setEllipsize(TextUtils.TruncateAt.END);
+      texts.addView(name);
+      TextView sub = text(I18n.t("Waiting for ") + (unit == null ? I18n.t("RYDNEX") : unit.name)
+                              + " · " + hm.format(new Date(e.time)),
+                          12, false, mWarn);
+      sub.setSingleLine(true);
+      sub.setEllipsize(TextUtils.TruncateAt.END);
+      texts.addView(sub);
+      row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      String id = e.id;
+      row.addView(mTheme.button(this, I18n.t("Cancel"), false, () -> {
+        queue.cancel(id);
+        render();
+      }));
+      mQueuedGpxStrip.addView(row);
+    }
+    mQueuedGpxStrip.setVisibility(hasPending ? View.VISIBLE : View.GONE);
+  }
+
+  private void renderBentoGrid(SimpleDateFormat hm)
+  {
+    mBentoGrid.removeAllViews();
+
+    // 1. Notifications
+    NotifPrefs np = new NotifPrefs(this);
+    boolean notifOn = Features.isOn(this, Features.FORWARD);
+    String nTitle;
+    String nSub;
+    if (!notifOn)
+    {
+      nTitle = I18n.t("Off");
+      nSub = I18n.t("Tap to turn on");
+    }
+    else if (!NotifListener.isEnabled(this))
+    {
+      nTitle = I18n.t("Off");
+      nSub = I18n.t("Notification access needed");
+    }
+    else
+    {
+      int allowed = np.allowedCount();
+      nTitle = allowed + (allowed == 1 ? I18n.t(" app on") : I18n.t(" apps on"));
+      nSub = np.sentToday() + I18n.t(" sent today");
+    }
+    LinearLayout cNotifs = bentoCard(I18n.t("Notifications"), nTitle, nSub, notifOn ? mText : mDim, -1, () -> {
+      if (Features.isOn(this, Features.FORWARD))
+        startActivity(new Intent(this, NotificationsActivity.class));
+      else
+        turnOn(Features.FORWARD);
+    });
+
+    // 2. Live Relay (Weather + TomTom Traffic)
+    boolean weatherOn = Features.isOn(this, Features.WEATHER);
+    String wTitle = I18n.t("Weather off");
+    if (weatherOn)
+    {
+      Messages.Weather w = null;
+      String json = mState.weather();
+      try
+      {
+        w = json == null ? null : Messages.parseWeather(json);
+      }
+      catch (ProtocolException ignored)
+      {
+      }
+      wTitle = w != null ? w.temp + "° " + I18n.t(Forecast.name(w.code))
+                         : (WeatherUpdater.isBusy() ? I18n.t("Updating…") : I18n.t("Weather"));
+    }
+    String ttKey = OnlineData.tomTomKey(this);
+    boolean ttActive = !ttKey.isEmpty() && !OnlineData.isBlocked(this);
+    String wSub = ttActive ? "TomTom Traffic \u2713" : (weatherOn ? I18n.t("Traffic off") : I18n.t("Tap to turn on"));
+    LinearLayout cRelay = bentoCard(I18n.t("Live relay"), wTitle, wSub, weatherOn ? mText : mDim,
+                                    (weatherOn || ttActive) ? mOk : mDim, () -> {
+      if (!weatherOn)
+        turnOn(Features.WEATHER);
+      else
+        selectTab(2);
+    });
+
+    // 3. Send Trip
+    TripQueue tq = new TripQueue(this);
+    String lastTrip = I18n.t("Share from Maps or .gpx");
+    for (TripQueue.Entry e : tq.entries())
+    {
+      lastTrip = e.name + " · " + hm.format(new Date(e.time));
+      break;
+    }
+    LinearLayout cTrip = bentoCard(I18n.t("Send trip"), I18n.t("Send GPX / Place"), lastTrip, mText, -1,
+                                   () -> startActivity(new Intent(this, SendTripActivity.class)));
+
+    // 4. Bike Rides
+    Rides.RidesList rlist = mRidesRepo.list();
+    String rTitle = rlist != null ? RidesActivity.km(rlist.week.meters) : I18n.t("Rides");
+    String rSub = rlist != null
+                      ? (rlist.week.count > 0 ? rlist.week.count + " " + I18n.t("this week")
+                                              : rlist.all.count + (rlist.all.count == 1 ? I18n.t(" ride") : I18n.t(" rides")))
+                      : I18n.t("Tap to open");
+    LinearLayout cRides = bentoCard(I18n.t("Bike rides"), rTitle, rSub, mText, -1, () -> selectTab(1));
+
+    LinearLayout row1 = new LinearLayout(this);
+    row1.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams left1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    left1.rightMargin = dp(6);
+    row1.addView(cNotifs, left1);
+    LinearLayout.LayoutParams right1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    right1.leftMargin = dp(6);
+    row1.addView(cRelay, right1);
+    LinearLayout.LayoutParams row1Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+    row1Lp.bottomMargin = dp(12);
+    mBentoGrid.addView(row1, row1Lp);
+
+    LinearLayout row2 = new LinearLayout(this);
+    row2.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams left2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    left2.rightMargin = dp(6);
+    row2.addView(cTrip, left2);
+    LinearLayout.LayoutParams right2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    right2.leftMargin = dp(6);
+    row2.addView(cRides, right2);
+    LinearLayout.LayoutParams row2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+    row2Lp.bottomMargin = dp(12);
+    mBentoGrid.addView(row2, row2Lp);
+  }
+
+  private LinearLayout bentoCard(String header, String value, String sub, int valueColor, int dotColor,
+                                 Runnable onClick)
+  {
+    LinearLayout c = new LinearLayout(this);
+    c.setOrientation(LinearLayout.VERTICAL);
+    c.setPadding(dp(14), dp(12), dp(14), dp(12));
+    c.setBackground(mTheme.pressableCardBg(this));
+    c.setMinimumHeight(dp(96));
+
+    LinearLayout headRow = new LinearLayout(this);
+    headRow.setOrientation(LinearLayout.HORIZONTAL);
+    headRow.setGravity(Gravity.CENTER_VERTICAL);
+    TextView h = text(header, 12.5f, true, mAccent);
+    h.setAllCaps(true);
+    h.setLetterSpacing(0.06f);
+    h.setSingleLine(true);
+    h.setEllipsize(TextUtils.TruncateAt.END);
+    headRow.addView(h, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    if (dotColor != -1)
+    {
+      View dot = new View(this);
+      dot.setBackground(rounded(dotColor, dp(4)));
+      LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(8), dp(8));
+      dLp.rightMargin = dp(4);
+      headRow.addView(dot, dLp);
+    }
+    TextView chev = text("›", 16, false, mDim);
+    chev.setPadding(dp(4), 0, 0, 0);
+    headRow.addView(chev);
+    c.addView(headRow);
+
+    TextView v = text(value, 19, true, valueColor);
+    v.setSingleLine(true);
+    v.setEllipsize(TextUtils.TruncateAt.END);
+    v.setPadding(0, dp(4), 0, dp(2));
+    c.addView(v);
+
+    TextView s = text(sub, 13, false, mDim);
+    s.setSingleLine(true);
+    s.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(s);
+
+    c.setOnClickListener(view -> onClick.run());
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    lp.bottomMargin = 0;
+    c.setLayoutParams(lp);
+    return c;
+  }
+
   private void renderPlaces(SimpleDateFormat hm)
   {
-    mPlaces.removeAllViews();
-    TextView label = text(I18n.t("Places"), 12, true, mAccent);
-    label.setAllCaps(true);
-    label.setLetterSpacing(0.08f);
-    mPlaces.addView(label);
+    mPlacesCard.removeAllViews();
     List<PlaceQueue.Entry> entries = new PlaceQueue(this).entries();
-    mPlaces.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
+    mPlacesCard.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
+    if (entries.isEmpty())
+      return;
+    mPlacesCard.addView(label(I18n.t("Places")));
     for (int i = 0; i < Math.min(3, entries.size()); ++i)
     {
       PlaceQueue.Entry e = entries.get(i);
       if (i > 0)
       {
         View div = new View(this);
-        div.setBackgroundColor(mDark ? 0xFF1F252D : 0xFFDDE2E8);
+        div.setBackgroundColor(mStroke);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                        Math.max(1, dp(1)));
         divLp.setMargins(0, dp(6), 0, dp(2));
-        mPlaces.addView(div, divLp);
+        mPlacesCard.addView(div, divLp);
       }
       LinearLayout row = new LinearLayout(this);
       row.setOrientation(LinearLayout.HORIZONTAL);
@@ -943,9 +1631,9 @@ public final class MainActivity extends Activity implements LinkState.Listener
       row.setPadding(0, dp(8), 0, dp(4));
       LinearLayout texts = new LinearLayout(this);
       texts.setOrientation(LinearLayout.VERTICAL);
-      TextView name = text(e.place.name, 16, true, mText);
+      TextView name = text(e.place.name, 15, true, mText);
       name.setSingleLine(true);
-      name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      name.setEllipsize(TextUtils.TruncateAt.END);
       texts.addView(name);
       String action = switch (e.place.action)
       {
@@ -954,7 +1642,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
         default -> I18n.t("Show");
       };
       texts.addView(text(action + " · " + (e.sent ? I18n.t("sent ") + hm.format(new Date(e.time)) : I18n.t("waiting for RYDNEX")),
-                         14, false, mDim));
+                         13, false, mDim));
       row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
       View dot = new View(this);
       dot.setBackground(rounded(e.sent ? mOk : mWarn, dp(5)));
@@ -966,165 +1654,220 @@ public final class MainActivity extends Activity implements LinkState.Listener
         showShared(again);
         openSheet();
       });
-      mPlaces.addView(row);
+      mPlacesCard.addView(row);
     }
   }
 
-  // ---- App update ----
+  // ---- Tab 1 (Rides) ----
 
-  private LinearLayout updateRow()
+  private void renderRidesTab()
   {
-    mUpdateButton = button(I18n.t("Check"), false, v -> checkUpdate());
-    LinearLayout row = setupRow(
-        null, I18n.t("Update"), I18n.t("RYDNEX LINK ") + BuildConfig.VERSION_NAME + I18n.t(" · tap Update to download from GitHub"),
-        mDim, mUpdateButton);
-    mUpdateStatus = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(1);
-    return row;
-  }
+    mTabRides.removeAllViews();
 
-  private void updateStatus(String status)
-  {
-    mUpdateStatus.setText(status);
-  }
-
-  private void checkUpdate()
-  {
-    updateStatus(I18n.t("Checking…"));
-    mUpdateButton.setVisibility(View.GONE);
-    LinkUpdater.check((release, error) -> {
-      mUpdateButton.setVisibility(View.VISIBLE);
-      if (release == null || !release.isNewer())
-      {
-        updateStatus(error != null ? error : I18n.t("Up to date"));
-        return;
-      }
-      updateStatus(I18n.t("Version ") + release.version + I18n.t(" is available")
-                   + (release.size > 0 ? String.format(Locale.ENGLISH, " · %.1f MB", release.size / 1e6) : ""));
-      mUpdateButton.setText(I18n.t("Update"));
-      mUpdateButton.setOnClickListener(v -> {
-        updateStatus(I18n.t("Opening in your browser — tap the downloaded file to install it."));
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(release.apkUrl)));
-      });
-    });
-  }
-
-  private void renderUnitsRow()
-  {
-    List<LinkState.HeadUnit> units = mState.units();
-    SpannableStringBuilder sb = new SpannableStringBuilder();
-    if (units.isEmpty())
+    LinearLayout topRow = new LinearLayout(this);
+    topRow.setOrientation(LinearLayout.HORIZONTAL);
+    topRow.setGravity(Gravity.CENTER_VERTICAL);
+    topRow.setPadding(dp(2), dp(2), dp(2), dp(12));
+    LinearLayout titleCol = new LinearLayout(this);
+    titleCol.setOrientation(LinearLayout.VERTICAL);
+    TextView ridesTitle = text(I18n.t("Rides on RYDNEX"), 22, true, mText);
+    ridesTitle.setTypeface(Fonts.condensedBold(this));
+    ridesTitle.setSingleLine(true);
+    ridesTitle.setEllipsize(TextUtils.TruncateAt.END);
+    titleCol.addView(ridesTitle);
+    if (!LinkService.isLinked())
     {
-      sb.append(I18n.t("Head units"));
-      int from = sb.length();
-      sb.append(mBonding != null ? I18n.t(" · pairing…") : I18n.t(" · none paired yet"));
-      sb.setSpan(new ForegroundColorSpan(mDim), from, sb.length(), 0);
-      sb.append("  ›");
-      mUnitsRow.setText(sb);
+      TextView offSub = text(I18n.t("Not connected: showing the last list."), 13, false, mWarn);
+      offSub.setSingleLine(true);
+      offSub.setEllipsize(TextUtils.TruncateAt.END);
+      titleCol.addView(offSub);
+    }
+    topRow.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    TextView gpxBtn = mTheme.button(this, "+ GPX", true,
+                                    () -> startActivity(new Intent(this, SendTripActivity.class)));
+    gpxBtn.setMinHeight(dp(40));
+    gpxBtn.setPadding(dp(14), dp(6), dp(14), dp(6));
+    topRow.addView(gpxBtn);
+    mTabRides.addView(topRow);
+
+    Rides.RidesList list = mRidesRepo.list();
+    if (list == null)
+    {
+      LinearLayout empty = card();
+      empty.addView(text(mRidesRepo.listLoading() ? I18n.t("Loading rides…")
+                         : LinkService.isLinked() ? I18n.t("No rides yet.")
+                                                  : I18n.t("Connect to RYDNEX to see its rides."),
+                         15, true, mDim));
+      LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+      actLp.topMargin = dp(10);
+      if (LinkService.isLinked())
+        empty.addView(mTheme.button(this, I18n.t("Refresh"), false, () -> mRidesRepo.requestList()), actLp);
+      else
+        empty.addView(mTheme.button(this, I18n.t("Connect now"), true, () -> LinkService.start(this, "manual")), actLp);
+      mTabRides.addView(empty);
       return;
     }
-    sb.append(units.size() == 1 ? I18n.t("1 head unit") : units.size() + I18n.t(" head units"));
-    int dimFrom = sb.length();
-    String current = mState.address();
-    boolean linked = mState.status() == LinkState.Status.CONNECTED;
-    for (LinkState.HeadUnit u : units)
-      if (!linked || !u.address.equals(current))
-      {
-        sb.append(" · ").append(u.name).append(u.forgotten ? I18n.t(" forgot this phone")
-                                               : u.refused ? I18n.t(" not accepted")
-                                                           : I18n.t(" waiting"));
-        break;
-      }
-    sb.setSpan(new ForegroundColorSpan(mDim), dimFrom, sb.length(), 0);
-    sb.append("  ›");
-    mUnitsRow.setText(sb);
+
+    LinearLayout totals = new LinearLayout(this);
+    totals.addView(rideTotalCard(I18n.t("Week"), list.week, 0));
+    totals.addView(rideTotalCard(I18n.t("Month"), list.month, dp(10)));
+    totals.addView(rideTotalCard(I18n.t("All time"), list.all, dp(10)));
+    LinearLayout.LayoutParams totalsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                       ViewGroup.LayoutParams.WRAP_CONTENT);
+    totalsLp.bottomMargin = dp(12);
+    mTabRides.addView(totals, totalsLp);
+
+    if (list.rides.isEmpty())
+    {
+      LinearLayout empty = card();
+      empty.addView(text(I18n.t("No rides yet."), 15, false, mDim));
+      mTabRides.addView(empty);
+      return;
+    }
+
+    SimpleDateFormat day = new SimpleDateFormat("EEE d MMM · HH:mm", I18n.locale());
+    for (Rides.Summary s : list.rides)
+    {
+      LinearLayout c = card();
+      c.setOrientation(LinearLayout.HORIZONTAL);
+      c.setGravity(Gravity.CENTER_VERTICAL);
+      c.setPadding(dp(12), dp(12), dp(14), dp(12));
+      c.setBackground(mTheme.pressableCardBg(this));
+
+      boolean onPhone = mRidesRepo.onPhone(s.id);
+      Rides.Track tr = onPhone ? mRidesRepo.track(s.id) : null;
+      LinkRadarView radar = new LinkRadarView(this, tr != null ? tr.lat : null, tr != null ? tr.lon : null, mTheme);
+      LinearLayout.LayoutParams radarLp = new LinearLayout.LayoutParams(dp(60), dp(50));
+      radarLp.rightMargin = dp(12);
+      c.addView(radar, radarLp);
+
+      LinearLayout info = new LinearLayout(this);
+      info.setOrientation(LinearLayout.VERTICAL);
+      LinearLayout head = new LinearLayout(this);
+      head.setGravity(Gravity.CENTER_VERTICAL);
+      TextView when = text(day.format(new Date(s.id * 1000)), 15, true, mText);
+      when.setSingleLine(true);
+      when.setEllipsize(TextUtils.TruncateAt.END);
+      head.addView(when, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+      TextView statusPill = text(onPhone ? I18n.t("On phone") : "BLE \u2193", 11, true, onPhone ? mOk : mDim);
+      statusPill.setSingleLine(true);
+      statusPill.setPadding(dp(7), dp(2), dp(7), dp(2));
+      statusPill.setBackground(mTheme.recessedBg(this, 6));
+      LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                       ViewGroup.LayoutParams.WRAP_CONTENT);
+      pillLp.leftMargin = dp(8);
+      head.addView(statusPill, pillLp);
+      info.addView(head);
+
+      SpannableStringBuilder stats = new SpannableStringBuilder();
+      String distDur = RidesActivity.km(s.meters) + " · " + RidesActivity.duration(s.movingMs);
+      stats.append(distDur, new StyleSpan(Typeface.BOLD), 0);
+      stats.setSpan(new ForegroundColorSpan(mText), 0, distDur.length(), 0);
+      int avgStart = stats.length();
+      stats.append(" · " + Math.round(s.avgKmh) + " km/h · ");
+      stats.setSpan(new ForegroundColorSpan(mDim), avgStart, stats.length(), 0);
+      int maxStart = stats.length();
+      stats.append(Math.round(s.maxKmh) + " km/h", new StyleSpan(Typeface.BOLD), 0);
+      stats.setSpan(new ForegroundColorSpan(mAccent), maxStart, stats.length(), 0);
+      TextView statsView = text("", 14, false, mDim);
+      statsView.setText(stats);
+      statsView.setSingleLine(true);
+      statsView.setEllipsize(TextUtils.TruncateAt.END);
+      statsView.setPadding(0, dp(4), 0, 0);
+      info.addView(statsView);
+
+      c.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      c.setOnClickListener(v -> startActivity(new Intent(this, RideDetailActivity.class).putExtra("id", s.id)));
+      mTabRides.addView(c);
+    }
   }
 
-  private static long calendarDayDiff(long from, long to)
+  private View rideTotalCard(String lbl, Rides.Totals t, int leftMargin)
   {
-    TimeZone tz = TimeZone.getDefault();
-    return (to + tz.getOffset(to)) / 86_400_000L - (from + tz.getOffset(from)) / 86_400_000L;
+    LinearLayout c = card();
+    c.setPadding(dp(12), dp(10), dp(12), dp(10));
+    TextView lblView = text(lbl, 12.5f, true, mDim);
+    lblView.setSingleLine(true);
+    lblView.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(lblView);
+    TextView val = text(RidesActivity.km(t.meters), 19, true, mText);
+    val.setSingleLine(true);
+    val.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(val);
+    TextView cnt = text(t.count + (t.count == 1 ? I18n.t(" ride") : I18n.t(" rides")), 13, false, mDim);
+    cnt.setSingleLine(true);
+    cnt.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(cnt);
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    lp.leftMargin = leftMargin;
+    lp.bottomMargin = 0;
+    c.setLayoutParams(lp);
+    return c;
   }
 
-  private static String ageSuffix(long fixTime)
-  {
-    long now = System.currentTimeMillis();
-    long minutes = Math.max(0, now - fixTime) / 60_000L;
-    if (minutes < 1)
-      return I18n.t("just now");
-    if (minutes < 60)
-      return String.format(I18n.locale(), I18n.t("%d min ago"), minutes);
-    long hours = minutes / 60;
-    if (hours < 24)
-      return hours == 1 ? I18n.t("1 hour ago") : String.format(I18n.locale(), I18n.t("%d hours ago"), hours);
-    long days = calendarDayDiff(fixTime, now);
-    if (days < 1)
-      days = hours / 24;
-    if (days < 7)
-      return days == 1 ? I18n.t("1 day ago") : String.format(I18n.locale(), I18n.t("%d days ago"), days);
-    if (days < 14)
-      return I18n.t("a week ago");
-    return String.format(I18n.locale(), I18n.t("%d weeks ago"), days / 7);
-  }
+  // ---- Tab 2 (Settings) ----
 
-  private String lastSeen(SimpleDateFormat hm)
+  private void renderSettingsTab()
   {
-    long seen = mState.lastSeen();
-    if (seen == 0)
-      return I18n.t("Not seen yet.");
-    long min = (System.currentTimeMillis() - seen) / 60_000L;
-    String ago = min < 1 ? I18n.t("just now") : min < 60 ? min + I18n.t(" min ago") : min < 2880 ? min / 60 + I18n.t(" h ago") : min / 1440 + I18n.t(" days ago");
-    return I18n.t("Last seen ") + hm.format(new Date(seen)) + ", " + ago + ".";
-  }
+    // Head units summary card
+    mHeadUnitsCard.removeAllViews();
+    mHeadUnitsCard.addView(label(I18n.t("Head units")));
+    List<LinkState.HeadUnit> units = mState.units();
+    String sub = units.isEmpty() ? I18n.t("No head unit paired yet.")
+                                 : mState.headName() + " · "
+                                       + (units.size() == 1 ? I18n.t("1 paired head unit")
+                                                            : units.size() + " " + I18n.t("Paired head units"));
+    mHeadUnitsCard.addView(setupRow(null, mState.headName(), sub, mDim,
+                                    mTheme.button(this, I18n.t("Manage"), false,
+                                                  () -> startActivity(new Intent(this, HeadUnitsActivity.class)))));
 
-  private TextView sectionLabel(String s)
-  {
-    TextView t = text(s, 12, true, mAccent);
-    t.setAllCaps(true);
-    t.setLetterSpacing(0.08f);
-    t.setPadding(dp(4), dp(12), 0, dp(4));
-    return t;
-  }
-
-  private void renderSetup()
-  {
+    // Features card (Nearby devices + 5 Features)
+    mFeaturesCard.removeAllViews();
+    mFeaturesCard.addView(label(I18n.t("Features")));
     boolean nearby = LinkService.hasPermission(this);
-    mNeeded.removeAllViews();
-    setupRow(mNeeded, I18n.t("Nearby devices"), nearby ? I18n.t("Allowed") : I18n.t("To connect to RYDNEX"), mDim,
-             nearby
-                 ? text("✓", 18, true, mOk)
-                 : button(I18n.t("Allow"), true,
-                          v -> requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, REQ_NEARBY)));
-    mRoot.removeView(mNeededBox);
-    int featuresIdx = mRoot.indexOfChild(mFeaturesBox);
-    int statusIdx = mRoot.indexOfChild(mStatusCard);
-    int targetIdx = nearby ? Math.max(0, featuresIdx) : Math.min(mRoot.getChildCount(), statusIdx + 1);
-    mRoot.addView(mNeededBox, targetIdx);
-
-    mFeatures.removeAllViews();
+    setupRow(mFeaturesCard, I18n.t("Nearby devices"), nearby ? I18n.t("Allowed") : I18n.t("To connect to RYDNEX"), mDim,
+             nearby ? text("✓", 18, true, mOk)
+                    : mTheme.button(this, I18n.t("Allow"), true,
+                                    () -> requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT},
+                                                             REQ_NEARBY)));
     for (Features f : Features.values())
       featureRow(f);
-    ViewGroup parent = (ViewGroup) mUpdateRow.getParent();
-    if (parent != null)
-      parent.removeView(mUpdateRow);
-    addDivider(mFeatures);
-    mFeatures.addView(mUpdateRow);
-    renderOnlineKey();
+
+    if (mTomTomInput == null || !mTomTomInput.hasFocus())
+      renderOnlineKey();
   }
 
   private void renderOnlineKey()
   {
     mOnlineBox.removeAllViews();
-    TextView explain = text(I18n.t("With your own TomTom API key, LINK fetches traffic and online place "
-                                   + "search for RYDNEX over this phone's mobile data. Without a key, online "
-                                   + "features stay off. The key is stored only on this phone and is never "
-                                   + "sent to the head unit. If the monthly TomTom limit runs out, online "
-                                   + "features pause until it resets."), 13, false, mDim);
-    explain.setPadding(dp(4), dp(6), dp(4), dp(2));
+    String saved = OnlineData.tomTomKey(this);
+
+    LinearLayout headerRow = new LinearLayout(this);
+    headerRow.setOrientation(LinearLayout.HORIZONTAL);
+    headerRow.setGravity(Gravity.CENTER_VERTICAL);
+    headerRow.addView(label(I18n.t("Live traffic")),
+                      new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    mTomTomStatus = text(tomTomStatusText(saved), 12.5f, true, OnlineData.isBlocked(this) ? mWarn : mDim);
+    mTomTomStatus.setSingleLine(true);
+    mTomTomStatus.setEllipsize(TextUtils.TruncateAt.END);
+    headerRow.addView(mTomTomStatus);
+    mOnlineBox.addView(headerRow);
+
+    TextView explain = text(I18n.t("With your own TomTom API key, LINK fetches live traffic flow and road incidents for RYDNEX over this phone's mobile data. Without a key, live traffic stays off. The key is stored only on this phone and is never sent to the head unit. If the monthly TomTom limit runs out, live traffic pauses until it resets."),
+                            14, false, mDim);
+    explain.setPadding(0, dp(6), 0, dp(6));
     mOnlineBox.addView(explain);
 
-    String saved = OnlineData.tomTomKey(this);
     mTomTomInput = new EditText(this);
     mTomTomInput.setSingleLine(true);
+    LinkTheme.setTextSize(mTomTomInput, 16);
+    mTomTomInput.setTextColor(mText);
+    mTomTomInput.setHintTextColor(mDim);
+    mTomTomInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+    mTomTomInput.setBackground(mTheme.recessedBg(this, 10));
     mTomTomInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
     mTomTomInput.setHint(saved.isEmpty() ? I18n.t("TomTom API key")
                                          : "••••" + saved.substring(Math.max(0, saved.length() - 4)));
@@ -1137,18 +1880,12 @@ public final class MainActivity extends Activity implements LinkState.Listener
     });
     LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                       ViewGroup.LayoutParams.WRAP_CONTENT);
-    inputLp.setMargins(dp(4), dp(4), dp(4), dp(2));
+    inputLp.setMargins(0, dp(4), 0, dp(8));
     mOnlineBox.addView(mTomTomInput, inputLp);
-
-    mTomTomStatus = text(tomTomStatusText(saved), 13, false,
-                         OnlineData.isBlocked(this) ? mWarn : mDim);
-    mTomTomStatus.setPadding(dp(4), dp(2), dp(4), dp(4));
-    mOnlineBox.addView(mTomTomStatus);
 
     LinearLayout row = new LinearLayout(this);
     row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setPadding(dp(4), dp(4), dp(4), dp(8));
-    row.addView(button(I18n.t("Save key"), true, v -> {
+    row.addView(mTheme.button(this, I18n.t("Save key"), true, () -> {
       String value = mTomTomInput.getText().toString().trim();
       if (value.isEmpty())
       {
@@ -1158,14 +1895,14 @@ public final class MainActivity extends Activity implements LinkState.Listener
       OnlineData.setTomTomKey(this, value);
       renderOnlineKey();
     }));
-    TextView test = button(I18n.t("Test key"), false, v -> testTomTomKey());
+    TextView test = mTheme.button(this, I18n.t("Test key"), false, this::testTomTomKey);
     LinearLayout.LayoutParams testLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                                                                      ViewGroup.LayoutParams.WRAP_CONTENT);
     testLp.leftMargin = dp(8);
     row.addView(test, testLp);
     if (!saved.isEmpty())
     {
-      TextView remove = button(I18n.t("Remove key"), false, v -> {
+      TextView remove = mTheme.button(this, I18n.t("Remove key"), false, () -> {
         OnlineData.setTomTomKey(this, "");
         renderOnlineKey();
       });
@@ -1183,9 +1920,9 @@ public final class MainActivity extends Activity implements LinkState.Listener
     {
       String until = new SimpleDateFormat("EEE HH:mm", I18n.locale())
           .format(new Date(OnlineData.blockedUntil(this)));
-      return I18n.t("Limit reached — online features paused until ") + until;
+      return I18n.t("Limit reached — live traffic paused until ") + until;
     }
-    return saved.isEmpty() ? I18n.t("No key saved — online features off") : I18n.t("Key saved");
+    return saved.isEmpty() ? I18n.t("No key saved — live traffic off") : I18n.t("Key saved");
   }
 
   private void testTomTomKey()
@@ -1212,13 +1949,51 @@ public final class MainActivity extends Activity implements LinkState.Listener
     }, "tomtom-test").start();
   }
 
+  // ---- App update ----
+
+  private void updateStatus(String status)
+  {
+    mUpdateStatus.setText(status);
+  }
+
+  private void checkUpdate()
+  {
+    mUpdateButton.setEnabled(false);
+    updateStatus(I18n.t("Checking…"));
+    LinkUpdater.check((release, error) -> {
+      if (isFinishing() || isDestroyed())
+        return;
+      mUpdateButton.setEnabled(true);
+      if (release == null)
+      {
+        updateStatus(error != null ? error : I18n.t("Couldn't reach GitHub"));
+        return;
+      }
+      if (!release.isNewer())
+      {
+        updateStatus(I18n.t("Up to date") + " (" + release.version + ")");
+        return;
+      }
+      updateStatus(I18n.t("Update available: ") + release.version);
+      mUpdateButton.setText(I18n.t("Update"));
+      mUpdateButton.setBackground(LinkTheme.rounded(mAccent, 0, 0, dp(14)));
+      mUpdateButton.setTextColor(0xFFFFFFFF);
+      mUpdateButton.setOnClickListener(v -> {
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(release.apkUrl)));
+        updateStatus(I18n.t("Opening in your browser — tap the downloaded file to install it."));
+      });
+    });
+  }
+
+  // ---- Setup rows & permissions ----
+
   private void addDivider(LinearLayout card)
   {
     if (card.getChildCount() == 0)
       return;
     View line = new View(this);
-    line.setBackgroundColor(mDark ? 0xFF1F252D : 0xFFE3E7EC);
-    card.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+    line.setBackgroundColor(mStroke);
+    card.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
   }
 
   private LinearLayout setupRow(LinearLayout card, String title, String sub, int subColor, View action)
@@ -1228,12 +2003,12 @@ public final class MainActivity extends Activity implements LinkState.Listener
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
     row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setMinimumHeight(dp(60));
+    row.setMinimumHeight(dp(58));
     row.setPadding(0, dp(8), 0, dp(8));
     LinearLayout texts = new LinearLayout(this);
     texts.setOrientation(LinearLayout.VERTICAL);
     texts.setPadding(0, 0, dp(10), 0);
-    texts.addView(text(title, 16, true, mText));
+    texts.addView(text(title, 15, true, mText));
     texts.addView(text(sub, 13, false, subColor));
     row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     row.addView(action);
@@ -1246,12 +2021,12 @@ public final class MainActivity extends Activity implements LinkState.Listener
   {
     if (Features.wasRemoved(this, f))
     {
-      setupRow(mFeatures, I18n.t(f.title), I18n.t("Turned off · ") + I18n.t(f.permission) + I18n.t(" was removed"), mWarn,
-               button(I18n.t("Turn on"), true, v -> turnOn(f)));
+      setupRow(mFeaturesCard, I18n.t(f.title), I18n.t("Turned off · ") + I18n.t(f.permission) + I18n.t(" was removed"),
+               mWarn, mTheme.button(this, I18n.t("Turn on"), true, () -> turnOn(f)));
       return;
     }
     boolean on = Features.isOn(this, f);
-    Switch sw = toggle();
+    Switch sw = mTheme.toggle(this);
     sw.setChecked(on);
     sw.setOnCheckedChangeListener((b, checked) -> {
       if (checked)
@@ -1267,37 +2042,11 @@ public final class MainActivity extends Activity implements LinkState.Listener
         render();
       }
     });
-    setupRow(mFeatures, I18n.t(f.title), on ? (f.permission.isEmpty() ? I18n.t("On") : I18n.t("On · ") + I18n.t(f.permission) + I18n.t(" allowed"))
-                  : I18n.t(f.needs), mDim, sw)
+    setupRow(mFeaturesCard, I18n.t(f.title),
+             on ? (f.permission.isEmpty() ? I18n.t("On") : I18n.t("On · ") + I18n.t(f.permission) + I18n.t(" allowed"))
+                : I18n.t(f.needs),
+             mDim, sw)
         .setOnClickListener(v -> sw.toggle());
-  }
-
-  private GradientDrawable knob(int fill, int ring)
-  {
-    GradientDrawable d = new GradientDrawable();
-    d.setShape(GradientDrawable.OVAL);
-    d.setSize(dp(24), dp(24));
-    d.setColor(fill);
-    d.setStroke(dp(3), ring);
-    return d;
-  }
-
-  private Switch toggle()
-  {
-    int[][] states = {{android.R.attr.state_checked}, {}};
-    GradientDrawable track = new GradientDrawable();
-    track.setCornerRadius(dp(12));
-    track.setSize(dp(44), dp(24));
-    StateListDrawable knob = new StateListDrawable();
-    knob.addState(new int[] {android.R.attr.state_checked}, knob(0xFFFFFFFF, mAccent));
-    knob.addState(new int[0], knob(mDim, mDark ? 0xFF2A313A : 0xFFD3D9E0));
-    Switch sw = new Switch(this);
-    sw.setTrackDrawable(track);
-    sw.setTrackTintList(new ColorStateList(states, new int[] {mAccent, mDark ? 0xFF2A313A : 0xFFD3D9E0}));
-    sw.setThumbDrawable(knob);
-    sw.setSwitchMinWidth(dp(44));
-    sw.setShowText(false);
-    return sw;
   }
 
   private void turnOn(Features f)
@@ -1310,7 +2059,8 @@ public final class MainActivity extends Activity implements LinkState.Listener
       render();
       return;
     }
-    sheet(I18n.t(f.title), I18n.t(f.explain), I18n.translate(f.lines), I18n.t("Not now"), I18n.t("Continue"), () -> askFor(f));
+    sheet(I18n.t(f.title), I18n.t(f.explain), I18n.translate(f.lines), I18n.t("Not now"), I18n.t("Continue"),
+          () -> askFor(f));
   }
 
   private void askFor(Features f)
@@ -1349,9 +2099,8 @@ public final class MainActivity extends Activity implements LinkState.Listener
             new String[] {I18n.t("1Tap Open app info below"), I18n.t("2Tap ⋮ in the top corner → Allow restricted settings"),
                           I18n.t("3Come back and turn the feature on again")},
             I18n.t("Cancel"), I18n.t("Open app info"),
-            ()
-                -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.parse("package:" + getPackageName()))));
+            () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                           Uri.parse("package:" + getPackageName()))));
   }
 
   private void sheet(String title, String body, String[] lines, String cancel, String action, Runnable onAction)
@@ -1363,11 +2112,12 @@ public final class MainActivity extends Activity implements LinkState.Listener
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(mCard);
     bg.setCornerRadii(new float[] {dp(22), dp(22), dp(22), dp(22), 0, 0, 0, 0});
+    bg.setStroke(Math.max(1, dp(1)), mStroke);
     box.setBackground(bg);
-    TextView t = text(title, 24, true, mText);
+    TextView t = text(title, 22, true, mText);
     t.setTypeface(Fonts.condensedBold(this));
     box.addView(t);
-    TextView b = text(body, 15, false, mDim);
+    TextView b = text(body, 14, false, mDim);
     b.setPadding(0, dp(6), 0, dp(10));
     box.addView(b);
     for (String line : lines)
@@ -1380,11 +2130,11 @@ public final class MainActivity extends Activity implements LinkState.Listener
       TextView m = text(String.valueOf(mark), step ? 13 : 16, true, step ? mText : mark == '✕' ? mAccent : mOk);
       m.setGravity(Gravity.CENTER);
       if (step)
-        m.setBackground(rounded(mDark ? 0xFF1F252D : 0xFFDDE2E8, dp(13)));
+        m.setBackground(rounded(mSubtle, dp(13)));
       LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(26), dp(26));
       mlp.rightMargin = dp(12);
       row.addView(m, mlp);
-      row.addView(text(line.substring(1), 15, false, mText),
+      row.addView(text(line.substring(1), 14, false, mText),
                   new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
       box.addView(row);
     }
@@ -1392,12 +2142,12 @@ public final class MainActivity extends Activity implements LinkState.Listener
     acts.setPadding(0, dp(16), 0, 0);
     if (cancel != null)
     {
-      TextView no = button(cancel, false, v -> dialog.dismiss());
+      TextView no = mTheme.button(this, cancel, false, dialog::dismiss);
       LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1f);
       half.rightMargin = dp(10);
       acts.addView(no, half);
     }
-    TextView go = button(action, true, v -> {
+    TextView go = mTheme.button(this, action, true, () -> {
       dialog.dismiss();
       onAction.run();
     });
@@ -1419,8 +2169,6 @@ public final class MainActivity extends Activity implements LinkState.Listener
     });
     dialog.show();
   }
-
-  // ---- Permissions ----
 
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults)
@@ -1579,6 +2327,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(mCard);
     bg.setCornerRadii(new float[] {dp(22), dp(22), dp(22), dp(22), 0, 0, 0, 0});
+    bg.setStroke(Math.max(1, dp(1)), mStroke);
     box.setBackground(bg);
     TextView t = text(I18n.t("Type the PIN from RYDNEX"), 24, true, mText);
     t.setTypeface(Fonts.condensedBold(this));
@@ -1614,8 +2363,8 @@ public final class MainActivity extends Activity implements LinkState.Listener
     LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1f);
     half.rightMargin = dp(10);
     boolean[] done = {false};
-    acts.addView(button(I18n.t("Cancel"), false, v -> dialog.dismiss()), half);
-    TextView go = button(I18n.t("Pair"), true, v -> {
+    acts.addView(mTheme.button(this, I18n.t("Cancel"), false, dialog::dismiss), half);
+    TextView go = mTheme.button(this, I18n.t("Pair"), true, () -> {
       done[0] = true;
       dialog.dismiss();
       onPin.accept(input.getText().toString());
@@ -1628,7 +2377,7 @@ public final class MainActivity extends Activity implements LinkState.Listener
       for (int i = 0; i < cells.length; i++)
       {
         cells[i].setText(i < d.length() ? String.valueOf(d.charAt(i)) : "");
-        GradientDrawable c = rounded(mDark ? 0xFF1F252D : 0xFFDDE2E8, dp(14));
+        GradientDrawable c = rounded(mSubtle, dp(14));
         if (i == Math.min(d.length(), 3) || (error != null && d.isEmpty()))
           c.setStroke(dp(2), error != null && d.isEmpty() ? mWarn : mAccent);
         cells[i].setBackground(c);
@@ -1744,8 +2493,11 @@ public final class MainActivity extends Activity implements LinkState.Listener
   {
     if (mReceiverRegistered)
       return;
-    registerReceiver(mBondReceiver, new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-                     Context.RECEIVER_EXPORTED);
+    IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+      registerReceiver(mBondReceiver, filter, Context.RECEIVER_EXPORTED);
+    else
+      registerReceiver(mBondReceiver, filter);
     mReceiverRegistered = true;
   }
 
@@ -1843,89 +2595,120 @@ public final class MainActivity extends Activity implements LinkState.Listener
     render();
   }
 
-  // ---- Views ----
+  // ---- Helpers ----
+
+  private static long calendarDayDiff(long from, long to)
+  {
+    TimeZone tz = TimeZone.getDefault();
+    return (to + tz.getOffset(to)) / 86_400_000L - (from + tz.getOffset(from)) / 86_400_000L;
+  }
+
+  private static String ageSuffix(long fixTime)
+  {
+    long min = Math.max(0, (System.currentTimeMillis() - fixTime) / 60_000L);
+    if (min < 60)
+      return min + " " + I18n.t("min ago");
+    long hr = min / 60;
+    if (hr < 24)
+      return hr + " " + I18n.t("h ago");
+    return (hr / 24) + " " + I18n.t("d ago");
+  }
+
+  private String lastSeen(SimpleDateFormat hm)
+  {
+    long seen = mState.lastSeen();
+    if (seen <= 0)
+      return I18n.t("Not seen yet");
+    long days = calendarDayDiff(seen, System.currentTimeMillis());
+    String day = days == 0 ? I18n.t("today") : days == 1 ? I18n.t("yesterday")
+                                                        : new SimpleDateFormat("d MMM", I18n.locale()).format(new Date(seen));
+    return I18n.t("Last seen ") + day + " " + hm.format(new Date(seen));
+  }
 
   private LinearLayout card()
   {
     LinearLayout c = new LinearLayout(this);
     c.setOrientation(LinearLayout.VERTICAL);
     c.setPadding(dp(16), dp(14), dp(16), dp(14));
-    c.setBackground(rounded(mCard, dp(18)));
+    c.setBackground(mTheme.cardBg(this));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                  ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = dp(8);
+    lp.bottomMargin = dp(12);
     c.setLayoutParams(lp);
     return c;
   }
 
   private View languageToggle()
   {
-    LinearLayout bar = new LinearLayout(this);
-    bar.setOrientation(LinearLayout.HORIZONTAL);
-    bar.setGravity(Gravity.CENTER_VERTICAL);
-    bar.setPadding(dp(6), dp(3), dp(3), dp(3));
-    GradientDrawable bg = new GradientDrawable();
-    bg.setCornerRadius(dp(16));
-    bg.setColor(mDark ? 0xFF1E252E : 0xFFF1F2F4);
-    bar.setBackground(bg);
-    bar.setContentDescription(I18n.t("Language"));
-    bar.setOnClickListener(v -> {
-      I18n.setIndonesian(this, !I18n.isIndonesian());
-      recreate();
-    });
-    ImageView icon = new ImageView(this);
-    icon.setImageResource(R.drawable.ic_translate);
-    icon.setColorFilter(mText);
-    bar.addView(icon, new LinearLayout.LayoutParams(dp(16), dp(16)));
+    LinearLayout pill = new LinearLayout(this);
+    pill.setOrientation(LinearLayout.HORIZONTAL);
+    pill.setPadding(dp(3), dp(3), dp(3), dp(3));
+    pill.setBackground(LinkTheme.rounded(mCard, Math.max(1, dp(1)), mStroke, dp(16)));
     boolean id = I18n.isIndonesian();
-    bar.addView(languageChip("EN", !id));
-    bar.addView(languageChip("ID", id));
-    return bar;
+    TextView en = languageChip("EN", !id);
+    en.setOnClickListener(v -> {
+      if (I18n.isIndonesian())
+      {
+        I18n.setIndonesian(this, false);
+        recreate();
+      }
+    });
+    TextView ind = languageChip("ID", id);
+    ind.setOnClickListener(v -> {
+      if (!I18n.isIndonesian())
+      {
+        I18n.setIndonesian(this, true);
+        recreate();
+      }
+    });
+    pill.addView(en);
+    pill.addView(ind);
+    return pill;
   }
 
-  private TextView languageChip(String label, boolean active)
+  private TextView languageChip(String lbl, boolean active)
   {
-    TextView t = text(label, 12, true, active ? 0xFF14181F : mDim);
-    t.setGravity(Gravity.CENTER);
-    t.setPadding(dp(9), dp(4), dp(9), dp(4));
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                                                                 ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.leftMargin = dp(3);
-    t.setLayoutParams(lp);
-    if (active)
-    {
-      GradientDrawable fill = new GradientDrawable();
-      fill.setCornerRadius(dp(12));
-      fill.setColor(0xFFFFFFFF);
-      t.setBackground(fill);
-      t.setElevation(dp(2));
-    }
+    TextView t = text(lbl, 11, true, active ? 0xFFFFFFFF : mDim);
+    t.setPadding(dp(10), dp(4), dp(10), dp(4));
+    t.setBackground(active ? LinkTheme.rounded(mAccent, 0, 0, dp(13)) : null);
     return t;
   }
 
-  private TextView button(String label, boolean primary, View.OnClickListener onClick)
+  private TextView sectionLabel(String s, boolean first)
   {
-    TextView b = text(label, 14, true, primary ? 0xFFFFFFFF : mText);
-    b.setGravity(Gravity.CENTER);
-    b.setPadding(dp(16), dp(9), dp(16), dp(9));
-    b.setBackground(rounded(primary ? mAccent : (mDark ? 0xFF1F252D : 0xFFDDE2E8), dp(20)));
-    b.setOnClickListener(onClick);
-    return b;
+    TextView t = text(s, 11, true, mAccent);
+    t.setAllCaps(true);
+    t.setLetterSpacing(0.08f);
+    t.setPadding(dp(4), first ? dp(2) : dp(4), 0, dp(6));
+    return t;
+  }
+
+  private TextView label(String s)
+  {
+    TextView t = text(s, 12.5f, true, mAccent);
+    t.setAllCaps(true);
+    t.setLetterSpacing(0.08f);
+    return t;
+  }
+
+  private LinearLayout.LayoutParams fill(int top)
+  {
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                 ViewGroup.LayoutParams.WRAP_CONTENT);
+    lp.topMargin = top;
+    return lp;
   }
 
   private static GradientDrawable rounded(int color, int radius)
   {
-    GradientDrawable d = new GradientDrawable();
-    d.setColor(color);
-    d.setCornerRadius(radius);
-    return d;
+    return LinkTheme.rounded(color, 0, 0, radius);
   }
 
-  private TextView text(String s, int sp, boolean bold, int color)
+  private TextView text(String s, float sp, boolean bold, int color)
   {
     TextView t = new TextView(this);
     t.setText(s);
-    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+    LinkTheme.setTextSize(t, sp);
     t.setTextColor(color);
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));

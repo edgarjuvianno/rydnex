@@ -36,22 +36,26 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
   private static final int PICK = 1;
 
   private LinkState mState;
+  private LinkTheme mTheme;
+  private String mThemeMode;
   private boolean mDark;
   private int mCard, mHigh, mText, mDim, mAccent, mOk, mWarn;
   private LinearLayout mBody;
-  private TextView mBack;
+  private View mBack;
   private final Handler mHandler = new Handler(Looper.getMainLooper());
 
   private Gpx.Trip mTrip;
   private String mError;
   private boolean mLoading;
   private String mTarget;
+  private MapPreview mPreviewMap;
+  private boolean mResumed;
   private Boolean mSentNow;
   private String mSentTo;
 
   private int dp(int v)
   {
-    return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    return LinkTheme.dp(this, v);
   }
 
   @Override
@@ -60,18 +64,21 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     super.onCreate(savedInstanceState);
     I18n.init(this);
     mState = LinkState.get(this);
-    mDark = getResources().getConfiguration().isNightModeActive();
-    mCard = mDark ? 0xFF151A21 : 0xFFFFFFFF;
-    mHigh = mDark ? 0xFF1F252D : 0xFFDDE2E8;
-    mText = mDark ? 0xFFF2F4F7 : 0xFF0B0D10;
-    mDim = mDark ? 0xFFB4BCC8 : 0xFF4A515B;
-    mAccent = mDark ? 0xFFF01826 : 0xFFD8101C;
-    mOk = mDark ? 0xFF3DDC84 : 0xFF00702A;
-    mWarn = mDark ? 0xFFFFB300 : 0xFF9A5B00;
+    mThemeMode = LinkTheme.getMode(this);
+    mTheme = LinkTheme.of(this);
+    mDark = mTheme.dark;
+    mCard = mTheme.card;
+    mHigh = mTheme.subtle;
+    mText = mTheme.text;
+    mDim = mTheme.dim;
+    mAccent = mTheme.accent;
+    mOk = mTheme.ok;
+    mWarn = mTheme.warn;
+    mTheme.applyWindow(this);
 
     ScrollView scroll = new ScrollView(this);
     scroll.setFillViewport(true);
-    scroll.setBackgroundColor(mDark ? 0xFF12161B : 0xFFEFF2F5);
+    scroll.setBackgroundColor(mTheme.bg);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(16), dp(8), dp(16), dp(24));
@@ -84,10 +91,9 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     LinearLayout top = new LinearLayout(this);
     top.setOrientation(LinearLayout.HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    top.setPadding(dp(2), dp(8), 0, dp(10));
-    mBack = pill(I18n.t("Cancel"), false);
-    mBack.setOnClickListener(v -> finish());
-    top.addView(mBack);
+    top.setPadding(dp(2), dp(8), 0, dp(12));
+    mBack = mTheme.backButton(this, () -> LinkTheme.navigateBack(this));
+    top.addView(mBack, new LinearLayout.LayoutParams(dp(42), dp(42)));
     TextView title = text(I18n.t("Send trip"), 26, true, mText);
     title.setTypeface(Fonts.condensedBold(this));
     title.setPadding(dp(12), 0, 0, 0);
@@ -97,15 +103,22 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     mBody.setOrientation(LinearLayout.VERTICAL);
     root.addView(mBody, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     setContentView(scroll);
+  }
 
-    if (savedInstanceState == null)
-    {
-      Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/gpx+xml",
-                                                                         "application/octet-stream",
-                                                                         "application/xml", "text/xml"});
-      startActivityForResult(pick, PICK);
-    }
+  private void pickFile()
+  {
+    Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                      .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/gpx+xml",
+                                                                       "application/octet-stream",
+                                                                       "application/xml", "text/xml"});
+    startActivityForResult(pick, PICK);
+  }
+
+  @Override
+  @SuppressWarnings("deprecation")
+  public void onBackPressed()
+  {
+    LinkTheme.navigateBack(this);
   }
 
   @Override
@@ -116,10 +129,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
       return;
     Uri uri = data == null ? null : data.getData();
     if (resultCode != RESULT_OK || uri == null)
-    {
-      finish();
       return;
-    }
     mLoading = true;
     render();
     ContentResolver cr = getContentResolver();
@@ -178,9 +188,25 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
   }
 
   @Override
+  protected void onStart()
+  {
+    super.onStart();
+    if (mPreviewMap != null)
+      mPreviewMap.onStart();
+  }
+
+  @Override
   protected void onResume()
   {
     super.onResume();
+    if (mTheme != null && (!LinkTheme.getMode(this).equals(mThemeMode) || LinkTheme.isDark(this) != mDark))
+    {
+      recreate();
+      return;
+    }
+    mResumed = true;
+    if (mPreviewMap != null)
+      mPreviewMap.onResume();
     mState.addListener(this);
     render();
   }
@@ -188,8 +214,45 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
   @Override
   protected void onPause()
   {
+    mResumed = false;
+    if (mPreviewMap != null)
+      mPreviewMap.onPause();
     super.onPause();
     mState.removeListener(this);
+  }
+
+  @Override
+  protected void onStop()
+  {
+    if (mPreviewMap != null)
+      mPreviewMap.onStop();
+    super.onStop();
+  }
+
+  @Override
+  public void onLowMemory()
+  {
+    super.onLowMemory();
+    if (mPreviewMap != null)
+      mPreviewMap.onLowMemory();
+  }
+
+  @Override
+  protected void onDestroy()
+  {
+    destroyPreviewMap();
+    super.onDestroy();
+  }
+
+  private void destroyPreviewMap()
+  {
+    if (mPreviewMap != null)
+    {
+      mPreviewMap.onPause();
+      mPreviewMap.onStop();
+      mPreviewMap.onDestroy();
+      mPreviewMap = null;
+    }
   }
 
   @Override
@@ -205,6 +268,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
 
   private void render()
   {
+    destroyPreviewMap();
     mBody.removeAllViews();
     if (mSentNow != null)
     {
@@ -224,11 +288,36 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
       card.addView(text(I18n.t("Pick another .gpx file."), 15, false, mDim));
       mBody.addView(card);
       spacer();
-      mBody.addView(wide(I18n.t("Pick another file"), true, v -> recreate()));
+      mBody.addView(wide(I18n.t("Pick another file"), true, v -> pickFile()));
       return;
     }
     if (mTrip == null)
+    {
+      LinearLayout gpxCard = card();
+      gpxCard.addView(label(I18n.t("GPX route"), mAccent));
+      TextView gpxTitle = text(I18n.t("Send a .gpx file"), 20, true, mText);
+      gpxTitle.setTypeface(Fonts.condensedBold(this));
+      gpxTitle.setPadding(0, dp(4), 0, dp(4));
+      gpxCard.addView(gpxTitle);
+      gpxCard.addView(text(I18n.t("Pick a .gpx route or track (up to 5 MB) for RYDNEX. If RYDNEX is offline, LINK queues it and sends automatically when connected."),
+                           14, false, mDim));
+      TextView choose = wide(I18n.t("Choose .gpx file"), true, v -> pickFile());
+      LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                    ViewGroup.LayoutParams.WRAP_CONTENT);
+      clp.topMargin = dp(12);
+      gpxCard.addView(choose, clp);
+      mBody.addView(gpxCard);
+
+      LinearLayout mapsCard = card();
+      mapsCard.addView(label(I18n.t("From Maps app"), mAccent));
+      TextView mapsTitle = text(I18n.t("Share a place from Maps"), 17, true, mText);
+      mapsTitle.setPadding(0, dp(4), 0, dp(4));
+      mapsCard.addView(mapsTitle);
+      mapsCard.addView(text(I18n.t("In Google Maps or any map app, tap Share → Send to RYDNEX to navigate, preview on map, or save the pin."),
+                            14, false, mDim));
+      mBody.addView(mapsCard);
       return;
+    }
 
     LinearLayout card = card();
     card.addView(label(I18n.t("From GPX"), mAccent));
@@ -236,7 +325,13 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     name.setTypeface(Fonts.condensedBold(this));
     card.addView(name);
     card.addView(text(summary(), 15, false, mDim));
-    MapPreview shape = new MapPreview(this, mTrip, 0xFFE8EEF5, mAccent, mOk, mDark);
+    MapPreview shape = new MapPreview(this, mTrip, mHigh, mAccent, mOk, mDark);
+    mPreviewMap = shape;
+    if (mResumed)
+    {
+      shape.onStart();
+      shape.onResume();
+    }
     LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(200));
     slp.topMargin = dp(10);
     card.addView(shape, slp);
@@ -390,17 +485,17 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     LinearLayout c = new LinearLayout(this);
     c.setOrientation(LinearLayout.VERTICAL);
     c.setPadding(dp(16), dp(14), dp(16), dp(14));
-    c.setBackground(rounded(mCard, dp(18)));
+    c.setBackground(mTheme.cardBg(this));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                  ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = dp(8);
+    lp.bottomMargin = dp(12);
     c.setLayoutParams(lp);
     return c;
   }
 
   private TextView label(String s, int color)
   {
-    TextView t = text(s, 12, true, color);
+    TextView t = text(s, 12.5f, true, color);
     t.setAllCaps(true);
     t.setLetterSpacing(0.08f);
     return t;
@@ -415,21 +510,16 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
 
   private TextView wide(String label, boolean primary, View.OnClickListener onClick)
   {
-    TextView b = text(label, 16, true, primary ? 0xFFFFFFFF : mText);
-    b.setGravity(Gravity.CENTER);
+    TextView b = mTheme.button(this, label, primary, null);
+    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
     b.setPadding(dp(16), dp(14), dp(16), dp(14));
-    b.setBackground(rounded(primary ? mAccent : mHigh, dp(24)));
     b.setOnClickListener(onClick);
     return b;
   }
 
   private TextView pill(String label, boolean primary)
   {
-    TextView t = text(label, 15, true, primary ? 0xFFFFFFFF : mText);
-    t.setGravity(Gravity.CENTER);
-    t.setPadding(dp(16), dp(8), dp(16), dp(8));
-    t.setBackground(rounded(primary ? mAccent : mHigh, dp(24)));
-    return t;
+    return mTheme.button(this, label, primary, null);
   }
 
   private static GradientDrawable rounded(int color, int radius)
@@ -440,11 +530,11 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     return d;
   }
 
-  private TextView text(String s, int sp, boolean bold, int color)
+  private TextView text(String s, float sp, boolean bold, int color)
   {
     TextView t = new TextView(this);
     t.setText(s);
-    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+    LinkTheme.setTextSize(t, sp);
     t.setTextColor(color);
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));

@@ -7,14 +7,14 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/// The rider's own TomTom API key and the online-data state that depends on it.
+/// The rider's own TomTom API key and the live-traffic state that depends on it.
 ///
-/// The key is used for exactly two things, both fetched by LINK on this phone's mobile
-/// data and relayed to RYDNEX over MotoLink: traffic and online place search. It is
-/// stored only here and never sent to the head unit. Without a key the online features
-/// stay off. TomTom free tiers quota per key per month across every user of the key;
-/// when TomTom answers 429/403 the getters pause with an escalating cooldown instead
-/// of hammering the API, and the settings screen shows that the limit was reached.
+/// The key is used for live traffic flow and road incidents, fetched by LINK on this
+/// phone's mobile data and relayed to RYDNEX over MotoLink. It is stored only here and
+/// never sent to the head unit. Without a key live traffic stays off. TomTom free tiers
+/// quota per key per month across every user of the key; when TomTom answers 429/403 the
+/// getters pause with an escalating cooldown instead of hammering the API, and the
+/// settings screen shows that the limit was reached.
 final class OnlineData
 {
   private static final String PREFS = "online_data";
@@ -133,7 +133,7 @@ final class OnlineData
       return TestResult.NO_KEY;
     try
     {
-      Http.get("https://api.tomtom.com/search/2/search/Jakarta.json?limit=1&countrySet=ID&key="
+      Http.get("https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/12/json?point=-6.208800,106.845600&key="
                + URLEncoder.encode(key, StandardCharsets.UTF_8.name()));
       noteSuccess(context);
       return TestResult.OK;

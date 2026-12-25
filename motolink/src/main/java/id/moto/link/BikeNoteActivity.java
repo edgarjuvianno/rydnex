@@ -61,7 +61,8 @@ public final class BikeNoteActivity extends LinkScreen
       input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                          | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
       input.setMinLines(3);
-      input.setBackground(rounded(mHigh, dp(12)));
+      LinkTheme.setTextSize(input, 16);
+      input.setBackground(mTheme.recessedBg(this, 12));
       input.setPadding(dp(12), dp(10), dp(12), dp(10));
       c.addView(input);
       mBody.addView(c);
@@ -79,10 +80,13 @@ public final class BikeNoteActivity extends LinkScreen
         startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PICK);
       });
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-      lp.rightMargin = dp(8);
+      lp.rightMargin = dp(12);
       photos.addView(shot, lp);
       photos.addView(pick, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      mBody.addView(photos);
+      LinearLayout.LayoutParams phLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
+      phLp.bottomMargin = dp(12);
+      mBody.addView(photos, phLp);
       TextView save = pill(I18n.t("Save"), true);
       save.setOnClickListener(v -> {
         mStore.saveNote(input.getText().toString().trim());
@@ -91,7 +95,7 @@ public final class BikeNoteActivity extends LinkScreen
       });
       LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                     ViewGroup.LayoutParams.WRAP_CONTENT);
-      slp.topMargin = dp(10);
+      slp.topMargin = 0;
       mBody.addView(save, slp);
       return;
     }
@@ -123,7 +127,7 @@ public final class BikeNoteActivity extends LinkScreen
       finish();
     });
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    lp.rightMargin = dp(8);
+    lp.rightMargin = dp(12);
     row.addView(edit, lp);
     row.addView(del, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     mBody.addView(row);
@@ -136,7 +140,7 @@ public final class BikeNoteActivity extends LinkScreen
     v.setImageBitmap(BitmapFactory.decodeFile(mStore.photo().getPath()));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                  ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = dp(10);
+    lp.bottomMargin = dp(12);
     v.setLayoutParams(lp);
     return v;
   }

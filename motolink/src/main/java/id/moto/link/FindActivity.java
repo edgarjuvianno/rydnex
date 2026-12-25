@@ -14,6 +14,8 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -25,6 +27,8 @@ public final class FindActivity extends Activity implements FindPhone.Listener
 {
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   private TextView mCountdown;
+  private LinkTheme mTheme;
+  private String mThemeMode;
   private final Runnable mTick = new Runnable() {
     @Override
     public void run()
@@ -48,8 +52,22 @@ public final class FindActivity extends Activity implements FindPhone.Listener
     I18n.init(this);
     setShowWhenLocked(true);
     setTurnScreenOn(true);
-    boolean dark = getResources().getConfiguration().isNightModeActive();
-    int accent = dark ? 0xFFF01826 : 0xFFD8101C;
+    mThemeMode = LinkTheme.getMode(this);
+    mTheme = LinkTheme.of(this);
+    int accent = mTheme.accent;
+    Window w = getWindow();
+    if (w != null)
+    {
+      w.setStatusBarColor(accent);
+      w.setNavigationBarColor(accent);
+      WindowInsetsController ic = w.getInsetsController();
+      if (ic != null)
+      {
+        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                   | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        ic.setSystemBarsAppearance(0, mask);
+      }
+    }
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
@@ -130,6 +148,11 @@ public final class FindActivity extends Activity implements FindPhone.Listener
   protected void onResume()
   {
     super.onResume();
+    if (mTheme != null && (!LinkTheme.getMode(this).equals(mThemeMode) || LinkTheme.isDark(this) != mTheme.dark))
+    {
+      recreate();
+      return;
+    }
     if (!FindPhone.isRinging())
     {
       finish();

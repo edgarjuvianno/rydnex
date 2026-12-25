@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.0.2` & RYDNEX LINK `v1.12.4`)
+# Panduan Pengguna RYDNEX (`v3.0.2` & RYDNEX LINK `v2.0.0`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **`RYDNEX-v3.0.2-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
 | **`rooted-RYDNEX-v3.0.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
-| **`RYDNEX-LINK-v1.12.4-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 12+, `minSdk 31`) |
+| **`RYDNEX-LINK-v2.0.0-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 12+, `minSdk 31`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
 - Semua APK resmi ditandatangani dengan release key RYDNEX (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
@@ -157,21 +157,26 @@ Buka **Settings → Display**:
 
 ---
 
-## 8. Menghubungkan HP Utama (`RYDNEX LINK v1.12.4`)
+## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.0.0`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_send_trip.jpg" width="29%" alt="RYDNEX LINK Kirim Rute" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.0 — Tab Bike" />
+</p>
+<p align="center">
+  <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Peta 2D Light Layar Penuh" />
+  <img src="screenshots/link_rides.jpg" width="23%" alt="RYDNEX LINK — Daftar Rides Radar" />
+  <img src="screenshots/link_notifications.jpg" width="23%" alt="RYDNEX LINK — Notifikasi" />
+  <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Setelan &amp; Relay" />
 </p>
 
-1. Pasang `RYDNEX-LINK-v1.12.4-<abi>.apk` di HP utama (Android 12+).
+1. Pasang `RYDNEX-LINK-v2.0.0-<abi>.apk` di HP utama (Android 12+).
 2. Buka `RYDNEX LINK`, berikan izin Bluetooth/Nearby Devices, dan pasangkan dengan head unit.
-3. Aktifkan hanya fitur yang Anda butuhkan:
-   - **Notifikasi & Panggilan:** Ikon aplikasi, isi pesan, dan banner panggilan masuk/WhatsApp
+3. Gunakan tata letak 3 tab (**Bike**, **Rides**, dan **Settings & Relay**) dan aktifkan hanya fitur yang Anda butuhkan:
+   - **Notifikasi & Panggilan:** Pencarian aplikasi satu baris dengan filter **`All | On (N)`**, ikon aplikasi, isi pesan, dan banner panggilan masuk/WhatsApp
    - **Cuaca & TomTom Traffic:** Prakiraan hujan 12 jam serta aliran macet & peringatan penutupan jalan/insiden langsung di peta head unit
-   - **Online Search Relay:** Melengkapi hasil pencarian offline `FTS5` saat HP memiliki internet
-   - **Send Trip / Pull Rides:** Bagikan lokasi dari Google Maps atau kirim rute `.gpx` ke motor; tarik rekaman perjalanan ke HP
-   - **Find My Bike / Find Phone:** Navigasi jalan kaki menuju lokasi parkir motor, atau bunyikan HP dari cockpit
+   - **Send Trip / Pull Rides:** Bagikan lokasi dari Google Maps atau kirim rute `.gpx` ke motor; tarik rekaman perjalanan ke HP dengan thumbnail Cockpit Radar Grid
+   - **Peta Parkir Layar Penuh & Find Phone:** Buka peta 2D Light layar penuh untuk melihat lokasi parkir motor lengkap dengan catatan & foto opsional, atau bunyikan HP dari cockpit
 
 ---
 

@@ -31,11 +31,15 @@
   <application
     android:allowBackup="true"
     android:dataExtractionRules="@xml/data_extraction_rules"
+    android:enableOnBackInvokedCallback="false"
     android:icon="@mipmap/ic_launcher"
     android:label="RYDNEX LINK"
     android:supportsRtl="true"
     android:theme="@style/Theme.Link">
 
+    <activity
+      android:name=".InteractiveMapActivity"
+      android:exported="false"/>
     <activity
       android:name=".MainActivity"
       android:exported="true"

@@ -5,25 +5,31 @@ import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/// A full-screen page in the LINK look: dark or light cards, a back pill and a condensed title.
+/// A full-screen page in the RYDNEX LINK v2.0.0 Cockpit look: LinkTheme tokens, 1dp-stroked cards, circular vector back button, and condensed title.
 abstract class LinkScreen extends Activity
 {
+  LinkTheme mTheme;
   boolean mDark;
-  int mBg, mCard, mHigh, mText, mDim, mAccent, mOk, mWarn;
+  int mBg, mCard, mHigh, mText, mDim, mAccent, mOk, mWarn, mStroke;
   LinearLayout mBody;
   private TextView mTitle;
+  private TextView mSubtitle;
+  private String mThemeMode;
 
   final int dp(int v)
   {
-    return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    return LinkTheme.dp(this, v);
   }
 
   @Override
@@ -31,15 +37,19 @@ abstract class LinkScreen extends Activity
   {
     super.onCreate(savedInstanceState);
     I18n.init(this);
-    mDark = getResources().getConfiguration().isNightModeActive();
-    mBg = mDark ? 0xFF12161B : 0xFFEFF2F5;
-    mCard = mDark ? 0xFF151A21 : 0xFFFFFFFF;
-    mHigh = mDark ? 0xFF1F252D : 0xFFDDE2E8;
-    mText = mDark ? 0xFFF2F4F7 : 0xFF0B0D10;
-    mDim = mDark ? 0xFFB4BCC8 : 0xFF4A515B;
-    mAccent = mDark ? 0xFFF01826 : 0xFFD8101C;
-    mOk = mDark ? 0xFF3DDC84 : 0xFF00702A;
-    mWarn = mDark ? 0xFFFFB300 : 0xFF9A5B00;
+    mThemeMode = LinkTheme.getMode(this);
+    mTheme = LinkTheme.of(this);
+    mDark = mTheme.dark;
+    mBg = mTheme.bg;
+    mCard = mTheme.card;
+    mHigh = mTheme.subtle;
+    mStroke = mTheme.stroke;
+    mText = mTheme.text;
+    mDim = mTheme.dim;
+    mAccent = mTheme.accent;
+    mOk = mTheme.ok;
+    mWarn = mTheme.warn;
+    mTheme.applyWindow(this);
 
     ScrollView scroll = new ScrollView(this);
     scroll.setFillViewport(true);
@@ -55,14 +65,23 @@ abstract class LinkScreen extends Activity
     });
     LinearLayout top = new LinearLayout(this);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    top.setPadding(dp(2), dp(8), 0, dp(10));
-    TextView back = pill("‹", false);
-    back.setOnClickListener(v -> finish());
-    top.addView(back);
+    top.setPadding(dp(2), dp(8), 0, dp(12));
+    ImageView back = mTheme.backButton(this, () -> LinkTheme.navigateBack(this));
+    top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
+    LinearLayout titles = new LinearLayout(this);
+    titles.setOrientation(LinearLayout.VERTICAL);
+    titles.setPadding(dp(12), 0, 0, 0);
     mTitle = text("", 26, true, mText);
     mTitle.setTypeface(Fonts.condensedBold(this));
-    mTitle.setPadding(dp(12), 0, 0, 0);
-    top.addView(mTitle);
+    mTitle.setSingleLine(true);
+    mTitle.setEllipsize(TextUtils.TruncateAt.END);
+    titles.addView(mTitle);
+    mSubtitle = text("", 14, false, mDim);
+    mSubtitle.setSingleLine(true);
+    mSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+    mSubtitle.setVisibility(View.GONE);
+    titles.addView(mSubtitle);
+    top.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     root.addView(top);
     mBody = new LinearLayout(this);
     mBody.setOrientation(LinearLayout.VERTICAL);
@@ -71,24 +90,47 @@ abstract class LinkScreen extends Activity
     setContentView(scroll);
   }
 
+  @Override
+  protected void onResume()
+  {
+    super.onResume();
+    if (mTheme != null && (!LinkTheme.getMode(this).equals(mThemeMode) || LinkTheme.isDark(this) != mDark))
+      recreate();
+  }
+
+  @Override
+  @SuppressWarnings("deprecation")
+  public void onBackPressed()
+  {
+    LinkTheme.navigateBack(this);
+  }
+
   final void setScreenTitle(String title)
   {
     mTitle.setText(title);
   }
 
-  final GradientDrawable rounded(int color, int radius)
+  final void setScreenSubtitle(String subtitle)
   {
-    GradientDrawable d = new GradientDrawable();
-    d.setColor(color);
-    d.setCornerRadius(radius);
-    return d;
+    if (subtitle == null || subtitle.isEmpty())
+    {
+      mSubtitle.setVisibility(View.GONE);
+      return;
+    }
+    mSubtitle.setText(subtitle);
+    mSubtitle.setVisibility(View.VISIBLE);
   }
 
-  final TextView text(String s, int sp, boolean bold, int color)
+  final GradientDrawable rounded(int color, int radius)
+  {
+    return LinkTheme.rounded(color, 0, 0, radius);
+  }
+
+  final TextView text(String s, float sp, boolean bold, int color)
   {
     TextView t = new TextView(this);
     t.setText(s);
-    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+    LinkTheme.setTextSize(t, sp);
     t.setTextColor(color);
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -97,16 +139,12 @@ abstract class LinkScreen extends Activity
 
   final TextView pill(String label, boolean primary)
   {
-    TextView t = text(label, 15, true, primary ? 0xFFFFFFFF : mText);
-    t.setGravity(Gravity.CENTER);
-    t.setPadding(dp(16), dp(8), dp(16), dp(8));
-    t.setBackground(rounded(primary ? mAccent : mHigh, dp(24)));
-    return t;
+    return mTheme.button(this, label, primary, null);
   }
 
   final TextView label(String s, int color)
   {
-    TextView t = text(s, 12, true, color);
+    TextView t = text(s, 12.5f, true, color);
     t.setAllCaps(true);
     t.setLetterSpacing(0.08f);
     return t;
@@ -117,10 +155,10 @@ abstract class LinkScreen extends Activity
     LinearLayout c = new LinearLayout(this);
     c.setOrientation(LinearLayout.VERTICAL);
     c.setPadding(dp(16), dp(14), dp(16), dp(14));
-    c.setBackground(rounded(mCard, dp(18)));
+    c.setBackground(mTheme.cardBg(this));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                                                                  ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.bottomMargin = dp(8);
+    lp.bottomMargin = dp(12);
     c.setLayoutParams(lp);
     return c;
   }

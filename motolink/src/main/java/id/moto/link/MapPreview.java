@@ -9,12 +9,14 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import id.moto.link.protocol.Gpx;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -28,6 +30,7 @@ import org.maplibre.android.camera.CameraUpdateFactory;
 import org.maplibre.android.geometry.LatLng;
 import org.maplibre.android.geometry.LatLngBounds;
 import org.maplibre.android.maps.MapLibreMap;
+import org.maplibre.android.maps.MapLibreMapOptions;
 import org.maplibre.android.maps.MapView;
 import org.maplibre.android.maps.OnMapReadyCallback;
 import org.maplibre.android.maps.Style;
@@ -58,6 +61,7 @@ final class MapPreview extends FrameLayout
   private final int mTouchSlop;
 
   private final MapView mMapView;
+  private ImageView mExpandBadge;
   private MapLibreMap mMap;
   private boolean mDestroyed;
   private float mDownX;
@@ -94,10 +98,12 @@ final class MapPreview extends FrameLayout
   {
     MapLibre.getInstance(context.getApplicationContext());
 
-    int bgColor = backdrop != 0 ? backdrop : LIGHT_BG;
+    LinkTheme t = LinkTheme.of(context);
+    int bgColor = backdrop != 0 ? backdrop : (t.dark ? DARK_BG : LIGHT_BG);
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(bgColor);
     bg.setCornerRadius(dp(16));
+    bg.setStroke(Math.max(1, LinkTheme.dp(context, 1)), t.stroke);
     setBackground(bg);
     setClipToOutline(true);
     setOutlineProvider(new ViewOutlineProvider()
@@ -112,12 +118,27 @@ final class MapPreview extends FrameLayout
     setClickable(true);
     setFocusable(true);
 
-    MapView mapView = new MapView(context);
+    MapLibreMapOptions opts = MapLibreMapOptions.createFromAttributes(context).textureMode(true);
+    MapView mapView = new MapView(context, opts);
     mapView.setClickable(false);
     mapView.setFocusable(false);
     mapView.setEnabled(false);
     mapView.onCreate(null);
     addView(mapView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+    mExpandBadge = new ImageView(context);
+    int badgeSz = LinkTheme.dp(context, 32);
+    int badgePad = LinkTheme.dp(context, 7);
+    int badgeMargin = LinkTheme.dp(context, 8);
+    mExpandBadge.setPadding(badgePad, badgePad, badgePad, badgePad);
+    mExpandBadge.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    mExpandBadge.setImageDrawable(LinkTheme.expandIcon(context, t.text));
+    mExpandBadge.setBackground(LinkTheme.rounded(t.card, Math.max(1, LinkTheme.dp(context, 1)), t.stroke,
+                                                LinkTheme.dp(context, 10f)));
+    mExpandBadge.setVisibility(View.GONE);
+    LayoutParams badgeLp = new LayoutParams(badgeSz, badgeSz, Gravity.TOP | Gravity.END);
+    badgeLp.setMargins(0, badgeMargin, badgeMargin, 0);
+    addView(mExpandBadge, badgeLp);
 
     String styleJson = readAsset(
         context,
@@ -273,6 +294,14 @@ final class MapPreview extends FrameLayout
       return true;
     }
     return super.onTouchEvent(ev);
+  }
+
+  @Override
+  public void setOnClickListener(@androidx.annotation.Nullable OnClickListener l)
+  {
+    super.setOnClickListener(l);
+    if (mExpandBadge != null)
+      mExpandBadge.setVisibility(l != null ? View.VISIBLE : View.GONE);
   }
 
   @Override

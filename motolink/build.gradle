@@ -8,7 +8,7 @@ apply from: "${rootProject.rootDir}/groovy/application-signing.gradle"
 import com.android.build.api.variant.FilterConfiguration
 
 // Release version; also used in the RYDNEX-LINK APK file names below.
-def linkVersion = "1.12.4"
+def linkVersion = "2.0.0"
 
 android {
     namespace 'id.moto.link'
@@ -20,7 +20,7 @@ android {
         // CompanionDeviceManager presence, CallStyle and the Nearby devices permission start at Android 12.
         minSdk 31
         targetSdk = propTargetSdkVersion.toInteger()
-        versionCode 15
+        versionCode 20
         versionName linkVersion
     }
 

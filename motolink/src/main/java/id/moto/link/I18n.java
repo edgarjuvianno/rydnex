@@ -646,6 +646,100 @@ final class I18n
            "Perbarui RYDNEX LINK atau RYDNEX");
     ID.put("Looking for ",
            "Mencari ");
+    ID.put("Appearance",
+           "Tampilan");
+    ID.put("Theme",
+           "Tema");
+    ID.put("Auto",
+           "Otomatis");
+    ID.put("Light",
+           "Terang");
+    ID.put("Dark",
+           "Gelap");
+    ID.put("Settings",
+           "Setelan");
+    ID.put("Live relay",
+           "Relai langsung");
+    ID.put("Traffic & weather",
+           "Lalu lintas & cuaca");
+    ID.put("Send GPX / Place",
+           "Kirim GPX / Tempat");
+    ID.put("Share from Maps or .gpx",
+           "Bagikan dari Peta atau .gpx");
+    ID.put("Bike rides",
+           "Perjalanan motor");
+    ID.put("All",
+           "Semua");
+    ID.put("On",
+           "Nyala");
+    ID.put("apps allowed · banking stays off",
+           "aplikasi diizinkan · perbankan tetap mati");
+    ID.put("Search installed apps…",
+           "Cari aplikasi terpasang…");
+    ID.put("Manage",
+           "Kelola");
+    ID.put("Switch ›",
+           "Ganti ›");
+    ID.put("Paired head units",
+           "Head unit terpasang");
+    ID.put("Connected · Encrypted BLE",
+           "Terhubung · BLE Terenkripsi");
+    ID.put("Peak ",
+           "Puncak ");
+    ID.put("Max ",
+           "Maks ");
+    ID.put("Share GPX",
+           "Bagikan GPX");
+    ID.put("Edit note / photo",
+           "Ubah catatan / foto");
+    ID.put("GPX route",
+           "Rute GPX");
+    ID.put("Send a .gpx file",
+           "Kirim file .gpx");
+    ID.put("Pick a .gpx route or track (up to 5 MB) for RYDNEX. If RYDNEX is offline, LINK queues it and sends automatically when connected.",
+           "Pilih rute atau jejak .gpx (maks 5 MB) untuk RYDNEX. Jika RYDNEX offline, LINK mengantrekannya dan mengirim otomatis saat terhubung.");
+    ID.put("Choose .gpx file",
+           "Pilih file .gpx");
+    ID.put("From Maps app",
+           "Dari aplikasi Peta");
+    ID.put("Share a place from Maps",
+           "Bagikan tempat dari Peta");
+    ID.put("In Google Maps or any map app, tap Share → Send to RYDNEX to navigate, preview on map, or save the pin.",
+           "Di Google Maps atau aplikasi peta lain, ketuk Bagikan → Kirim ke RYDNEX untuk navigasi, pratinjau di peta, atau simpan pin.");
+    ID.put("Add note",
+           "Tambah catatan");
+    ID.put("Note",
+           "Catatan");
+    ID.put("Note & photo",
+           "Catatan & foto");
+    ID.put("Photo",
+           "Foto");
+    ID.put("Parking photo saved",
+           "Foto parkir tersimpan");
+    ID.put("Live traffic",
+           "Lalu lintas langsung");
+    ID.put("No key saved — live traffic off",
+           "Belum ada kunci — lalu lintas langsung mati");
+    ID.put("Limit reached — live traffic paused until ",
+           "Batas tercapai — lalu lintas langsung dijeda sampai ");
+    ID.put("With your own TomTom API key, LINK fetches live traffic flow and road incidents for RYDNEX over this phone's mobile data. Without a key, live traffic stays off. The key is stored only on this phone and is never sent to the head unit. If the monthly TomTom limit runs out, live traffic pauses until it resets.",
+           "Dengan kunci API TomTom Anda sendiri, LINK mengambil arus lalu lintas langsung dan insiden jalan untuk RYDNEX lewat data seluler ponsel ini. Tanpa kunci, lalu lintas langsung tetap mati. Kunci hanya disimpan di ponsel ini dan tidak pernah dikirim ke head unit. Jika batas bulanan TomTom habis, lalu lintas langsung dijeda sampai direset.");
+    ID.put("Re-center",
+           "Pusatkan ulang");
+    ID.put("Fit route",
+           "Paskan rute");
+    ID.put("this week",
+           "minggu ini");
+    ID.put("Week",
+           "Minggu");
+    ID.put("Month",
+           "Bulan");
+    ID.put("Settings & Relay",
+           "Setelan & Relay");
+    ID.put("Features",
+           "Fitur");
+    ID.put("Parked · ",
+           "Parkir · ");
   }
 
   private I18n() {}
