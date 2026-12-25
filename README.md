@@ -2,6 +2,8 @@
 
 <p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
+<p align="center"><a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml/badge.svg" alt="Exodus Privacy Audit (0 Trackers)" /></a></p>
+
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
 
 Version **3.0.1** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
@@ -85,6 +87,7 @@ This happens because `RYDNEX` (for Music Controls) and `RYDNEX LINK` (for forwar
 - **Option A (On-device):** Open **Google Play Store** → tap your **Profile icon** → **Play Protect** → **⚙️ (Settings)** → temporarily turn **OFF** *"Scan apps with Play Protect"* → install the APK → **immediately turn Play Protect back ON** (Play Protect's daily scans remain clean).
 - **Option B (ADB):** Install via USB/Wi-Fi ADB: `adb install -r <apk-filename>.apk`.
 - **Android 13+ Notification Access Tip:** If Android restricts Notification Access for sideloaded apps, open **App info** (`RYDNEX` or `RYDNEX LINK`) → tap **⋮** (top-right) → **Allow restricted settings**.
+- **Public Privacy Audit:** Every official GitHub Release APK is automatically scanned in public GitHub Actions using **[Exodus Privacy (`exodus-standalone`)](https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml)** to verify **0 embedded trackers** and matching `SHA-256` checksums.
 
 ---
 

@@ -1,0 +1,216 @@
+name: Exodus Privacy Audit (0 Trackers)
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to audit (leave empty for latest)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  exodus-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure Android build-tools (dexdump, aapt, apksigner) on PATH
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
+            LATEST_BT=$(ls -1d "$SDK_ROOT/build-tools"/* 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$LATEST_BT" ] && [ -d "$LATEST_BT" ]; then
+              echo "$LATEST_BT" >> "$GITHUB_PATH"
+              export PATH="$LATEST_BT:$PATH"
+            fi
+          fi
+          if ! command -v dexdump >/dev/null 2>&1 || ! command -v aapt >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y dexdump aapt
+          fi
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up exodus-standalone
+        run: |
+          git clone --depth 1 https://github.com/Exodus-Privacy/exodus-standalone.git /tmp/exodus
+          python3 -m venv /tmp/exodus/venv
+          /tmp/exodus/venv/bin/pip install --upgrade pip
+          /tmp/exodus/venv/bin/pip install -r /tmp/exodus/requirements.txt
+
+      - name: Resolve release & download APK assets
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ]; then
+            TAG="$EVENT_TAG"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG=$(gh release view --repo "${{ github.repository }}" --json tagName -q .tagName)
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          APK_COUNT=$(gh release view "$TAG" --repo "${{ github.repository }}" \
+            --json assets -q '[.assets[].name | select(endswith(".apk"))] | length')
+          if [ "${APK_COUNT:-0}" -eq 0 ]; then
+            echo "has_apks=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Exodus Privacy Audit — \`$TAG\`"
+              echo ""
+              echo "Skipped: release \`$TAG\` contains no \`.apk\` assets (for example, a map-pack release such as \`maps-latest\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "has_apks=true" >> "$GITHUB_OUTPUT"
+          mkdir -p /tmp/apks
+          gh release download "$TAG" --repo "${{ github.repository }}" \
+            -p "*.apk" -p "SHA256SUMS" -D /tmp/apks
+
+          if [ -f /tmp/apks/SHA256SUMS ]; then
+            (cd /tmp/apks && sha256sum -c SHA256SUMS)
+            echo "sha_status=Verified (\`SHA256SUMS\` passed)" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha_status=Not provided in release" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Exodus Privacy scan on APKs
+        if: steps.download.outputs.has_apks == 'true'
+        run: |
+          mkdir -p /tmp/reports
+          for apk in /tmp/apks/*.apk; do
+            echo "Analyzing $(basename "$apk")..."
+            /tmp/exodus/venv/bin/python /tmp/exodus/exodus_analyze.py \
+              -e 0 -j -o "/tmp/reports/$(basename "$apk").json" "$apk"
+            [ -s "/tmp/reports/$(basename "$apk").json" ]
+          done
+
+      - name: Verify 0 trackers & write GitHub Step Summary
+        if: steps.download.outputs.has_apks == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.download.outputs.tag }}
+          SHA_STATUS: ${{ steps.download.outputs.sha_status }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import hashlib
+          import json
+          import os
+          import sys
+
+          tag = os.environ["RELEASE_TAG"]
+          sha_status = os.environ["SHA_STATUS"]
+          summary_path = os.environ["GITHUB_STEP_SUMMARY"]
+
+          apk_files = sorted(glob.glob("/tmp/apks/*.apk"))
+          report_files = sorted(glob.glob("/tmp/reports/*.json"))
+          if not report_files or len(report_files) != len(apk_files):
+              print(
+                  f"ERROR: Report count ({len(report_files)}) != APK count ({len(apk_files)}).",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          rows = []
+          details_blocks = []
+          any_trackers = False
+
+          for rf in report_files:
+              with open(rf, "r", encoding="utf-8") as f:
+                  data = json.load(f)
+
+              apk_name = os.path.basename(rf)[:-5]
+              apk_path = os.path.join("/tmp/apks", apk_name)
+              sha256_hex = "n/a"
+              if os.path.isfile(apk_path):
+                  h = hashlib.sha256()
+                  with open(apk_path, "rb") as af:
+                      for chunk in iter(lambda: af.read(1 << 20), b""):
+                          h.update(chunk)
+                  sha256_hex = h.hexdigest()
+
+              app = data.get("application") or data.get("apk") or data
+              pkg = app.get("handle") or app.get("package_name") or app.get("package") or "unknown"
+              ver_name = app.get("version_name") or app.get("version") or "?"
+              ver_code = app.get("version_code")
+              version_str = f"{ver_name} ({ver_code})" if ver_code is not None else str(ver_name)
+
+              trackers = data.get("trackers") if "trackers" in data else app.get("trackers", [])
+              perms = data.get("permissions") if "permissions" in data else app.get("permissions", [])
+              if trackers is None:
+                  trackers = []
+              if perms is None:
+                  perms = []
+
+              if len(trackers) > 0:
+                  any_trackers = True
+
+              tracker_names = []
+              for t in trackers:
+                  if isinstance(t, dict):
+                      tracker_names.append(t.get("name") or str(t.get("id") or t))
+                  else:
+                      tracker_names.append(str(t))
+
+              tracker_cell = f"**{len(trackers)}**" + (f" ({', '.join(tracker_names)})" if tracker_names else "")
+              rows.append(
+                  f"| `{apk_name}` | `{pkg}` | `{version_str}` | {tracker_cell} | {len(perms)} | `{sha256_hex[:12]}…` |"
+              )
+
+              perm_lines = []
+              for p in sorted(str(x) for x in perms):
+                  perm_lines.append(f"- `{p}`")
+              if not perm_lines:
+                  perm_lines.append("- *(none)*")
+
+              details_blocks.append(
+                  f"<details>\n<summary><code>{apk_name}</code> — {len(perms)} permissions, {len(trackers)} trackers (SHA-256: <code>{sha256_hex}</code>)</summary>\n\n"
+                  + "\n".join(perm_lines)
+                  + "\n\n</details>\n"
+              )
+
+          lines = [
+              f"## Exodus Privacy Audit — `{tag}`",
+              "",
+              f"- **SHA-256 Verification:** {sha_status}",
+              f"- **APKs Audited:** {len(report_files)}",
+              f"- **Result:** {'FAIL — Embedded tracker(s) detected!' if any_trackers else 'PASS — 0 trackers detected across all APKs'}",
+              "",
+              "| APK | Package | Version | Trackers | Permissions | SHA-256 |",
+              "| :--- | :--- | :--- | :---: | :---: | :--- |",
+              *rows,
+              "",
+              "### Declared Permissions per APK",
+              "",
+              *details_blocks,
+          ]
+
+          with open(summary_path, "a", encoding="utf-8") as sf:
+              sf.write("\n".join(lines) + "\n")
+
+          if any_trackers:
+              print("ERROR: Trackers detected in one or more APKs!", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Upload Exodus JSON reports
+        if: steps.download.outputs.has_apks == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: exodus-privacy-reports-${{ steps.download.outputs.tag }}
+          path: /tmp/reports/*.json
+          if-no-files-found: error
