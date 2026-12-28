@@ -109,7 +109,9 @@
         </service>
 
         <service android:name="id.moto.nav.moto.MotoCallRedirect"
-            android:exported="true" android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            android:enabled="@bool/moto_api29"
+            android:exported="true" android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE"
+            tools:targetApi="29">
             <intent-filter>
                 <action android:name="android.telecom.CallRedirectionService" />
             </intent-filter>

@@ -259,8 +259,23 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
       if (mSaved == null)
         saveGpx(t);
       else
-        startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(mSaved, "application/gpx+xml")
-                          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+      {
+        Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(mSaved, "application/gpx+xml")
+                          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (view.resolveActivity(getPackageManager()) == null)
+        {
+          Toast.makeText(this, I18n.t("Saved in Downloads/RYDNEX"), Toast.LENGTH_SHORT).show();
+          return;
+        }
+        try
+        {
+          startActivity(view);
+        }
+        catch (android.content.ActivityNotFoundException e)
+        {
+          Toast.makeText(this, I18n.t("Saved in Downloads/RYDNEX"), Toast.LENGTH_SHORT).show();
+        }
+      }
     });
     TextView share = pill(I18n.t("Share GPX"), false);
     share.setOnClickListener(v -> {
@@ -314,26 +329,30 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
   private boolean saveGpx(Rides.Track t)
   {
     String name = new SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.ENGLISH).format(new Date(mId * 1000));
-    ContentResolver cr = getContentResolver();
-    ContentValues v = new ContentValues();
-    v.put(MediaStore.Downloads.DISPLAY_NAME, "RYDNEX ride " + name + ".gpx");
-    v.put(MediaStore.Downloads.MIME_TYPE, "application/gpx+xml");
-    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/RYDNEX");
-    String file = "RYDNEX ride " + name + ".gpx";
-    cr.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-              MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
-              new String[] {file, Environment.DIRECTORY_DOWNLOADS + "/RYDNEX%"});
-    Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-    try (OutputStream out = uri == null ? null : cr.openOutputStream(uri))
+    String gpx = RideGpx.write(t, "RYDNEX ride " + name);
+    Uri uri;
+    if (android.os.Build.VERSION.SDK_INT >= 29)
     {
-      if (out == null)
-        throw new IOException("no output");
-      out.write(RideGpx.write(t, "RYDNEX ride " + name).getBytes(StandardCharsets.UTF_8));
+      uri = Api29.saveGpx(getContentResolver(), name, gpx);
     }
-    catch (IOException e)
+    else
     {
-      if (uri != null)
-        cr.delete(uri, null, null);
+      java.io.File dir = new java.io.File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "RYDNEX");
+      if (!dir.exists())
+        dir.mkdirs();
+      java.io.File outFile = new java.io.File(dir, "RYDNEX ride " + name + ".gpx");
+      try (java.io.FileOutputStream out = new java.io.FileOutputStream(outFile))
+      {
+        out.write(gpx.getBytes(StandardCharsets.UTF_8));
+        uri = androidx.core.content.FileProvider.getUriForFile(this, "id.moto.link.fileprovider", outFile);
+      }
+      catch (IOException e)
+      {
+        uri = null;
+      }
+    }
+    if (uri == null)
+    {
       Toast.makeText(this, I18n.t("Could not save the file."), Toast.LENGTH_LONG).show();
       return false;
     }
@@ -341,6 +360,36 @@ public final class RideDetailActivity extends LinkScreen implements RidesRepo.Li
     Toast.makeText(this, I18n.t("Saved in Downloads/RYDNEX"), Toast.LENGTH_SHORT).show();
     render();
     return true;
+  }
+
+  @androidx.annotation.RequiresApi(29)
+  private static final class Api29
+  {
+    static Uri saveGpx(ContentResolver cr, String name, String gpx)
+    {
+      ContentValues v = new ContentValues();
+      v.put(MediaStore.Downloads.DISPLAY_NAME, "RYDNEX ride " + name + ".gpx");
+      v.put(MediaStore.Downloads.MIME_TYPE, "application/gpx+xml");
+      v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/RYDNEX");
+      String file = "RYDNEX ride " + name + ".gpx";
+      cr.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                new String[] {file, Environment.DIRECTORY_DOWNLOADS + "/RYDNEX%"});
+      Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+      try (OutputStream out = uri == null ? null : cr.openOutputStream(uri))
+      {
+        if (out == null)
+          throw new IOException("no output");
+        out.write(gpx.getBytes(StandardCharsets.UTF_8));
+        return uri;
+      }
+      catch (IOException e)
+      {
+        if (uri != null)
+          cr.delete(uri, null, null);
+        return null;
+      }
+    }
   }
 
   private View tile(String label, String value, int valueColor, int col)

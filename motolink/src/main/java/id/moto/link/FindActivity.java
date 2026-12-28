@@ -6,6 +6,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,11 +16,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import java.util.Locale;
 
 /// Full screen, over the lock screen, while RYDNEX rings this phone.
@@ -50,8 +53,16 @@ public final class FindActivity extends Activity implements FindPhone.Listener
   {
     super.onCreate(savedInstanceState);
     I18n.init(this);
-    setShowWhenLocked(true);
-    setTurnScreenOn(true);
+    if (Build.VERSION.SDK_INT >= 27)
+    {
+      setShowWhenLocked(true);
+      setTurnScreenOn(true);
+    }
+    else
+    {
+      getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                           | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+    }
     mThemeMode = LinkTheme.getMode(this);
     mTheme = LinkTheme.of(this);
     int accent = mTheme.accent;
@@ -60,13 +71,9 @@ public final class FindActivity extends Activity implements FindPhone.Listener
     {
       w.setStatusBarColor(accent);
       w.setNavigationBarColor(accent);
-      WindowInsetsController ic = w.getInsetsController();
-      if (ic != null)
-      {
-        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                   | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        ic.setSystemBarsAppearance(0, mask);
-      }
+      WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
+      ic.setAppearanceLightStatusBars(false);
+      ic.setAppearanceLightNavigationBars(false);
     }
 
     LinearLayout root = new LinearLayout(this);

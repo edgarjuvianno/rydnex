@@ -1186,7 +1186,7 @@ public final class MapSceneController
   {
     try (InputStream in = context.getAssets().open(path))
     {
-      byte[] buf = in.readAllBytes();
+      byte[] buf = id.moto.nav.engine.util.IoCompat.readAllBytes(in);
       return new String(buf, StandardCharsets.UTF_8);
     }
     catch (Exception e)

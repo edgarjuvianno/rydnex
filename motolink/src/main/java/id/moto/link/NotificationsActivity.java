@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -16,7 +15,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -24,6 +22,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,10 +70,10 @@ public final class NotificationsActivity extends Activity
     // Keeps the search field from grabbing focus and popping the keyboard on open.
     root.setFocusableInTouchMode(true);
     scroll.addView(root);
-    scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+    ViewCompat.setOnApplyWindowInsetsListener(scroll, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
       v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-      return WindowInsets.CONSUMED;
+      return WindowInsetsCompat.CONSUMED;
     });
 
     LinearLayout top = new LinearLayout(this);

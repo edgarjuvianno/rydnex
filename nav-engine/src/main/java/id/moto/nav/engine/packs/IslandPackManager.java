@@ -3,6 +3,7 @@ package id.moto.nav.engine.packs;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
+import id.moto.nav.engine.util.IoCompat;
 import android.os.Looper;
 import android.util.Log;
 import androidx.annotation.MainThread;
@@ -167,7 +168,7 @@ public final class IslandPackManager
     {
       try
       {
-        if (Files.isSymbolicLink(f.toPath()))
+        if (IoCompat.isSymlink(f))
           continue;
         String canonical = f.getCanonicalPath();
         if (!canonical.startsWith(rootBase))
@@ -320,7 +321,7 @@ public final class IslandPackManager
         String base = latestJsonUrl.substring(0, latestJsonUrl.lastIndexOf('/'));
         try (InputStream in = c.getInputStream())
         {
-          byte[] data = in.readAllBytes();
+          byte[] data = IoCompat.readAllBytes(in);
           mManifest = PackManifest.parse(new String(data, StandardCharsets.UTF_8), base);
         }
         finally
@@ -354,7 +355,7 @@ public final class IslandPackManager
       return;
     try
     {
-      JSONObject o = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+      JSONObject o = new JSONObject(IoCompat.readFileUtf8(f));
       java.util.Iterator<String> it = o.keys();
       while (it.hasNext())
       {
@@ -582,7 +583,7 @@ public final class IslandPackManager
       File f = new File(mMapsDir, INSTALLED_FILE);
       if (!f.isFile())
         return false;
-      JSONObject o = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+      JSONObject o = new JSONObject(IoCompat.readFileUtf8(f));
       JSONObject have = o.optJSONObject(r.id);
       if (have == null)
         return false;  // installed outside the manager (staged): do not nag
@@ -601,7 +602,7 @@ public final class IslandPackManager
     try
     {
       File f = new File(mMapsDir, INSTALLED_FILE);
-      JSONObject o = f.isFile() ? new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8))
+      JSONObject o = f.isFile() ? new JSONObject(IoCompat.readFileUtf8(f))
                                 : new JSONObject();
       if (r == null)
         o.remove(id);
@@ -612,7 +613,7 @@ public final class IslandPackManager
           have.put(a.kind, a.sha256);
         o.put(id, have);
       }
-      Files.write(f.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
+      IoCompat.writeFileUtf8(f, o.toString());
     }
     catch (Exception e)
     {
@@ -638,7 +639,7 @@ public final class IslandPackManager
   {
     try (InputStream in = mContext.getAssets().open(name))
     {
-      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      return new String(IoCompat.readAllBytes(in), StandardCharsets.UTF_8);
     }
   }
 }

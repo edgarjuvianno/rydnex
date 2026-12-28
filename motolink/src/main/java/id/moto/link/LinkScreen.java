@@ -1,7 +1,6 @@
 package id.moto.link;
 
 import android.app.Activity;
-import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -10,11 +9,13 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 /// A full-screen page in the RYDNEX LINK v2.0.0 Cockpit look: LinkTheme tokens, 1dp-stroked cards, circular vector back button, and condensed title.
 abstract class LinkScreen extends Activity
@@ -58,10 +59,10 @@ abstract class LinkScreen extends Activity
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(16), dp(8), dp(16), dp(24));
     scroll.addView(root);
-    scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+    ViewCompat.setOnApplyWindowInsetsListener(scroll, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
       v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-      return WindowInsets.CONSUMED;
+      return WindowInsetsCompat.CONSUMED;
     });
     LinearLayout top = new LinearLayout(this);
     top.setGravity(Gravity.CENTER_VERTICAL);

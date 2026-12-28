@@ -121,7 +121,8 @@ public final class MotoSetup
     case VOICE_COMMANDS: return granted(c, Manifest.permission.RECORD_AUDIO);
     case MUSIC: return NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.getPackageName());
     case PHONE_LINK: return granted(c, nearbyPermissions());
-    case INTERCOM: return granted(c, callLogPermissions()) && holdsRole(c, RoleManager.ROLE_CALL_REDIRECTION);
+    case INTERCOM: return Build.VERSION.SDK_INT >= 29 && granted(c, callLogPermissions())
+        && holdsRole(c, RoleManager.ROLE_CALL_REDIRECTION);
     case PERSISTENT_DATA: return Build.VERSION.SDK_INT < Build.VERSION_CODES.R
       || Environment.isExternalStorageManager();
     }
@@ -219,10 +220,17 @@ public final class MotoSetup
 
   public static boolean holdsRole(@NonNull Context c, @NonNull String role)
   {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
-      return false;
-    RoleManager rm = c.getSystemService(RoleManager.class);
-    return rm != null && rm.isRoleAvailable(role) && rm.isRoleHeld(role);
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Api29Role.holds(c, role);
+  }
+
+  @androidx.annotation.RequiresApi(29)
+  private static final class Api29Role
+  {
+    static boolean holds(@NonNull Context c, @NonNull String role)
+    {
+      RoleManager rm = c.getSystemService(RoleManager.class);
+      return rm != null && rm.isRoleAvailable(role) && rm.isRoleHeld(role);
+    }
   }
 
   public static boolean isDefaultHome(@NonNull Context c)

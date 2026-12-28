@@ -690,14 +690,19 @@ public final class MotoMainActivity extends AppCompatActivity
     File dest = new File(packsDir, "world-base.pmtiles");
     if (dest.isFile() && dest.length() > 0)
       return;
+    File tmp = new File(packsDir, "world-base.pmtiles.tmp");
     try (InputStream in = getAssets().open("world-base.pmtiles");
-         OutputStream out = new FileOutputStream(dest))
+         OutputStream out = new FileOutputStream(tmp))
     {
-      in.transferTo(out);
+      id.moto.nav.engine.util.IoCompat.copy(in, out);
+      out.flush();
+      id.moto.nav.engine.util.IoCompat.moveReplace(tmp, dest, true);
       Log.i(TAG, "Extracted bundled world-base.pmtiles (" + dest.length() + " bytes)");
     }
     catch (Exception e)
     {
+      //noinspection ResultOfMethodCallIgnored
+      tmp.delete();
       Log.w(TAG, "Cannot extract world-base.pmtiles asset", e);
     }
   }

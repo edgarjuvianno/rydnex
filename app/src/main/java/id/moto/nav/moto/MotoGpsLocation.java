@@ -76,11 +76,11 @@ public final class MotoGpsLocation implements LocationListener
     LocationManager lm = manager(context);
     if (lm == null)
       return null;
-    last = newest(lm, LocationManager.GPS_PROVIDER);
+    last = newest(context, lm, LocationManager.GPS_PROVIDER);
     if (last == null)
-      last = newest(lm, LocationManager.NETWORK_PROVIDER);
+      last = newest(context, lm, LocationManager.NETWORK_PROVIDER);
     if (last == null)
-      last = newest(lm, LocationManager.PASSIVE_PROVIDER);
+      last = newest(context, lm, LocationManager.PASSIVE_PROVIDER);
     sLast = last;
     return last;
   }
@@ -137,8 +137,16 @@ public final class MotoGpsLocation implements LocationListener
   }
 
   @Nullable
-  private static Location newest(@NonNull LocationManager lm, @NonNull String provider)
+  private static Location newest(@NonNull Context context, @NonNull LocationManager lm, @NonNull String provider)
   {
+    if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED
+        && androidx.core.content.ContextCompat.checkSelfPermission(
+               context, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+               != android.content.pm.PackageManager.PERMISSION_GRANTED)
+    {
+      return null;
+    }
     try
     {
       return lm.getLastKnownLocation(provider);

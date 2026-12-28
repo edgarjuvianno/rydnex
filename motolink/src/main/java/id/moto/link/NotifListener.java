@@ -2,9 +2,9 @@ package id.moto.link;
 
 import android.app.Notification;
 import android.app.NotificationManager;
-import android.app.Person;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +15,7 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.telecom.TelecomManager;
 import android.util.Log;
+import androidx.annotation.RequiresApi;
 import id.moto.link.protocol.Messages;
 import id.moto.link.protocol.Protocol;
 import java.util.HashSet;
@@ -234,7 +235,7 @@ public final class NotifListener extends NotificationListenerService
     Notification n = sbn.getNotification();
     Ranking ranking = new Ranking();
     boolean ranked = rankings != null && rankings.getRanking(sbn.getKey(), ranking);
-    if (ranked && ranking.isSuspended())
+    if (ranked && Build.VERSION.SDK_INT >= 28 && ranking.isSuspended())
       return;
 
     if (isCall(n))
@@ -311,8 +312,7 @@ public final class NotifListener extends NotificationListenerService
     if (messages != null && messages.length > 0 && messages[messages.length - 1] instanceof Bundle last)
     {
       String text = NotifText.clean(last.getCharSequence("text"), Protocol.MAX_TEXT);
-      Person person = last.getParcelable("sender_person");
-      CharSequence sender = person != null ? person.getName() : last.getCharSequence("sender");
+      CharSequence sender = Build.VERSION.SDK_INT >= 28 ? Api28.senderName(last) : last.getCharSequence("sender");
       if (!text.isEmpty() && sender != null)
       {
         String conversation = NotifText.clean(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE),
@@ -356,8 +356,7 @@ public final class NotifListener extends NotificationListenerService
     boolean dialer = telecom != null && pkg.equals(telecom.getDefaultDialerPackage());
     if (key.equals(mRingingKey) || !LinkService.isLinked() || !dialer && !mPrefs.isAllowed(pkg))
       return;
-    Person person = n.extras.getParcelable(Notification.EXTRA_CALL_PERSON);
-    CharSequence name = person != null ? person.getName() : null;
+    CharSequence name = Build.VERSION.SDK_INT >= 28 ? Api28.callPersonName(n.extras) : null;
     if (name == null || name.length() == 0)
       name = n.extras.getCharSequence(Notification.EXTRA_TITLE);
     // The phone's own dialer gets no app name, so Moto Nav shows a plain "Incoming call".
@@ -365,5 +364,23 @@ public final class NotifListener extends NotificationListenerService
                                                             NotifText.clean(name, Protocol.MAX_TITLE),
                                                             dialer ? "" : mIcons.label(pkg)))))
       mRingingKey = key;
+  }
+
+  @RequiresApi(28)
+  private static final class Api28
+  {
+    @SuppressWarnings("deprecation")
+    static CharSequence senderName(Bundle last)
+    {
+      android.app.Person person = last.getParcelable("sender_person");
+      return person != null ? person.getName() : last.getCharSequence("sender");
+    }
+
+    @SuppressWarnings("deprecation")
+    static CharSequence callPersonName(Bundle extras)
+    {
+      android.app.Person person = extras.getParcelable(Notification.EXTRA_CALL_PERSON);
+      return person != null ? person.getName() : null;
+    }
   }
 }

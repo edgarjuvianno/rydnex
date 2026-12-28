@@ -67,7 +67,8 @@ final class AppIcons
     long version;
     try
     {
-      version = mPm.getPackageInfo(pkg, 0).getLongVersionCode();
+      android.content.pm.PackageInfo pi = mPm.getPackageInfo(pkg, 0);
+      version = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
     }
     catch (PackageManager.NameNotFoundException e)
     {

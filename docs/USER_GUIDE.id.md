@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.0.2` & RYDNEX LINK `v2.0.0`)
+# Panduan Pengguna RYDNEX (`v3.0.3` & RYDNEX LINK `v2.0.1`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -10,9 +10,9 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.0.2-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
-| **`rooted-RYDNEX-v3.0.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
-| **`RYDNEX-LINK-v2.0.0-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 12+, `minSdk 31`) |
+| **`RYDNEX-v3.0.3-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
+| **`rooted-RYDNEX-v3.0.3-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-LINK-v2.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
 - Semua APK resmi ditandatangani dengan release key RYDNEX (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
@@ -84,9 +84,9 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.0.2-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.0.3-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.0.2-*.apk`):**
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.0.3-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
 
 ---
@@ -157,11 +157,11 @@ Buka **Settings → Display**:
 
 ---
 
-## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.0.0`)
+## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.0.1`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.0 — Tab Bike" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.1 — Tab Bike" />
 </p>
 <p align="center">
   <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Peta 2D Light Layar Penuh" />
@@ -170,7 +170,7 @@ Buka **Settings → Display**:
   <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Setelan &amp; Relay" />
 </p>
 
-1. Pasang `RYDNEX-LINK-v2.0.0-<abi>.apk` di HP utama (Android 12+).
+1. Pasang `RYDNEX-LINK-v2.0.1-<abi>.apk` di HP utama (Android 8.0+).
 2. Buka `RYDNEX LINK`, berikan izin Bluetooth/Nearby Devices, dan pasangkan dengan head unit.
 3. Gunakan tata letak 3 tab (**Bike**, **Rides**, dan **Settings & Relay**) dan aktifkan hanya fitur yang Anda butuhkan:
    - **Notifikasi & Panggilan:** Pencarian aplikasi satu baris dengan filter **`All | On (N)`**, ikon aplikasi, isi pesan, dan banner panggilan masuk/WhatsApp

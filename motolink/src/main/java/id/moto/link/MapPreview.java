@@ -38,6 +38,7 @@ import org.maplibre.android.maps.UiSettings;
 import org.maplibre.android.style.expressions.Expression;
 import org.maplibre.android.style.layers.CircleLayer;
 import org.maplibre.android.style.layers.LineLayer;
+import org.maplibre.android.style.layers.Property;
 import org.maplibre.android.style.layers.PropertyFactory;
 import org.maplibre.android.style.layers.SymbolLayer;
 import org.maplibre.android.style.sources.GeoJsonSource;
@@ -174,14 +175,14 @@ final class MapPreview extends FrameLayout
           builder.withSource(routeSrc);
 
           builder.withLayer(new LineLayer("preview-route-casing", "preview-route").withProperties(
-              PropertyFactory.lineCap("round"),
-              PropertyFactory.lineJoin("round"),
+              PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+              PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
               PropertyFactory.lineColor(casing),
               PropertyFactory.lineWidth(7f)));
 
           builder.withLayer(new LineLayer("preview-route-line", "preview-route").withProperties(
-              PropertyFactory.lineCap("round"),
-              PropertyFactory.lineJoin("round"),
+              PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+              PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
               PropertyFactory.lineColor(VIA),
               PropertyFactory.lineWidth(4f)));
 
@@ -211,7 +212,7 @@ final class MapPreview extends FrameLayout
           builder.withLayer(new SymbolLayer("preview-pin-layer", "preview-pin").withProperties(
               PropertyFactory.iconImage("rydnex-preview-pin"),
               PropertyFactory.iconAllowOverlap(true),
-              PropertyFactory.iconAnchor("bottom")));
+              PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM)));
         }
 
         map.setStyle(builder, style -> applyInitialCamera(map));

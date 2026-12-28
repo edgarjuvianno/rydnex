@@ -152,7 +152,8 @@ public final class PackManifest
           JSONObject f = files.optJSONObject(kind);
           if (f == null)
             continue;
-          assets.add(new Asset(kind, f.getString("name"), f.getLong("size"), f.getString("sha256").toLowerCase(),
+          assets.add(new Asset(kind, f.getString("name"), f.getLong("size"),
+                               f.getString("sha256").toLowerCase(java.util.Locale.ROOT),
                                f.optLong("unpacked_size", 0)));
         }
       }

@@ -126,7 +126,7 @@ public final class ValhallaPackInstaller
     List<String> out = new ArrayList<>();
     if (!manifest.isFile())
       return out;
-    String text = new String(java.nio.file.Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8);
+    String text = id.moto.nav.engine.util.IoCompat.readFileUtf8(manifest);
     for (String line : text.split("\n"))
     {
       String trimmed = line.trim();
@@ -142,20 +142,13 @@ public final class ValhallaPackInstaller
     for (String e : entries)
       sb.append(e).append('\n');
     File tmp = new File(manifest.getAbsolutePath() + ".tmp");
-    Files.write(tmp.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+    id.moto.nav.engine.util.IoCompat.writeFileUtf8(tmp, sb.toString());
     atomicReplace(tmp, manifest);
   }
 
   private static void atomicReplace(@NonNull File from, @NonNull File to) throws IOException
   {
-    try
-    {
-      Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-    }
-    catch (Exception e)
-    {
-      Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    }
+    id.moto.nav.engine.util.IoCompat.moveReplace(from, to, true);
   }
 
   private static boolean isZeroBlock(byte[] header)

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
@@ -20,12 +21,13 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowInsetsController;
 import android.widget.ImageView;
 import android.widget.Switch;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 /// Option C Cockpit Design System tokens, theme persistence (Auto/Light/Dark), and crisp vector helpers.
 final class LinkTheme
@@ -104,7 +106,8 @@ final class LinkTheme
       return true;
     if (MODE_LIGHT.equals(mode))
       return false;
-    return ctx.getResources().getConfiguration().isNightModeActive();
+    return (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+        == Configuration.UI_MODE_NIGHT_YES;
   }
 
   void applyWindow(@NonNull Activity activity)
@@ -120,13 +123,9 @@ final class LinkTheme
     w.getDecorView().setBackgroundColor(bg);
     w.setStatusBarColor(bg);
     w.setNavigationBarColor(bottomBarColor);
-    WindowInsetsController ic = w.getInsetsController();
-    if (ic != null)
-    {
-      int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-      ic.setSystemBarsAppearance(dark ? 0 : mask, mask);
-    }
+    WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
+    ic.setAppearanceLightStatusBars(!dark);
+    ic.setAppearanceLightNavigationBars(!dark);
   }
 
   static int dp(@NonNull Context ctx, int v)

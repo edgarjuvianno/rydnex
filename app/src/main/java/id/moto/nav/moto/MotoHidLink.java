@@ -8,13 +8,13 @@ import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
+import androidx.annotation.RequiresApi;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -36,50 +36,16 @@ final class MotoHidLink
   private final Supplier<String> mPairedAddress;
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   @Nullable
-  private BluetoothHidDevice mHid;
-  private boolean mRegistered;
+  private Object mApi28;
   private boolean mStarted;
 
   private final Runnable mConnect = new Runnable() {
     @Override
     public void run()
     {
-      connectPairedPhone();
+      if (Build.VERSION.SDK_INT >= 28 && mApi28 != null)
+        ((Api28Impl) mApi28).connectPairedPhone();
       mHandler.postDelayed(this, RECONNECT_MS);
-    }
-  };
-
-  private final BluetoothHidDevice.Callback mCallback = new BluetoothHidDevice.Callback() {
-    @Override
-    public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean registered)
-    {
-      mRegistered = registered;
-      if (registered)
-        connectPairedPhone();
-    }
-  };
-
-  private final BluetoothProfile.ServiceListener mListener = new BluetoothProfile.ServiceListener() {
-    @Override
-    public void onServiceConnected(int profile, BluetoothProfile proxy)
-    {
-      if (!mStarted)
-      {
-        mContext.getSystemService(BluetoothManager.class).getAdapter().closeProfileProxy(profile, proxy);
-        return;
-      }
-      mHid = (BluetoothHidDevice) proxy;
-      BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
-          "RYDNEX", "RYDNEX media keys", "RYDNEX", BluetoothHidDevice.SUBCLASS1_NONE, DESCRIPTOR);
-      if (!mHid.registerApp(sdp, null, null, mContext.getMainExecutor(), mCallback))
-        Log.w(TAG, "registerApp refused");
-    }
-
-    @Override
-    public void onServiceDisconnected(int profile)
-    {
-      mHid = null;
-      mRegistered = false;
     }
   };
 
@@ -91,13 +57,15 @@ final class MotoHidLink
 
   void start()
   {
-    if (mStarted)
+    if (mStarted || Build.VERSION.SDK_INT < 28)
       return;
     BluetoothAdapter adapter = mContext.getSystemService(BluetoothManager.class).getAdapter();
     if (adapter == null)
       return;
     mStarted = true;
-    adapter.getProfileProxy(mContext, mListener, BluetoothProfile.HID_DEVICE);
+    Api28Impl impl = new Api28Impl(mContext, mPairedAddress, () -> mStarted);
+    mApi28 = impl;
+    impl.start(adapter);
     mHandler.postDelayed(mConnect, RECONNECT_MS);
   }
 
@@ -107,31 +75,95 @@ final class MotoHidLink
       return;
     mStarted = false;
     mHandler.removeCallbacks(mConnect);
-    if (mHid != null)
-    {
-      mHid.unregisterApp();
-      mContext.getSystemService(BluetoothManager.class).getAdapter()
-          .closeProfileProxy(BluetoothProfile.HID_DEVICE, mHid);
-    }
-    mHid = null;
-    mRegistered = false;
+    if (Build.VERSION.SDK_INT >= 28 && mApi28 != null)
+      ((Api28Impl) mApi28).stop();
+    mApi28 = null;
   }
 
-  private void connectPairedPhone()
+  @RequiresApi(28)
+  private static final class Api28Impl
   {
-    String address = mPairedAddress.get();
-    if (mHid == null || !mRegistered || address == null)
-      return;
-    for (BluetoothDevice device : mHid.getDevicesMatchingConnectionStates(new int[] {BluetoothProfile.STATE_CONNECTED,
-                                                                                      BluetoothProfile.STATE_CONNECTING}))
+    private final Context mContext;
+    private final Supplier<String> mPairedAddress;
+    private final Supplier<Boolean> mIsStarted;
+    @Nullable
+    private BluetoothHidDevice mHid;
+    private boolean mRegistered;
+
+    private final BluetoothHidDevice.Callback mCallback = new BluetoothHidDevice.Callback() {
+      @Override
+      public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean registered)
+      {
+        mRegistered = registered;
+        if (registered)
+          connectPairedPhone();
+      }
+    };
+
+    private final BluetoothProfile.ServiceListener mListener = new BluetoothProfile.ServiceListener() {
+      @Override
+      public void onServiceConnected(int profile, BluetoothProfile proxy)
+      {
+        if (!mIsStarted.get())
+        {
+          mContext.getSystemService(BluetoothManager.class).getAdapter().closeProfileProxy(profile, proxy);
+          return;
+        }
+        mHid = (BluetoothHidDevice) proxy;
+        BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
+            "RYDNEX", "RYDNEX media keys", "RYDNEX", BluetoothHidDevice.SUBCLASS1_NONE, DESCRIPTOR);
+        if (!mHid.registerApp(sdp, null, null, mContext.getMainExecutor(), mCallback))
+          Log.w(TAG, "registerApp refused");
+      }
+
+      @Override
+      public void onServiceDisconnected(int profile)
+      {
+        mHid = null;
+        mRegistered = false;
+      }
+    };
+
+    Api28Impl(@NonNull Context context, @NonNull Supplier<String> pairedAddress, @NonNull Supplier<Boolean> isStarted)
     {
-      if (device.getAddress().toUpperCase(Locale.ROOT).equals(address))
-        return;
+      mContext = context;
+      mPairedAddress = pairedAddress;
+      mIsStarted = isStarted;
     }
-    for (BluetoothDevice device : mContext.getSystemService(BluetoothManager.class).getAdapter().getBondedDevices())
+
+    void start(@NonNull BluetoothAdapter adapter)
     {
-      if (device.getAddress().toUpperCase(Locale.ROOT).equals(address))
-        mHid.connect(device);
+      adapter.getProfileProxy(mContext, mListener, BluetoothProfile.HID_DEVICE);
+    }
+
+    void stop()
+    {
+      if (mHid != null)
+      {
+        mHid.unregisterApp();
+        mContext.getSystemService(BluetoothManager.class).getAdapter()
+            .closeProfileProxy(BluetoothProfile.HID_DEVICE, mHid);
+      }
+      mHid = null;
+      mRegistered = false;
+    }
+
+    void connectPairedPhone()
+    {
+      String address = mPairedAddress.get();
+      if (mHid == null || !mRegistered || address == null)
+        return;
+      for (BluetoothDevice device : mHid.getDevicesMatchingConnectionStates(new int[] {BluetoothProfile.STATE_CONNECTED,
+                                                                                        BluetoothProfile.STATE_CONNECTING}))
+      {
+        if (device.getAddress().toUpperCase(Locale.ROOT).equals(address))
+          return;
+      }
+      for (BluetoothDevice device : mContext.getSystemService(BluetoothManager.class).getAdapter().getBondedDevices())
+      {
+        if (device.getAddress().toUpperCase(Locale.ROOT).equals(address))
+          mHid.connect(device);
+      }
     }
   }
 }

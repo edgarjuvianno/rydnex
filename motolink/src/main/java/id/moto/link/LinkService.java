@@ -34,6 +34,7 @@ import android.util.Base64;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import id.moto.link.protocol.Message;
 import id.moto.link.protocol.Messages;
 import id.moto.link.protocol.Protocol;
@@ -101,54 +102,8 @@ public final class LinkService extends Service implements GattClient.Callback
   private String mSentNet = "";
   @Nullable
   private TelephonyManager mTelephony;
-  private final PhoneCallback mPhoneCallback = new PhoneCallback();
-
-  private final class PhoneCallback extends TelephonyCallback
-      implements TelephonyCallback.SignalStrengthsListener, TelephonyCallback.DisplayInfoListener
-  {
-    @Override
-    public void onSignalStrengthsChanged(@NonNull SignalStrength strength)
-    {
-      mSignal = strength.getLevel();
-      sendBatteryIfChanged();
-    }
-
-    @Override
-    public void onDisplayInfoChanged(@NonNull TelephonyDisplayInfo info)
-    {
-      mNet = netLabel(info);
-      sendBatteryIfChanged();
-    }
-  }
-
-  @NonNull
-  static String netLabel(@NonNull TelephonyDisplayInfo info)
-  {
-    switch (info.getOverrideNetworkType())
-    {
-    case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA:
-    case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED: return "5G";
-    case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA:
-    case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO: return "4G+";
-    default: break;
-    }
-    switch (info.getNetworkType())
-    {
-    case TelephonyManager.NETWORK_TYPE_NR: return "5G";
-    case TelephonyManager.NETWORK_TYPE_LTE:
-    case TelephonyManager.NETWORK_TYPE_IWLAN: return "4G";
-    case TelephonyManager.NETWORK_TYPE_UMTS:
-    case TelephonyManager.NETWORK_TYPE_HSDPA:
-    case TelephonyManager.NETWORK_TYPE_HSUPA:
-    case TelephonyManager.NETWORK_TYPE_HSPA:
-    case TelephonyManager.NETWORK_TYPE_HSPAP:
-    case TelephonyManager.NETWORK_TYPE_TD_SCDMA: return "3G";
-    case TelephonyManager.NETWORK_TYPE_EDGE:
-    case TelephonyManager.NETWORK_TYPE_GPRS:
-    case TelephonyManager.NETWORK_TYPE_GSM: return "2G";
-    default: return "";
-    }
-  }
+  @Nullable
+  private Object mTelephonyReg;
 
   private final Runnable mPing = new Runnable() {
     @Override
@@ -271,7 +226,8 @@ public final class LinkService extends Service implements GattClient.Callback
 
   static boolean hasPermission(Context context)
   {
-    return context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+    return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+        || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
   }
 
   @Override
@@ -281,7 +237,8 @@ public final class LinkService extends Service implements GattClient.Callback
     I18n.init(this);
     mState = LinkState.get(this);
     mClient = new GattClient(this, this);
-    logLastExit();
+    if (Build.VERSION.SDK_INT >= 30)
+      Api30Exit.logLastExit(this);
     NotificationManager nm = getSystemService(NotificationManager.class);
     nm.createNotificationChannel(
         new NotificationChannel(CHANNEL, "Link to RYDNEX", NotificationManager.IMPORTANCE_LOW));
@@ -296,11 +253,17 @@ public final class LinkService extends Service implements GattClient.Callback
     if (battery != null)
       mBatteryReceiver.onReceive(this, battery);
     mTelephony = getSystemService(TelephonyManager.class);
-    if (mTelephony != null)
+    if (Build.VERSION.SDK_INT >= 31 && mTelephony != null)
     {
       try
       {
-        mTelephony.registerTelephonyCallback(getMainExecutor(), mPhoneCallback);
+        mTelephonyReg = Api31Telephony.register(this, mTelephony, () -> sendBatteryIfChanged(),
+                                                (sig, net) -> {
+                                                  if (sig >= 0)
+                                                    mSignal = sig;
+                                                  if (net != null)
+                                                    mNet = net;
+                                                });
       }
       catch (SecurityException e)
       {
@@ -320,7 +283,10 @@ public final class LinkService extends Service implements GattClient.Callback
     }
     try
     {
-      startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+      if (Build.VERSION.SDK_INT >= 29)
+        startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+      else
+        startForeground(NOTIFICATION_ID, buildNotification());
     }
     catch (RuntimeException e)
     {
@@ -361,8 +327,9 @@ public final class LinkService extends Service implements GattClient.Callback
     mClient.close();
     unregisterReceiver(mAdapterReceiver);
     unregisterReceiver(mBatteryReceiver);
-    if (mTelephony != null)
-      mTelephony.unregisterTelephonyCallback(mPhoneCallback);
+    if (Build.VERSION.SDK_INT >= 31 && mTelephony != null && mTelephonyReg != null)
+      Api31Telephony.unregister(mTelephony, mTelephonyReg);
+    mTelephonyReg = null;
     LinkState.Status s = mState.status();
     if (s == LinkState.Status.CONNECTED || s == LinkState.Status.CONNECTING)
       mState.setStatus(mState.isPaired() ? LinkState.Status.WAITING : LinkState.Status.NOT_PAIRED);
@@ -530,12 +497,28 @@ public final class LinkService extends Service implements GattClient.Callback
           mState.notifyChanged();
         break;
       case Protocol.BIKE_POS:
+      {
+        Rides.BikePos bp = Rides.parseBikePos(m);
+        WeatherUpdater.onPeerCoord(this, bp.lat, bp.lon);
         if (Features.isOn(this, Features.BIKE))
         {
-          BikeStore.get(this).onPos(Rides.parseBikePos(m));
+          BikeStore.get(this).onPos(bp);
           mState.notifyChanged();
         }
         break;
+      }
+      case Protocol.WEATHER_REQ:
+      {
+        Messages.WeatherReq wr = Messages.parseWeatherReq(m);
+        WeatherUpdater.onPeerCoord(this, wr.lat, wr.lon);
+        if (Features.isOn(this, Features.WEATHER) && WeatherUpdater.isStoredFresh(this))
+        {
+          Message cached = WeatherUpdater.stored(this);
+          if (cached != null)
+            mClient.send(cached);
+        }
+        break;
+      }
       case Protocol.TRIPS_LIST: RidesRepo.get(this).onList(m); break;
       case Protocol.TRIP_PART: RidesRepo.get(this).onPart(Rides.parseTripPart(m)); break;
       case Protocol.TRIP_ERR: RidesRepo.get(this).onErr(Rides.parseTripErr(m)); break;
@@ -553,6 +536,7 @@ public final class LinkService extends Service implements GattClient.Callback
           break;
         }
         Messages.TrafficReq req = Messages.parseTrafficReq(m);
+        WeatherUpdater.onPeerCoord(this, req.lat, req.lon);
         long now = SystemClock.elapsedRealtime();
         if (now - mLastTrafficMs < MIN_TRAFFIC_INTERVAL_MS)
         {
@@ -820,14 +804,15 @@ public final class LinkService extends Service implements GattClient.Callback
     }
     PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                                                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    return new Notification.Builder(this, Features.isOn(this, Features.STATUS) ? CHANNEL : CHANNEL_QUIET)
+    Notification.Builder nb = new Notification.Builder(this, Features.isOn(this, Features.STATUS) ? CHANNEL : CHANNEL_QUIET)
         .setSmallIcon(R.drawable.ic_link)
         .setContentTitle("RYDNEX LINK")
         .setContentText(text)
         .setContentIntent(open)
-        .setOngoing(true)
-        .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        .build();
+        .setOngoing(true);
+    if (Build.VERSION.SDK_INT >= 31)
+      nb.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+    return nb.build();
   }
 
   private void updateNotification()
@@ -835,15 +820,99 @@ public final class LinkService extends Service implements GattClient.Callback
     getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification());
   }
 
-  private void logLastExit()
+  @RequiresApi(30)
+  private static final class Api30Exit
   {
-    ActivityManager am = getSystemService(ActivityManager.class);
-    List<ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(null, 0, 1);
-    if (!exits.isEmpty())
+    static void logLastExit(Context ctx)
     {
-      ApplicationExitInfo e = exits.get(0);
-      Log.i(TAG, String.format(Locale.ROOT, "Last exit: reason %d, importance %d, %s", e.getReason(), e.getImportance(),
-                               e.getDescription()));
+      ActivityManager am = ctx.getSystemService(ActivityManager.class);
+      if (am == null)
+        return;
+      List<ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(null, 0, 1);
+      if (!exits.isEmpty())
+      {
+        ApplicationExitInfo e = exits.get(0);
+        Log.i(TAG, String.format(Locale.ROOT, "Last exit: reason %d, importance %d, %s", e.getReason(),
+                                 e.getImportance(), e.getDescription()));
+      }
+    }
+  }
+
+  @RequiresApi(31)
+  private static final class Api31Telephony
+  {
+    interface Sink
+    {
+      void accept(int signal, @Nullable String net);
+    }
+
+    static Object register(Context ctx, TelephonyManager tm, Runnable onUpdate, Sink sink)
+    {
+      TelephonyCallback cb = new PhoneCallback(onUpdate, sink);
+      tm.registerTelephonyCallback(ctx.getMainExecutor(), cb);
+      return cb;
+    }
+
+    static void unregister(TelephonyManager tm, Object reg)
+    {
+      if (reg instanceof TelephonyCallback)
+        tm.unregisterTelephonyCallback((TelephonyCallback) reg);
+    }
+
+    private static final class PhoneCallback extends TelephonyCallback
+        implements TelephonyCallback.SignalStrengthsListener, TelephonyCallback.DisplayInfoListener
+    {
+      private final Runnable mOnUpdate;
+      private final Sink mSink;
+
+      PhoneCallback(Runnable onUpdate, Sink sink)
+      {
+        mOnUpdate = onUpdate;
+        mSink = sink;
+      }
+
+      @Override
+      public void onSignalStrengthsChanged(@NonNull SignalStrength strength)
+      {
+        mSink.accept(strength.getLevel(), null);
+        mOnUpdate.run();
+      }
+
+      @Override
+      public void onDisplayInfoChanged(@NonNull TelephonyDisplayInfo info)
+      {
+        mSink.accept(-1, netLabel(info));
+        mOnUpdate.run();
+      }
+    }
+
+    @NonNull
+    static String netLabel(@NonNull TelephonyDisplayInfo info)
+    {
+      switch (info.getOverrideNetworkType())
+      {
+      case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA:
+      case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED: return "5G";
+      case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA:
+      case TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO: return "4G+";
+      default: break;
+      }
+      switch (info.getNetworkType())
+      {
+      case TelephonyManager.NETWORK_TYPE_NR: return "5G";
+      case TelephonyManager.NETWORK_TYPE_LTE:
+      case TelephonyManager.NETWORK_TYPE_IWLAN: return "4G";
+      case TelephonyManager.NETWORK_TYPE_UMTS:
+      case TelephonyManager.NETWORK_TYPE_HSDPA:
+      case TelephonyManager.NETWORK_TYPE_HSUPA:
+      case TelephonyManager.NETWORK_TYPE_HSPA:
+      case TelephonyManager.NETWORK_TYPE_HSPAP:
+      case TelephonyManager.NETWORK_TYPE_TD_SCDMA: return "3G";
+      case TelephonyManager.NETWORK_TYPE_EDGE:
+      case TelephonyManager.NETWORK_TYPE_GPRS:
+      case TelephonyManager.NETWORK_TYPE_GSM: return "2G";
+      default: return "";
+      }
     }
   }
 }

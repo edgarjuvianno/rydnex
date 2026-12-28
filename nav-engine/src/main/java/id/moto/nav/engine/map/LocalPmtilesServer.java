@@ -120,7 +120,14 @@ public final class LocalPmtilesServer implements AutoCloseable
     int query = path.indexOf('?');
     if (query >= 0)
       path = path.substring(0, query);
-    path = URLDecoder.decode(path, StandardCharsets.UTF_8);
+    try
+    {
+      path = URLDecoder.decode(path, "UTF-8");
+    }
+    catch (java.io.UnsupportedEncodingException e)
+    {
+      return null;
+    }
     if (!path.startsWith("/fonts/") || path.contains(".."))
       return null;
     String rel = path.substring(1); // "fonts/<fontstack>/<range>.pbf"
@@ -142,7 +149,7 @@ public final class LocalPmtilesServer implements AutoCloseable
       {
         try (InputStream is = assets.open(candidate))
         {
-          return is.readAllBytes();
+          return id.moto.nav.engine.util.IoCompat.readAllBytes(is);
         }
         catch (IOException ignored)
         {
@@ -160,16 +167,16 @@ public final class LocalPmtilesServer implements AutoCloseable
     ByteArrayOutputStream stack = new ByteArrayOutputStream();
     stack.write(0x0a);
     writeVarint(stack, nameBytes.length);
-    stack.writeBytes(nameBytes);
+    stack.write(nameBytes, 0, nameBytes.length);
     stack.write(0x12);
     writeVarint(stack, rangeBytes.length);
-    stack.writeBytes(rangeBytes);
+    stack.write(rangeBytes, 0, rangeBytes.length);
 
     byte[] stackBytes = stack.toByteArray();
     ByteArrayOutputStream root = new ByteArrayOutputStream();
     root.write(0x0a);
     writeVarint(root, stackBytes.length);
-    root.writeBytes(stackBytes);
+    root.write(stackBytes, 0, stackBytes.length);
     return root.toByteArray();
   }
 
@@ -205,7 +212,11 @@ public final class LocalPmtilesServer implements AutoCloseable
     try (client; InputStream in = client.getInputStream(); OutputStream out = client.getOutputStream())
     {
       String head = readHead(in);
-      android.util.Log.d("PmtilesServer", "request: " + head.lines().findFirst().orElse("?"));
+      int cr = head.indexOf('\r');
+      int lf = head.indexOf('\n');
+      int lineEnd = cr >= 0 && lf >= 0 ? Math.min(cr, lf) : (cr >= 0 ? cr : lf);
+      android.util.Log.d("PmtilesServer",
+                         "request: " + (lineEnd > 0 ? head.substring(0, lineEnd) : (head.isEmpty() ? "?" : head)));
       String[] lines = head.split("\r\n");
       String requestLine = lines.length > 0 ? lines[0] : "";
       String[] parts = requestLine.split(" ");

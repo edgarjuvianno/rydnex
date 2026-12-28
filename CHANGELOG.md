@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.0.3 & RYDNEX LINK 2.0.1 / 2026-12-28]
+### Fixed
+- **Android 8–12 Compatibility (`RYDNEX v3.0.3` & `RYDNEX LINK v2.0.1`):** Eliminated Java 9–11 / API 33 `NoSuchMethodError` startup crashes (`InputStream.readAllBytes`, `transferTo`, `ByteArrayOutputStream.writeBytes`, `String.lines`, `URLDecoder.decode(Charset)`) via `IoCompat`, lowered `RYDNEX LINK` `minSdk` from `31` to `26` (Android 8.0+), added `FileProvider` GPX export support on Android 8–9, and isolated API 27–36 framework types (`MotoIntercomRedial`, `MotoHidLink`, `CompanionService`, `TelephonyCallback`, `OnBackInvokedCallback`, `AssociationInfo`, `WindowInsetsCompat`) with `0` Android Lint errors across all modules.
+- **Connected Weather Relay Fix:** `WeatherUpdater` now uses `WEATHER_REQ` (`Protocol.MINOR = 6`, `0x88`, ~1.1 km coarse coordinates on link-up) as well as live `BIKE_POS` / `TRAFFIC_REQ` coordinates relayed over BLE so forecasts update reliably while `RYDNEX LINK` runs in the background without requiring `ACCESS_BACKGROUND_LOCATION`, adds a 12-second location watchdog, refreshes on `MainActivity.onResume()`, and isolates optional Nominatim city lookup so rate-limits/timeouts never block Open-Meteo forecasts.
+
 ## [RYDNEX LINK 2.0.0 / 2026-12-25]
 ### Added
 - **3-Tab Cockpit Redesign (`Bike` · `Rides` · `Settings & Relay`):** Rebuilt `RYDNEX LINK` (`id.moto.link`) with a modern 3-tab cockpit layout, `LinkTheme` (`Auto` / `Light` / `Dark` + sub-1.0 `fontScale` readability guard), and `LinkRadarView` ride list thumbnails.

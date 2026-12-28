@@ -72,7 +72,7 @@ public final class MotoRoot
         }
       });
       reader.start();
-      boolean finished = p.waitFor(180, TimeUnit.SECONDS);
+      boolean finished = waitForProcess(p, 180);
       if (!finished)
         p.destroy();
       reader.join(5000);
@@ -151,7 +151,7 @@ public final class MotoRoot
     try
     {
       Process p = Runtime.getRuntime().exec(new String[] {"su", "-c", "id -u"});
-      if (!p.waitFor(20, TimeUnit.SECONDS))
+      if (!waitForProcess(p, 20))
       {
         p.destroy();
         return false;
@@ -203,7 +203,7 @@ public final class MotoRoot
           out.writeBytes("exit\n");
           out.flush();
         }
-        boolean finished = p.waitFor(30, TimeUnit.SECONDS);
+        boolean finished = waitForProcess(p, 30);
         if (!finished)
           p.destroy();
         reader.join(5000);
@@ -220,5 +220,35 @@ public final class MotoRoot
         Log.w(TAG, "Root command failed", e);
       }
     });
+  }
+
+  private static boolean waitForProcess(@NonNull Process p, long seconds) throws InterruptedException
+  {
+    if (android.os.Build.VERSION.SDK_INT >= 26)
+      return Api26.waitFor(p, seconds);
+    long deadline = android.os.SystemClock.elapsedRealtime() + seconds * 1000L;
+    while (true)
+    {
+      try
+      {
+        p.exitValue();
+        return true;
+      }
+      catch (IllegalThreadStateException ignored)
+      {
+      }
+      if (android.os.SystemClock.elapsedRealtime() >= deadline)
+        return false;
+      Thread.sleep(50L);
+    }
+  }
+
+  @androidx.annotation.RequiresApi(26)
+  private static final class Api26
+  {
+    static boolean waitFor(@NonNull Process p, long seconds) throws InterruptedException
+    {
+      return p.waitFor(seconds, TimeUnit.SECONDS);
+    }
   }
 }

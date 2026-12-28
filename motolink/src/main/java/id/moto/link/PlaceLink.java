@@ -386,9 +386,9 @@ final class PlaceLink
   {
     try
     {
-      return URLDecoder.decode(s, StandardCharsets.UTF_8);
+      return URLDecoder.decode(s, "UTF-8");
     }
-    catch (IllegalArgumentException e)
+    catch (IllegalArgumentException | java.io.UnsupportedEncodingException e)
     {
       return s;
     }

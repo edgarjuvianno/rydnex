@@ -95,7 +95,7 @@ public final class AtomicPackInstaller
           part.delete();
           throw new IOException("SHA-256 mismatch for " + a.name + " (got " + got + ")");
         }
-        Files.move(part.toPath(), verified.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        id.moto.nav.engine.util.IoCompat.moveReplace(part, verified, false);
       }
       done += a.size;
       progress.onProgress("downloading", done, total);
@@ -254,14 +254,7 @@ public final class AtomicPackInstaller
 
   private static void atomicReplace(File from, File to) throws IOException
   {
-    try
-    {
-      Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-    }
-    catch (Exception e)
-    {
-      Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    }
+    id.moto.nav.engine.util.IoCompat.moveReplace(from, to, true);
   }
 
   private void download(PackManifest.Asset a, long doneBefore, long total, Progress progress, AtomicBoolean cancel)

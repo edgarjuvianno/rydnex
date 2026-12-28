@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
 
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
-  <uses-feature android:name="android.software.companion_device_setup" android:required="true"/>
+  <uses-feature android:name="android.software.companion_device_setup" android:required="false"/>
 
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -113,8 +117,10 @@
     <!-- CompanionDeviceManager binds this while Moto Nav is in range, which also raises our process priority. -->
     <service
       android:name=".CompanionService"
+      android:enabled="@bool/cdm_service_enabled"
       android:exported="true"
-      android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+      android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE"
+      tools:targetApi="31">
       <intent-filter>
         <action android:name="android.companion.CompanionDeviceService"/>
       </intent-filter>
@@ -129,5 +135,15 @@
         <action android:name="android.bluetooth.device.action.ACL_CONNECTED"/>
       </intent-filter>
     </receiver>
+
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="id.moto.link.fileprovider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/file_paths"/>
+    </provider>
   </application>
 </manifest>

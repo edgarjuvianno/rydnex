@@ -8,7 +8,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
@@ -19,12 +18,15 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -42,6 +44,7 @@ import org.maplibre.android.maps.UiSettings;
 import org.maplibre.android.style.expressions.Expression;
 import org.maplibre.android.style.layers.CircleLayer;
 import org.maplibre.android.style.layers.LineLayer;
+import org.maplibre.android.style.layers.Property;
 import org.maplibre.android.style.layers.PropertyFactory;
 import org.maplibre.android.style.layers.SymbolLayer;
 import org.maplibre.android.style.sources.GeoJsonSource;
@@ -110,14 +113,10 @@ public final class InteractiveMapActivity extends Activity
     {
       w.setStatusBarColor(Color.TRANSPARENT);
       w.setNavigationBarColor(Color.TRANSPARENT);
-      w.setDecorFitsSystemWindows(false);
-      WindowInsetsController ic = w.getInsetsController();
-      if (ic != null)
-      {
-        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                   | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        ic.setSystemBarsAppearance(mask, mask);
-      }
+      WindowCompat.setDecorFitsSystemWindows(w, false);
+      WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
+      ic.setAppearanceLightStatusBars(true);
+      ic.setAppearanceLightNavigationBars(true);
     }
 
     Intent intent = getIntent();
@@ -211,8 +210,8 @@ public final class InteractiveMapActivity extends Activity
       root.addView(mBottomCard, botLp);
     }
 
-    root.setOnApplyWindowInsetsListener((v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+    ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
       int m16 = dp(16);
       FrameLayout.LayoutParams tLp = (FrameLayout.LayoutParams) mTopBar.getLayoutParams();
       tLp.setMargins(bars.left + m16, bars.top + m16, bars.right + m16, 0);
@@ -223,7 +222,7 @@ public final class InteractiveMapActivity extends Activity
         bLp.setMargins(bars.left + m16, 0, bars.right + m16, bars.bottom + m16);
         mBottomCard.setLayoutParams(bLp);
       }
-      return WindowInsets.CONSUMED;
+      return WindowInsetsCompat.CONSUMED;
     });
 
     setContentView(root);
@@ -394,10 +393,10 @@ public final class InteractiveMapActivity extends Activity
         route.setGeoJson(routeGeoJson(mLine));
         builder.withSource(route);
         builder.withLayer(new LineLayer("route-casing", "route").withProperties(
-            PropertyFactory.lineCap("round"), PropertyFactory.lineJoin("round"),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             PropertyFactory.lineColor(casing), PropertyFactory.lineWidth(7f)));
         builder.withLayer(new LineLayer("route-line", "route").withProperties(
-            PropertyFactory.lineCap("round"), PropertyFactory.lineJoin("round"),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             PropertyFactory.lineColor(VIA), PropertyFactory.lineWidth(4f)));
 
         GeoJsonSource endpoints = new GeoJsonSource("route-endpoints");
@@ -417,7 +416,7 @@ public final class InteractiveMapActivity extends Activity
         builder.withLayer(new SymbolLayer("pin-layer", "pin").withProperties(
             PropertyFactory.iconImage("rydnex-pin"),
             PropertyFactory.iconAllowOverlap(true),
-            PropertyFactory.iconAnchor("bottom")));
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM)));
       }
       map.setStyle(builder, style -> recenterCamera(false));
     });

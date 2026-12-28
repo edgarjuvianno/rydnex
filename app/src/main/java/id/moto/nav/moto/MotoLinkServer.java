@@ -1568,6 +1568,7 @@ public final class MotoLinkServer
     {
       mSentBatteryLevel = -1;
       sendBatteryIfChanged();
+      sendBikePos(false);
     }
     updateAdvertising();
     changed();
@@ -1660,6 +1661,17 @@ public final class MotoLinkServer
     send(phone, Rides.bikePos(new Rides.BikePos(loc.getLatitude(), loc.getLongitude(),
                                                 loc.hasAccuracy() ? Math.round(loc.getAccuracy()) : -1, loc.getTime(),
                                                 parked)));
+  }
+
+  public void requestPhoneWeather(double lat, double lon)
+  {
+    Peer phone = mPhone;
+    if (phone == null || mVersionMismatch || !Protocol.supportsWeatherReq(mPhoneMinor))
+      return;
+    if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180
+        || (Math.abs(lat) < 1e-4 && Math.abs(lon) < 1e-4))
+      return;
+    send(phone, Messages.weatherReq(lat, lon));
   }
 
   public void sendBikeParked()

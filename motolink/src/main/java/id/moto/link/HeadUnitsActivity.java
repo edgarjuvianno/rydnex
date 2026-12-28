@@ -10,7 +10,6 @@ import android.companion.AssociationInfo;
 import android.companion.CompanionDeviceManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -22,12 +21,15 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.annotation.RequiresApi;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -79,10 +81,10 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(16), dp(8), dp(16), dp(24));
     scroll.addView(root);
-    scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+    ViewCompat.setOnApplyWindowInsetsListener(scroll, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
       v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-      return WindowInsets.CONSUMED;
+      return WindowInsetsCompat.CONSUMED;
     });
 
     LinearLayout top = new LinearLayout(this);
@@ -312,29 +314,30 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     if (current)
       LinkService.stop(context);
     CompanionDeviceManager cdm = context.getSystemService(CompanionDeviceManager.class);
-    try
+    if (cdm != null)
     {
-      cdm.stopObservingDevicePresence(u.address);
-    }
-    catch (RuntimeException ignored)
-    {
-    }
-    removeBond(context, cdm, u);
-    try
-    {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+      if (Build.VERSION.SDK_INT >= 31)
       {
-        for (AssociationInfo a : cdm.getMyAssociations())
-          if (a.getId() == u.association || (a.getDeviceMacAddress() != null
-                                             && a.getDeviceMacAddress().toString().equalsIgnoreCase(u.address)))
-            cdm.disassociate(a.getId());
+        try
+        {
+          cdm.stopObservingDevicePresence(u.address);
+        }
+        catch (RuntimeException ignored)
+        {
+        }
       }
-      else
-        cdm.disassociate(u.address);
-    }
-    catch (RuntimeException e)
-    {
-      Log.w(TAG, "disassociate failed", e);
+      removeBond(context, cdm, u);
+      try
+      {
+        if (Build.VERSION.SDK_INT >= 33)
+          Api33.disassociate(cdm, u);
+        else
+          cdm.disassociate(u.address);
+      }
+      catch (RuntimeException e)
+      {
+        Log.w(TAG, "disassociate failed", e);
+      }
     }
     state.removeUnit(u.address);
     if (current)
@@ -344,18 +347,8 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
   @SuppressLint("MissingPermission")
   private static void removeBond(Context context, CompanionDeviceManager cdm, LinkState.HeadUnit u)
   {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && u.association >= 0)
-    {
-      try
-      {
-        if (cdm.removeBond(u.association))
-          return;
-      }
-      catch (RuntimeException e)
-      {
-        Log.w(TAG, "CDM removeBond failed", e);
-      }
-    }
+    if (Build.VERSION.SDK_INT >= 36 && u.association >= 0 && Api36.removeBond(cdm, u.association))
+      return;
     BluetoothManager bm = context.getSystemService(BluetoothManager.class);
     BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
     if (adapter == null)
@@ -405,5 +398,35 @@ public final class HeadUnitsActivity extends Activity implements LinkState.Liste
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     return t;
+  }
+
+  @RequiresApi(33)
+  private static final class Api33
+  {
+    static void disassociate(CompanionDeviceManager cdm, LinkState.HeadUnit u)
+    {
+      for (AssociationInfo a : cdm.getMyAssociations())
+        if (a.getId() == u.association || (a.getDeviceMacAddress() != null
+                                           && a.getDeviceMacAddress().toString().equalsIgnoreCase(u.address)))
+          cdm.disassociate(a.getId());
+    }
+  }
+
+  @RequiresApi(36)
+  @SuppressLint("MissingPermission")
+  private static final class Api36
+  {
+    static boolean removeBond(CompanionDeviceManager cdm, int associationId)
+    {
+      try
+      {
+        return cdm.removeBond(associationId);
+      }
+      catch (RuntimeException e)
+      {
+        Log.w(TAG, "CDM removeBond failed", e);
+        return false;
+      }
+    }
   }
 }

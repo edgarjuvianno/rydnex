@@ -734,6 +734,37 @@ public final class Messages
     return new TrafficReq(id, lat, lon, zoom);
   }
 
+  public static final class WeatherReq
+  {
+    public final double lat;
+    public final double lon;
+
+    public WeatherReq(double lat, double lon)
+    {
+      this.lat = lat;
+      this.lon = lon;
+    }
+  }
+
+  public static Message weatherReq(double lat, double lon)
+  {
+    Map<String, Object> o = new LinkedHashMap<>();
+    o.put("lat", Math.round(lat * 100.0) / 100.0);
+    o.put("lon", Math.round(lon * 100.0) / 100.0);
+    return Message.json(Protocol.WEATHER_REQ, Json.write(o));
+  }
+
+  public static WeatherReq parseWeatherReq(Message m) throws ProtocolException
+  {
+    Map<String, Object> o = object(m, Protocol.WEATHER_REQ);
+    double lat = Json.getDouble(o, "lat", Double.NaN);
+    double lon = Json.getDouble(o, "lon", Double.NaN);
+    if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180
+        || (Math.abs(lat) < 1e-4 && Math.abs(lon) < 1e-4))
+      throw new ProtocolException("bad weather_req coords");
+    return new WeatherReq(lat, lon);
+  }
+
   public static Message trafficRes(String id, String status, String data)
   {
     Map<String, Object> o = new LinkedHashMap<>();

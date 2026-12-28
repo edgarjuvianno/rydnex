@@ -124,9 +124,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
         MotoSetup.Feature feature = mPendingFeature;
         mPendingFeature = null;
         if (feature == MotoSetup.Feature.INTERCOM && MotoSetup.granted(this, feature))
-          MotoCallRedirect.setEnabled(this, true);
+          MotoIntercomRedial.setEnabled(this, true);
         else
-          MotoCallRedirect.install(this);
+          MotoIntercomRedial.install(this);
         renderSetup();
       });
 
@@ -837,8 +837,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       mAsrList.addView(
           text(MotoI18n.t("No voice input on this device. Voice commands stay off."), 15, false, mColors.bad));
     listRow(mAsrList, MotoI18n.t("Language"), MotoI18n.t("You speak"), languageToggle(), false);
-    addFeatureRow(mAsrList, MotoSetup.Feature.INTERCOM, MotoI18n.t("Intercom redial starts voice"),
-                  MotoI18n.t("Redial listens instead of calling"));
+    if (Build.VERSION.SDK_INT >= 29)
+      addFeatureRow(mAsrList, MotoSetup.Feature.INTERCOM, MotoI18n.t("Intercom redial starts voice"),
+                    MotoI18n.t("Redial listens instead of calling"));
     listRow(mAsrList, MotoI18n.t("Try it"), MotoI18n.t("Say \u201Cgo to home\u201D or \u201Copen Spotify\u201D"),
             button(MotoI18n.t("Test"), false, v -> tryVoice()), false);
   }
@@ -1984,7 +1985,13 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
 
   private boolean locationOn()
   {
-    return getSystemService(android.location.LocationManager.class).isLocationEnabled();
+    android.location.LocationManager lm = getSystemService(android.location.LocationManager.class);
+    if (lm == null)
+      return false;
+    if (Build.VERSION.SDK_INT >= 28)
+      return lm.isLocationEnabled();
+    return lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+        || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
   }
 
   private void pairSteps(@NonNull LinearLayout card)
@@ -2323,7 +2330,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
         startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         return;
       case INTERCOM:
-        if (MotoSetup.granted(this, MotoSetup.callLogPermissions()))
+        if (Build.VERSION.SDK_INT >= 29 && MotoSetup.granted(this, MotoSetup.callLogPermissions()))
         {
           requestRole(android.app.role.RoleManager.ROLE_CALL_REDIRECTION);
           return;
@@ -2351,13 +2358,13 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     switch (f)
     {
     case INTERCOM:
-      if (!MotoSetup.granted(this, f))
+      if (Build.VERSION.SDK_INT >= 29 && !MotoSetup.granted(this, f))
       {
         mPendingFeature = f;
         requestRole(android.app.role.RoleManager.ROLE_CALL_REDIRECTION);
         return;
       }
-      MotoCallRedirect.setEnabled(this, true);
+      MotoIntercomRedial.setEnabled(this, true);
       return;
     case PHONE_LINK:
       MotoSetup.setWanted(this, f, true);
@@ -2372,7 +2379,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   private void turnOff(@NonNull MotoSetup.Feature f)
   {
     if (f == MotoSetup.Feature.INTERCOM)
-      MotoCallRedirect.setEnabled(this, false);
+      MotoIntercomRedial.setEnabled(this, false);
     else
       MotoSetup.setWanted(this, f, false);
     if (f == MotoSetup.Feature.PHONE_LINK)
@@ -2453,13 +2460,26 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
       return;
-    android.app.role.RoleManager rm = getSystemService(android.app.role.RoleManager.class);
-    if (rm == null || !rm.isRoleAvailable(role))
+    Intent intent = Api29Role.createIntent(this, role);
+    if (intent == null)
     {
       Toast.makeText(this, MotoI18n.t("Not supported on this phone"), Toast.LENGTH_LONG).show();
       return;
     }
-    mSetupRole.launch(rm.createRequestRoleIntent(role));
+    mSetupRole.launch(intent);
+  }
+
+  @androidx.annotation.RequiresApi(29)
+  private static final class Api29Role
+  {
+    @Nullable
+    static Intent createIntent(@NonNull Context c, @NonNull String role)
+    {
+      android.app.role.RoleManager rm = c.getSystemService(android.app.role.RoleManager.class);
+      if (rm == null || !rm.isRoleAvailable(role))
+        return null;
+      return rm.createRequestRoleIntent(role);
+    }
   }
 
   @NonNull

@@ -386,8 +386,8 @@ public final class MotoIgnitionService extends Service
       // The RYDNEX LINK phone is a GATT client of ours; helmet intercoms are headset or A2DP.
       if (!bm.getConnectedDevices(BluetoothProfile.GATT_SERVER).isEmpty())
         return true;
-      return adapter.getProfileConnectionState(BluetoothProfile.HEADSET) == BluetoothProfile.STATE_CONNECTED
-          || adapter.getProfileConnectionState(BluetoothProfile.A2DP) == BluetoothProfile.STATE_CONNECTED;
+      return adapter.getProfileConnectionState(BluetoothProfile.HEADSET) == BluetoothAdapter.STATE_CONNECTED
+          || adapter.getProfileConnectionState(BluetoothProfile.A2DP) == BluetoothAdapter.STATE_CONNECTED;
     }
     catch (SecurityException e)
     {

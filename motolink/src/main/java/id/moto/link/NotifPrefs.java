@@ -3,6 +3,7 @@ package id.moto.link;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -55,12 +56,12 @@ final class NotifPrefs
   /// Packages that posted a notification the listener could forward; listed even without a launcher icon.
   Set<String> seen()
   {
-    return new HashSet<>(mPrefs.getStringSet(KEY_SEEN, Set.of()));
+    return new HashSet<>(mPrefs.getStringSet(KEY_SEEN, Collections.emptySet()));
   }
 
   void markSeen(String pkg)
   {
-    Set<String> seen = mPrefs.getStringSet(KEY_SEEN, Set.of());
+    Set<String> seen = mPrefs.getStringSet(KEY_SEEN, Collections.emptySet());
     if (seen.contains(pkg))
       return;
     Set<String> copy = new HashSet<>(seen);
@@ -70,12 +71,12 @@ final class NotifPrefs
 
   boolean isAllowed(String pkg)
   {
-    return mPrefs.getStringSet(KEY_ALLOWED, Set.of()).contains(pkg);
+    return mPrefs.getStringSet(KEY_ALLOWED, Collections.emptySet()).contains(pkg);
   }
 
   void setAllowed(String pkg, boolean allowed)
   {
-    Set<String> copy = new HashSet<>(mPrefs.getStringSet(KEY_ALLOWED, Set.of()));
+    Set<String> copy = new HashSet<>(mPrefs.getStringSet(KEY_ALLOWED, Collections.emptySet()));
     if (allowed ? copy.add(pkg) : copy.remove(pkg))
       mPrefs.edit().putStringSet(KEY_ALLOWED, copy).apply();
   }
@@ -93,6 +94,6 @@ final class NotifPrefs
 
   int allowedCount()
   {
-    return mPrefs.getStringSet(KEY_ALLOWED, Set.of()).size();
+    return mPrefs.getStringSet(KEY_ALLOWED, Collections.emptySet()).size();
   }
 }

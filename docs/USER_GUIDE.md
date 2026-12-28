@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.0.2` & RYDNEX LINK `v2.0.0`)
+# RYDNEX User Guide (`v3.0.3` & RYDNEX LINK `v2.0.1`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -10,9 +10,9 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.0.2-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
-| **`rooted-RYDNEX-v3.0.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
-| **`RYDNEX-LINK-v2.0.0-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 12+, `minSdk 31`) |
+| **`RYDNEX-v3.0.3-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
+| **`rooted-RYDNEX-v3.0.3-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
+| **`RYDNEX-LINK-v2.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
 - All official APKs are signed with the RYDNEX release key (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
@@ -84,9 +84,9 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.0.2-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.0.3-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.0.2-*.apk`):**
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.0.3-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
 
 ---
@@ -157,11 +157,11 @@ Open **Settings → Display**:
 
 ---
 
-## 8. Connecting Your Main Phone (`RYDNEX LINK v2.0.0`)
+## 8. Connecting Your Main Phone (`RYDNEX LINK v2.0.1`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.0 — Bike Tab" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.1 — Bike Tab" />
 </p>
 <p align="center">
   <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Fullscreen 2D Light Map" />
@@ -170,7 +170,7 @@ Open **Settings → Display**:
   <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Settings &amp; Relay" />
 </p>
 
-1. Install `RYDNEX-LINK-v2.0.0-<abi>.apk` on your main phone (Android 12+).
+1. Install `RYDNEX-LINK-v2.0.1-<abi>.apk` on your main phone (Android 8.0+).
 2. Open `RYDNEX LINK`, grant Bluetooth/Nearby Devices, and pair with your head unit.
 3. Navigate the 3-tab layout (**Bike**, **Rides**, and **Settings & Relay**) and toggle only the features you want:
    - **Notifications & Calls:** Single-row app search with **`All | On (N)`** filter, app icons, message previews, and incoming/WhatsApp call banners

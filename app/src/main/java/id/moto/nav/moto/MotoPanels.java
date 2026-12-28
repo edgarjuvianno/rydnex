@@ -1944,7 +1944,7 @@ final class MotoPanels implements MotoSearchListener
   void openNewTrip()
   {
     cancelTripPreview();
-    openEditor(EDIT_NEW, "", null, List.of());
+    openEditor(EDIT_NEW, "", null, java.util.Collections.emptyList());
     mTripPick = PICK_END;
     render();
     setQuery("", false);
@@ -3002,7 +3002,7 @@ final class MotoPanels implements MotoSearchListener
     mActivity.closePlacePage();
     openSaved(true);
     mFromMenu = false;
-    openEditor(EDIT_NEW, "", null, List.of(w));
+    openEditor(EDIT_NEW, "", null, java.util.Collections.singletonList(w));
   }
 
   @NonNull
@@ -3527,7 +3527,8 @@ final class MotoPanels implements MotoSearchListener
   private void askPlanName()
   {
     RouteMarkData[] points = MotoFramework.nativeGetRoutePoints();
-    List<MotoTripPlans.Waypoint> waypoints = points == null ? List.of() : MotoTripPlans.waypointsFrom(points);
+    List<MotoTripPlans.Waypoint> waypoints = points == null ? java.util.Collections.emptyList()
+                                                            : MotoTripPlans.waypointsFrom(points);
     if (waypoints.isEmpty())
       return;
     MotoTripPlans.Waypoint start = MotoTripPlans.startFrom(points, startTitle(points));

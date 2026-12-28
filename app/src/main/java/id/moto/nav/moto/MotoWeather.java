@@ -60,7 +60,14 @@ final class MotoWeather
       Messages.Weather w = null;
       try
       {
-        String city = Forecast.parseCity(get(Forecast.nominatimUrl(lat, lon)));
+        String city = "";
+        try
+        {
+          city = Forecast.parseCity(get(Forecast.nominatimUrl(lat, lon)));
+        }
+        catch (Exception ignored)
+        {
+        }
         w = Forecast.parse(get(Forecast.url(lat, lon)), city, System.currentTimeMillis() / 1000);
       }
       catch (Exception e)

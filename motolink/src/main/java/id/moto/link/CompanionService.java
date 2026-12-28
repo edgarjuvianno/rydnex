@@ -1,14 +1,17 @@
 package id.moto.link;
 
 import android.companion.AssociationInfo;
+import android.companion.CompanionDeviceManager;
 import android.companion.CompanionDeviceService;
 import android.companion.DevicePresenceEvent;
+import android.content.Context;
 import android.os.Build;
 import android.util.Log;
 import androidx.annotation.RequiresApi;
 
 /// Woken by CompanionDeviceManager when Moto Nav comes into range; all it does is start the link service.
 /// The disappeared callbacks stay empty: a drop is noticed by the GATT link itself.
+@RequiresApi(31)
 public final class CompanionService extends CompanionDeviceService
 {
   private static final String TAG = "MotoLink";
@@ -25,10 +28,7 @@ public final class CompanionService extends CompanionDeviceService
     String address = state.findByAssociation(id);
     if (address != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
       return address;
-    for (AssociationInfo a : getSystemService(android.companion.CompanionDeviceManager.class).getMyAssociations())
-      if (a.getId() == id && a.getDeviceMacAddress() != null)
-        return state.find(a.getDeviceMacAddress().toString());
-    return null;
+    return Api33.findAddress(this, state, id);
   }
 
   @Override
@@ -43,13 +43,15 @@ public final class CompanionService extends CompanionDeviceService
   public void onDeviceDisappeared(String address) {}
 
   @Override
+  @RequiresApi(33)
   @SuppressWarnings("deprecation")
   public void onDeviceAppeared(AssociationInfo info)
   {
-    appeared("association", byAssociation(info.getId()));
+    appeared("association", byAssociation(Api33.idOf(info)));
   }
 
   @Override
+  @RequiresApi(33)
   @SuppressWarnings("deprecation")
   public void onDeviceDisappeared(AssociationInfo info) {}
 
@@ -60,5 +62,25 @@ public final class CompanionService extends CompanionDeviceService
     int e = event.getEvent();
     if (e == DevicePresenceEvent.EVENT_BLE_APPEARED || e == DevicePresenceEvent.EVENT_BT_CONNECTED)
       appeared("event " + e, byAssociation(event.getAssociationId()));
+  }
+
+  @RequiresApi(33)
+  private static final class Api33
+  {
+    static int idOf(AssociationInfo info)
+    {
+      return info.getId();
+    }
+
+    static String findAddress(Context ctx, LinkState state, int id)
+    {
+      CompanionDeviceManager cdm = ctx.getSystemService(CompanionDeviceManager.class);
+      if (cdm == null)
+        return null;
+      for (AssociationInfo a : cdm.getMyAssociations())
+        if (a.getId() == id && a.getDeviceMacAddress() != null)
+          return state.find(a.getDeviceMacAddress().toString());
+      return null;
+    }
   }
 }

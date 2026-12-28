@@ -9,7 +9,6 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
-import android.companion.AssociationInfo;
 import android.companion.AssociationRequest;
 import android.companion.BluetoothLeDeviceFilter;
 import android.companion.CompanionDeviceManager;
@@ -23,7 +22,6 @@ import android.content.IntentSender;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -46,10 +44,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.window.OnBackInvokedCallback;
-import android.window.OnBackInvokedDispatcher;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -58,6 +53,10 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.RequiresApi;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import id.moto.link.protocol.Forecast;
 import id.moto.link.protocol.Messages;
 import id.moto.link.protocol.Protocol;
@@ -167,7 +166,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   private FrameLayout mShareScrim;
   private LinearLayout mShare;
   private int mShareSeq;
-  private @androidx.annotation.Nullable OnBackInvokedCallback mBackCallback;
+  private @androidx.annotation.Nullable Object mBackCallback;
   private boolean mBackRegistered;
 
   // Pairing & permissions
@@ -175,7 +174,8 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   private long mBondStart;
   private Features mAwaiting;
   private String mPairingNote;
-  private AssociationInfo mNewAssociation;
+  private int mNewAssociationId = -1;
+  private @androidx.annotation.Nullable BluetoothDevice mNewAssociationDevice;
   private BluetoothDevice mBonding;
   private boolean mReceiverRegistered;
 
@@ -323,11 +323,9 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
                                                              ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
     frame.addView(mShareScrim);
 
-    chrome.setOnApplyWindowInsetsListener((v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-      Insets ime = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-          ? insets.getInsets(WindowInsets.Type.ime())
-          : Insets.NONE;
+    ViewCompat.setOnApplyWindowInsetsListener(chrome, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+      Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
       v.setPadding(bars.left, bars.top, bars.right, 0);
       mBottomBar.setPadding(0, dp(4), 0, bars.bottom + dp(4));
       int sheetBottom = Math.max(bars.bottom, ime.bottom);
@@ -338,7 +336,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
         int target = Math.max(0, mOnlineBox.getTop() - dp(24));
         scroll.post(() -> scroll.smoothScrollTo(0, target));
       }
-      return WindowInsets.CONSUMED;
+      return WindowInsetsCompat.CONSUMED;
     });
 
     setContentView(frame);
@@ -793,6 +791,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
       mShareMap.onResume();
     mState.addListener(this);
     onBackFromSettings();
+    WeatherUpdater.update(this);
     mHandler.post(mTick);
     render();
   }
@@ -897,10 +896,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     boolean want = mTab != 0 || (mShareScrim != null && mShareScrim.getVisibility() == View.VISIBLE);
     if (want && !mBackRegistered)
     {
-      if (mBackCallback == null)
-        mBackCallback = this::handleBack;
-      getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                                                                 mBackCallback);
+      mBackCallback = Api33Back.register(this, this::handleBack, mBackCallback);
       mBackRegistered = true;
     }
     else if (!want && mBackRegistered)
@@ -913,7 +909,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && mBackRegistered && mBackCallback != null)
     {
-      getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mBackCallback);
+      Api33Back.unregister(this, mBackCallback);
       mBackRegistered = false;
     }
   }
@@ -2072,11 +2068,14 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
       openListenerSettings();
       break;
     case WEATHER: requestPermissions(new String[] {Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION); break;
-    case STATUS: requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS); break;
+    case STATUS:
+      if (Build.VERSION.SDK_INT >= 33)
+        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+      break;
     default:
-      if (!Features.canPost(this))
+      if (Build.VERSION.SDK_INT >= 33 && !Features.canPost(this))
         requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_FIND);
-      else
+      else if (Build.VERSION.SDK_INT >= 34)
       {
         mAwaiting = f;
         startActivity(
@@ -2201,17 +2200,21 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   @SuppressLint("BatteryLife")
   private void openListenerSettings()
   {
-    Intent detail = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                                  new ComponentName(this, NotifListener.class).flattenToString());
-    try
+    if (Build.VERSION.SDK_INT >= 30)
     {
-      startActivity(detail);
+      Intent detail = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                          .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                                    new ComponentName(this, NotifListener.class).flattenToString());
+      try
+      {
+        startActivity(detail);
+        return;
+      }
+      catch (ActivityNotFoundException ignored)
+      {
+      }
     }
-    catch (ActivityNotFoundException e)
-    {
-      startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-    }
+    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
   }
 
   // ---- Pairing: CompanionDeviceManager association, then bonding ----
@@ -2222,12 +2225,26 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     return bm == null ? null : bm.getAdapter();
   }
 
+  private boolean hasPairPermission()
+  {
+    if (Build.VERSION.SDK_INT >= 31)
+      return LinkService.hasPermission(this);
+    return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+  }
+
   private void pair()
   {
     mPairingFailed = false;
-    if (!LinkService.hasPermission(this))
+    if (!hasPairPermission())
     {
-      requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, REQ_NEARBY);
+      String perm = Build.VERSION.SDK_INT >= 31 ? Manifest.permission.BLUETOOTH_CONNECT
+                                                : Manifest.permission.ACCESS_FINE_LOCATION;
+      requestPermissions(new String[] {perm}, REQ_NEARBY);
+      return;
+    }
+    if (mCdm == null)
+    {
+      pairingFailed(I18n.t("Couldn't open the pairing dialog."));
       return;
     }
     BluetoothAdapter adapter = adapter();
@@ -2238,47 +2255,48 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
       return;
     }
     setPairingNote(I18n.t("Looking for RYDNEX…"));
+    mNewAssociationId = -1;
+    mNewAssociationDevice = null;
     ScanFilter scan = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(Protocol.SERVICE)).build();
     AssociationRequest request = new AssociationRequest.Builder()
                                      .addDeviceFilter(new BluetoothLeDeviceFilter.Builder().setScanFilter(scan).build())
                                      .setSingleDevice(true)
                                      .build();
-    CompanionDeviceManager.Callback callback = new CompanionDeviceManager.Callback() {
+    if (Build.VERSION.SDK_INT >= 33)
+    {
+      Api33Cdm.associate(this, mCdm, request, this::launchChooser, (id, dev) -> {
+        mNewAssociationId = id;
+        mNewAssociationDevice = dev;
+      }, this::onAssociateFailure);
+    }
+    else
+    {
+      associateLegacy(request);
+    }
+  }
+
+  private void onAssociateFailure(CharSequence error)
+  {
+    pairingFailed(I18n.t("RYDNEX not found. Is it in pairing mode and nearby?")
+                  + (error == null ? "" : " (" + error + ")"));
+  }
+
+  @SuppressWarnings("deprecation")
+  private void associateLegacy(AssociationRequest request)
+  {
+    mCdm.associate(request, new CompanionDeviceManager.Callback() {
       @Override
-      @SuppressWarnings("deprecation")
       public void onDeviceFound(IntentSender chooser)
       {
         launchChooser(chooser);
       }
 
       @Override
-      public void onAssociationPending(IntentSender chooser)
-      {
-        launchChooser(chooser);
-      }
-
-      @Override
-      public void onAssociationCreated(AssociationInfo info)
-      {
-        mNewAssociation = info;
-      }
-
-      @Override
       public void onFailure(CharSequence error)
       {
-        pairingFailed(I18n.t("RYDNEX not found. Is it in pairing mode and nearby?") + (error == null ? "" : " (" + error + ")"));
+        onAssociateFailure(error);
       }
-    };
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-      mCdm.associate(request, getMainExecutor(), callback);
-    else
-      associateLegacy(request, callback);
-  }
-
-  @SuppressWarnings("deprecation")
-  private void associateLegacy(AssociationRequest request, CompanionDeviceManager.Callback callback)
-  {
-    mCdm.associate(request, callback, mHandler);
+    }, mHandler);
   }
 
   private void launchChooser(IntentSender chooser)
@@ -2467,26 +2485,13 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
       return ((ScanResult) p).getDevice();
     if (p instanceof BluetoothDevice)
       return (BluetoothDevice) p;
-    AssociationInfo info = mNewAssociation;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    if (Build.VERSION.SDK_INT >= 33)
     {
-      if (data != null)
-      {
-        AssociationInfo extra = data.getParcelableExtra(CompanionDeviceManager.EXTRA_ASSOCIATION, AssociationInfo.class);
-        if (extra != null)
-          info = extra;
-      }
-      if (info != null && info.getAssociatedDevice() != null && info.getAssociatedDevice().getBleDevice() != null)
-        return info.getAssociatedDevice().getBleDevice().getDevice();
+      BluetoothDevice d = Api33Cdm.associatedDevice(data, adapter(), mNewAssociationDevice);
+      if (d != null)
+        return d;
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && info != null && info.getDeviceMacAddress() != null)
-    {
-      BluetoothAdapter adapter = adapter();
-      if (adapter != null)
-        return adapter.getRemoteLeDevice(info.getDeviceMacAddress().toString().toUpperCase(Locale.ROOT),
-                                         BluetoothDevice.ADDRESS_TYPE_RANDOM);
-    }
-    return null;
+    return mNewAssociationDevice;
   }
 
   private void registerBondReceiverIfNeeded()
@@ -2540,22 +2545,16 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     }
   }
 
-  @SuppressWarnings("deprecation")
   private void onBonded(BluetoothDevice device)
   {
     stopBonding();
     String address = device.getAddress();
     Log.i(TAG, "Bonded with the head unit");
-    mState.addUnit(address, mNewAssociation == null ? -1 : mNewAssociation.getId());
-    mNewAssociation = null;
-    try
-    {
-      mCdm.startObservingDevicePresence(address);
-    }
-    catch (RuntimeException e)
-    {
-      Log.w(TAG, "startObservingDevicePresence failed", e);
-    }
+    mState.addUnit(address, mNewAssociationId);
+    mNewAssociationId = -1;
+    mNewAssociationDevice = null;
+    if (Build.VERSION.SDK_INT >= 31 && mCdm != null)
+      Api31Cdm.observe(mCdm, address);
     mPairingNote = null;
     LinkService.stop(this);
     LinkService.start(this, "pairing", address);
@@ -2713,5 +2712,102 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     if (bold)
       t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     return t;
+  }
+
+  @RequiresApi(31)
+  private static final class Api31Cdm
+  {
+    @SuppressWarnings("deprecation")
+    static void observe(CompanionDeviceManager cdm, String address)
+    {
+      try
+      {
+        cdm.startObservingDevicePresence(address);
+      }
+      catch (RuntimeException e)
+      {
+        Log.w(TAG, "startObservingDevicePresence failed", e);
+      }
+    }
+  }
+
+  @RequiresApi(33)
+  private static final class Api33Back
+  {
+    static Object register(Activity a, Runnable onBack, @androidx.annotation.Nullable Object existing)
+    {
+      android.window.OnBackInvokedCallback cb = existing instanceof android.window.OnBackInvokedCallback
+                                                    ? (android.window.OnBackInvokedCallback) existing
+                                                    : onBack::run;
+      a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+          android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+      return cb;
+    }
+
+    static void unregister(Activity a, Object cb)
+    {
+      if (cb instanceof android.window.OnBackInvokedCallback)
+        a.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) cb);
+    }
+  }
+
+  @RequiresApi(33)
+  private static final class Api33Cdm
+  {
+    interface AssocSink
+    {
+      void onCreated(int id, @androidx.annotation.Nullable BluetoothDevice device);
+    }
+
+    static void associate(Activity a, CompanionDeviceManager cdm, AssociationRequest request,
+                          java.util.function.Consumer<IntentSender> onChooser, AssocSink onCreated,
+                          java.util.function.Consumer<CharSequence> onFail)
+    {
+      cdm.associate(request, a.getMainExecutor(), new CompanionDeviceManager.Callback() {
+        @Override
+        public void onAssociationPending(IntentSender chooser)
+        {
+          onChooser.accept(chooser);
+        }
+
+        @Override
+        public void onAssociationCreated(android.companion.AssociationInfo info)
+        {
+          BluetoothDevice dev = null;
+          if (Build.VERSION.SDK_INT >= 34 && info.getAssociatedDevice() != null
+              && info.getAssociatedDevice().getBleDevice() != null)
+            dev = info.getAssociatedDevice().getBleDevice().getDevice();
+          onCreated.onCreated(info.getId(), dev);
+        }
+
+        @Override
+        public void onFailure(CharSequence error)
+        {
+          onFail.accept(error);
+        }
+      });
+    }
+
+    @SuppressWarnings("deprecation")
+    static @androidx.annotation.Nullable BluetoothDevice associatedDevice(
+        Intent data, @androidx.annotation.Nullable BluetoothAdapter adapter,
+        @androidx.annotation.Nullable BluetoothDevice fallback)
+    {
+      if (Build.VERSION.SDK_INT >= 34 && data != null)
+      {
+        android.companion.AssociationInfo extra =
+            data.getParcelableExtra(CompanionDeviceManager.EXTRA_ASSOCIATION,
+                                    android.companion.AssociationInfo.class);
+        if (extra != null)
+        {
+          if (extra.getAssociatedDevice() != null && extra.getAssociatedDevice().getBleDevice() != null)
+            return extra.getAssociatedDevice().getBleDevice().getDevice();
+          if (adapter != null && extra.getDeviceMacAddress() != null)
+            return adapter.getRemoteLeDevice(extra.getDeviceMacAddress().toString().toUpperCase(Locale.ROOT),
+                                             BluetoothDevice.ADDRESS_TYPE_RANDOM);
+        }
+      }
+      return fallback;
+    }
   }
 }

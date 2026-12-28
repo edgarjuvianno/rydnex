@@ -206,7 +206,7 @@ public final class MotoStorage
         continue;
       for (File child : children)
       {
-        if (child.isDirectory() && !Files.isSymbolicLink(child.toPath()))
+        if (child.isDirectory() && !id.moto.nav.engine.util.IoCompat.isSymlink(child))
           stack.push(child);
         else
           total += child.length();
@@ -226,7 +226,7 @@ public final class MotoStorage
 
   private static void deleteRecursively(@NonNull File file)
   {
-    if (file.isDirectory() && !Files.isSymbolicLink(file.toPath()))
+    if (file.isDirectory() && !id.moto.nav.engine.util.IoCompat.isSymlink(file))
     {
       File[] children = file.listFiles();
       if (children != null)

@@ -463,6 +463,7 @@ public final class MotoBar extends LinearLayout
       mLocation = location;
       mFixTime = SystemClock.elapsedRealtime();
       onThemeLocationFix(location);
+      requestWeatherFromPhoneIfNeeded(false);
       mProviderEnabled = true;
       if (MotoLocationState.getMode() == MotoLocationState.PENDING_POSITION
           || MotoLocationState.getMode() == MotoLocationState.NOT_FOLLOW_NO_POSITION)
@@ -1778,6 +1779,7 @@ public final class MotoBar extends LinearLayout
     mLocation = location;
     mFixTime = SystemClock.elapsedRealtime();
     onThemeLocationFix(location);
+    requestWeatherFromPhoneIfNeeded(false);
     mProviderEnabled = true;
     if (MotoLocationState.getMode() == MotoLocationState.PENDING_POSITION
         || MotoLocationState.getMode() == MotoLocationState.NOT_FOLLOW_NO_POSITION)
@@ -2216,13 +2218,22 @@ public final class MotoBar extends LinearLayout
       action.run();
       return;
     }
-    km.requestDismissKeyguard(mActivity, new KeyguardManager.KeyguardDismissCallback() {
-      @Override
-      public void onDismissSucceeded()
-      {
-        action.run();
-      }
-    });
+    Api26Keyguard.dismiss(km, mActivity, action);
+  }
+
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+  private static final class Api26Keyguard
+  {
+    static void dismiss(@NonNull KeyguardManager km, @NonNull Activity activity, @NonNull Runnable action)
+    {
+      km.requestDismissKeyguard(activity, new KeyguardManager.KeyguardDismissCallback() {
+        @Override
+        public void onDismissSucceeded()
+        {
+          action.run();
+        }
+      });
+    }
   }
 
   int dp(int value)
@@ -3280,6 +3291,10 @@ public final class MotoBar extends LinearLayout
       mNotifs.removeIf(n -> !n.icon.startsWith(LOCAL_ICON));
     pruneStaleLocalNotifs();
     mWasLinked = linked;
+    if (linked && !isWeatherFresh() && mLinkedAt == 0)
+      mLinkedAt = SystemClock.elapsedRealtime();
+    if (linked && !isWeatherFresh())
+      requestWeatherFromPhoneIfNeeded(false);
     updatePhoneStatus();
     updateIdleCard(MotoRoutingController.get().isNavigating());
     mWeather = link.getWeather();
@@ -3312,7 +3327,7 @@ public final class MotoBar extends LinearLayout
   @Override
   public void onPause(@NonNull LifecycleOwner owner)
   {
-    MotoCallRedirect.setTrigger(null);
+    MotoIntercomRedial.setTrigger(null);
   }
 
   @Override
@@ -3324,11 +3339,11 @@ public final class MotoBar extends LinearLayout
     updateHomeOilIcon();
     mMic.setVisibility(
         MotoSetup.isOn(mActivity, MotoSetup.Feature.VOICE_COMMANDS) && MotoVoice.available(mActivity) ? VISIBLE : GONE);
-    MotoCallRedirect.install(mActivity);
+    MotoIntercomRedial.install(mActivity);
     if (MotoLinkServer.get(mActivity).isFinding())
       showFindBanner();
-    MotoCallRedirect.setTrigger(() -> runUnlocked(this::startVoice));
-    if (MotoCallRedirect.consumePendingVoice())
+    MotoIntercomRedial.setTrigger(() -> runUnlocked(this::startVoice));
+    if (MotoIntercomRedial.consumePendingVoice())
       mHandler.postDelayed(() -> runUnlocked(this::startVoice), 400L);
     if (!MotoApps.dock(mActivity).equals(mDockItems))
       buildDock();
@@ -3948,8 +3963,28 @@ public final class MotoBar extends LinearLayout
   /// Forecasts older than this count as no weather (spec: 1–6 h shows "updated N h ago").
   private static final long WEATHER_FRESH_MS = 6 * 3600_000L;
   /// After the phone links, the weather card waits this long for a forecast with MotoI18n.t("Getting weather…").
-  private static final long WEATHER_LOADING_MS = 20_000L;
+  private static final long WEATHER_LOADING_MS = 30_000L;
   private long mLinkedAt;
+  private long mLastWeatherReqMs;
+
+  private void requestWeatherFromPhoneIfNeeded(boolean force)
+  {
+    MotoLinkServer link = MotoLinkServer.get(mActivity);
+    if (!link.isLinked())
+      return;
+    long now = SystemClock.elapsedRealtime();
+    if (!force && (isWeatherFresh() || now - mLastWeatherReqMs < 30_000L))
+      return;
+    Location loc = mLocation != null ? mLocation : MotoGpsLocation.get(mActivity);
+    if (loc == null)
+      loc = MotoLocationHelper.get(mActivity).getSavedLocation();
+    double[] latLon = loc != null ? new double[] {loc.getLatitude(), loc.getLongitude()}
+                                  : MotoThemeSwitcher.resolveThemeLocation(mActivity);
+    if (latLon == null || latLon.length < 2)
+      return;
+    mLastWeatherReqMs = now;
+    link.requestPhoneWeather(latLon[0], latLon[1]);
+  }
 
   private static final long WEATHER_STALE_MIN = 60;
 
@@ -4363,7 +4398,10 @@ public final class MotoBar extends LinearLayout
     mWasLinked = linked;
     updateIdleCard(MotoRoutingController.get().isNavigating());
     if (linked)
+    {
       warnPhoneBattery(link.getPhoneBattery(), link.isPhoneCharging());
+      requestWeatherFromPhoneIfNeeded(true);
+    }
     else
     {
       // The head unit's own notifications stay.

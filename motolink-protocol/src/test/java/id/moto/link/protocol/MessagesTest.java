@@ -19,7 +19,7 @@ public class MessagesTest
   {
     Message m = Messages.hello("1.0.0", "Pixel \"8\" ✓");
     assertEquals(Protocol.HELLO, m.type);
-    assertEquals("{\"v\":1,\"m\":4,\"app\":\"1.0.0\",\"name\":\"Pixel \\\"8\\\" ✓\"}", m.text());
+    assertEquals("{\"v\":1,\"m\":" + Protocol.MINOR + ",\"app\":\"1.0.0\",\"name\":\"Pixel \\\"8\\\" ✓\"}", m.text());
     Messages.Hello h = Messages.parseHello(m);
     assertEquals(Protocol.VERSION, h.version);
     assertEquals("1.0.0", h.app);
