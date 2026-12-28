@@ -140,6 +140,7 @@ public final class LinkService extends Service implements GattClient.Callback
         kick("bluetooth on");
       else if (state == BluetoothAdapter.STATE_TURNING_OFF || state == BluetoothAdapter.STATE_OFF)
       {
+        WatchTurnNotifier.onBleDisconnected(context);
         mClient.close();
         mState.setStatus(LinkState.Status.BLUETOOTH_OFF);
         goIdle();
@@ -330,6 +331,7 @@ public final class LinkService extends Service implements GattClient.Callback
     if (Build.VERSION.SDK_INT >= 31 && mTelephony != null && mTelephonyReg != null)
       Api31Telephony.unregister(mTelephony, mTelephonyReg);
     mTelephonyReg = null;
+    WatchTurnNotifier.onBleDisconnected(this);
     LinkState.Status s = mState.status();
     if (s == LinkState.Status.CONNECTED || s == LinkState.Status.CONNECTING)
       mState.setStatus(mState.isPaired() ? LinkState.Status.WAITING : LinkState.Status.NOT_PAIRED);
@@ -519,6 +521,9 @@ public final class LinkService extends Service implements GattClient.Callback
         }
         break;
       }
+      case Protocol.NAV_TURN:
+        WatchTurnNotifier.onBleTurn(this, Messages.parseNavTurn(m));
+        break;
       case Protocol.TRIPS_LIST: RidesRepo.get(this).onList(m); break;
       case Protocol.TRIP_PART: RidesRepo.get(this).onPart(Rides.parseTripPart(m)); break;
       case Protocol.TRIP_ERR: RidesRepo.get(this).onErr(Rides.parseTripErr(m)); break;
@@ -703,6 +708,7 @@ public final class LinkService extends Service implements GattClient.Callback
   @Override
   public void onDisconnected(int status, boolean authError)
   {
+    WatchTurnNotifier.onBleDisconnected(this);
     RidesRepo.get(this).onLinkLost();
     sLinked = null;
     mPeerMinor = 0;

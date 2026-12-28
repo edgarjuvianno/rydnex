@@ -740,6 +740,120 @@ final class I18n
            "Fitur");
     ID.put("Parked · ",
            "Parkir · ");
+    ID.put("Watch turn alerts",
+           "Notifikasi belokan jam tangan");
+    ID.put("Mirrors active RYDNEX turn-by-turn cues to your smartwatch. Turn on RYDNEX LINK in Huawei Health, Zepp, Mi Fitness, or Garmin Connect (Wear OS mirrors automatically).",
+           "Meneruskan arah belokan aktif RYDNEX ke jam tangan Anda. Nyalakan RYDNEX LINK di Huawei Health, Zepp, Mi Fitness, atau Garmin Connect (Wear OS otomatis).");
+    ID.put("Mirror turn alerts on your smartwatch (Huawei Health, Zepp, Mi Fitness, Garmin, Wear OS)",
+           "Cerminkan arahan belokan ke jam tangan pintar Anda (Huawei Health, Zepp, Mi Fitness, Garmin, Wear OS)");
+    ID.put("Navigation source",
+           "Sumber navigasi");
+    ID.put("RYDNEX Only",
+           "RYDNEX Saja");
+    ID.put("RYDNEX + Phone Maps",
+           "RYDNEX + Peta Ponsel");
+    ID.put("Notification access",
+           "Akses notifikasi");
+    ID.put("Needed to mirror Google Maps & Waze",
+           "Diperlukan untuk mencerminkan Google Maps & Waze");
+    ID.put("Alert timing",
+           "Jarak peringatan");
+    ID.put("250 m & 50 m (Recommended)",
+           "250 m & 50 m (Disarankan)");
+    ID.put("400 m & 70 m (Early)",
+           "400 m & 70 m (Lebih awal)");
+    ID.put("70 m only (Minimal)",
+           "70 m saja (Minimal)");
+    ID.put("Works with RYDNEX, Google Maps, Waze, and 6 more",
+           "Mendukung RYDNEX, Google Maps, Waze, dan 6 lainnya");
+    ID.put("Works with RYDNEX BLE, Google Maps, Waze, OsmAnd, HERE WeGo, Petal Maps, Organic Maps, TomTom AmiGO, and Sygic.",
+           "Mendukung RYDNEX BLE, Google Maps, Waze, OsmAnd, HERE WeGo, Petal Maps, Organic Maps, TomTom AmiGO, dan Sygic.");
+    ID.put("Show more ▾",
+           "Lihat semua ▾");
+    ID.put("Show less ▴",
+           "Sembunyikan ▴");
+    ID.put("Watch display",
+           "Gaya panah jam");
+    ID.put("Wear OS uses vector icon; Huawei/Zepp adds emoji arrow",
+           "Wear OS memakai ikon grafis; Huawei/Zepp menambah emoji panah");
+    ID.put("No sound · Auto-clears 6s after turn",
+           "Tanpa suara · Auto-hapus 6 dtk setelah belok");
+    ID.put("Test Watch",
+           "Tes Jam");
+    ID.put("Test alert sent to watch",
+           "Notifikasi tes dikirim ke jam tangan");
+    ID.put("Allow notifications first.",
+           "Izinkan notifikasi terlebih dahulu.");
+    ID.put("TomTom ✓ · Watch ✓",
+           "TomTom ✓ · Jam ✓");
+    ID.put("Watch alerts ✓",
+           "Jam tangan ✓");
+    ID.put("Arrive",
+           "Tiba");
+    ID.put("Exit",
+           "Keluar");
+    ID.put("Turn left",
+           "Belok kiri");
+    ID.put("Sharp left",
+           "Belok tajam kiri");
+    ID.put("Keep left",
+           "Ambil kiri");
+    ID.put("Turn right",
+           "Belok kanan");
+    ID.put("Sharp right",
+           "Belok tajam kanan");
+    ID.put("Keep right",
+           "Ambil kanan");
+    ID.put("U-turn",
+           "Putar balik");
+    ID.put("Roundabout",
+           "Bundaran");
+    ID.put("Take exit",
+           "Ambil jalan keluar");
+    ID.put("Destination",
+           "Tujuan");
+    ID.put("Continue",
+           "Lurus terus");
+    ID.put("Exit %d",
+           "Keluar %d");
+    ID.put("TURN LEFT!",
+           "BELOK KIRI!");
+    ID.put("SHARP LEFT!",
+           "BELOK TAJAM KIRI!");
+    ID.put("KEEP LEFT!",
+           "AMBIL KIRI!");
+    ID.put("TURN RIGHT!",
+           "BELOK KANAN!");
+    ID.put("SHARP RIGHT!",
+           "BELOK TAJAM KANAN!");
+    ID.put("KEEP RIGHT!",
+           "AMBIL KANAN!");
+    ID.put("U-TURN NOW!",
+           "PUTAR BALIK!");
+    ID.put("ROUNDABOUT!",
+           "BUNDARAN!");
+    ID.put("EXIT NOW!",
+           "KELUAR SEKARANG!");
+    ID.put("ARRIVING!",
+           "TIBA DI TUJUAN!");
+    ID.put("CONTINUE!",
+           "LURUS TERUS!");
+    ID.put("EXIT %d NOW!",
+           "KELUAR %d!");
+    ID.put("RYDNEX navigation",
+           "Navigasi RYDNEX");
+    ID.put("Smartwatch turn alerts",
+           "Turn-by-Turn di Jam");
+    ID.put("Notification access",
+           "Akses notifikasi");
+    ID.put("Needed to read phone map apps",
+           "Diperlukan untuk membaca aplikasi peta HP");
+    ID.put("Standard (250 m + 50 m)",
+           "Standar (250 m + 50 m)");
+    ID.put("Touring (400 m + 70 m)",
+           "Touring (400 m + 70 m)");
+    ID.put("Compact (70 m only)",
+           "Ringkas (70 m saja)");
   }
 
   private I18n() {}

@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.1.0 & RYDNEX LINK 2.1.0 / 2026-12-28]
+### Added
+- **Smartwatch Turn Alerts (`WatchTurnNotifier`, Zero Watch App · 0 Trackers):** Added universal turn-by-turn smartwatch vibration alerts exclusively for `RYDNEX` offline navigation over BLE `NAV_TURN` (`Protocol.MINOR = 7`, `0x89`) for Huawei Watch/Band (Huawei Health), Wear OS (vector maneuver `largeIcon`), Amazfit (Zepp), Xiaomi/Redmi (Mi Fitness), Garmin (Garmin Connect), and COROS/Suunto/CMF.
+- **1-Column `SMARTWATCH` Card in `Settings & Relay`:** Added silent-audio high-priority channel (`watch_turns_alert`, `IMPORTANCE_HIGH`, pops up over watchfaces with vibration and no speaker sound), 3 distance presets (`Standard 250 m + 50 m`, `Touring 400 m + 70 m`, `Compact 70 m only`), 3 watch display styles (`Wear OS` | `Huawei / Zepp` | `ASCII`), 6-second auto-clear, and 1-tap `Test Watch` button.
+
 ## [3.0.3 & RYDNEX LINK 2.0.1 / 2026-12-28]
 ### Fixed
 - **Android 8–12 Compatibility (`RYDNEX v3.0.3` & `RYDNEX LINK v2.0.1`):** Eliminated Java 9–11 / API 33 `NoSuchMethodError` startup crashes (`InputStream.readAllBytes`, `transferTo`, `ByteArrayOutputStream.writeBytes`, `String.lines`, `URLDecoder.decode(Charset)`) via `IoCompat`, lowered `RYDNEX LINK` `minSdk` from `31` to `26` (Android 8.0+), added `FileProvider` GPX export support on Android 8–9, and isolated API 27–36 framework types (`MotoIntercomRedial`, `MotoHidLink`, `CompanionService`, `TelephonyCallback`, `OnBackInvokedCallback`, `AssociationInfo`, `WindowInsetsCompat`) with `0` Android Lint errors across all modules.

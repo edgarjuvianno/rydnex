@@ -1,4 +1,4 @@
-<h1 align="center">RYDNEX Standalone (v3.0.3) &amp; RYDNEX LINK (v2.0.1)</h1>
+<h1 align="center">RYDNEX Standalone (v3.1.0) &amp; RYDNEX LINK (v2.1.0)</h1>
 
 <p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
@@ -12,7 +12,7 @@
 
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
 
-Version **3.0.3** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
+Version **3.1.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
 
 <p align="center">
   <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Light)" />
@@ -25,11 +25,11 @@ Version **3.0.3** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 <p align="center">
   <img src="docs/screenshots/splash.jpg" width="37%" alt="Cockpit Splash" />
   <img src="docs/screenshots/menu.jpg" width="37%" alt="Bento Menu &amp; App Drawer" />
-  <img src="docs/screenshots/link_home.jpg" width="21%" alt="RYDNEX LINK v2.0.1 Companion" />
+  <img src="docs/screenshots/link_home.jpg" width="21%" alt="RYDNEX LINK v2.1.0 Companion" />
 </p>
 
 <details>
-<summary><b>View All Menus, Telemetry, Companion &amp; Settings Screenshots (20 More Screens)</b></summary>
+<summary><b>View All Menus, Telemetry, Companion &amp; Settings Screenshots (21 More Screens)</b></summary>
 <br />
 
 <h4 align="center">Search, Bookmarks, Trip Planner, Ride History &amp; Maintenance</h4>
@@ -66,7 +66,7 @@ Version **3.0.3** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
   <img src="docs/screenshots/settings_about.jpg" width="49%" alt="Settings — About &amp; Device Telemetry" />
 </p>
 
-<h4 align="center">RYDNEX LINK v2.0.1 — Android Phone Companion (Bike, Fullscreen Map, Rides, Notifications, Send Trip &amp; Settings)</h4>
+<h4 align="center">RYDNEX LINK v2.1.0 — Android Phone Companion (Bike, Fullscreen Map, Rides, Notifications, Send Trip &amp; Settings)</h4>
 <p align="center">
   <img src="docs/screenshots/link_home.jpg" width="31%" alt="RYDNEX LINK — Bike Tab" />
   <img src="docs/screenshots/link_map.jpg" width="31%" alt="RYDNEX LINK — Fullscreen 2D Light Map" />
@@ -76,6 +76,9 @@ Version **3.0.3** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
   <img src="docs/screenshots/link_notifications.jpg" width="31%" alt="RYDNEX LINK — Notifications Filter" />
   <img src="docs/screenshots/link_send_trip.jpg" width="31%" alt="RYDNEX LINK — Send GPX Trip" />
   <img src="docs/screenshots/link_settings.jpg" width="31%" alt="RYDNEX LINK — Settings &amp; Relay" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/link_smartwatch.png" width="26%" alt="Smartwatch Turn-by-Turn Alert Pop-Up" />
 </p>
 </details>
 
@@ -98,10 +101,20 @@ Version **3.0.3** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 - **1-Click `.zst` Regional Packs:** 9 Indonesian regions (`jawa-barat` through `maluku-papua`) with HTTP Range resume, SHA-256 verification, and automatic Wi-Fi updates when not riding
 - **Sherpa-ONNX (Piper)** offline guidance voices + device speech recognizer (e.g. FUTO Voice Input offline) supporting **English & Bahasa Indonesia**
 
-**Phone Link (`RYDNEX LINK v2.0.1`) & Park (`P`)**
+**Phone Link (`RYDNEX LINK v2.1.0`) & Park (`P`)**
 - Companion app for your main phone over encrypted BLE with a 3-tab Cockpit UI (`Bike` · `Rides` · `Settings`), Auto/Light/Dark theme, Cockpit Radar Grid rides, `All | On (N)` notification filter, fullscreen 2D Light map, and parking note + photo
 - Relays app notifications with icons, incoming call banners (including WhatsApp), 12-hour rain forecast, TomTom live traffic flow & road-closure/incident alerts, GPX trip sending, recorded ride sync, Find my bike, and Find your phone
 - On **RYDNEX (non-rooted)**, the manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth—tap it to send or clear your parked motorcycle location for *Find my bike* on your main phone (rooted builds hide `P` and record parking automatically via ignition power)
+
+**Smartwatch Turn Alerts (Zero Watch App · 0 Trackers)**
+- **Connection Topology:** `RYDNEX Head Unit` ──BLE──▶ `RYDNEX LINK on Main Phone` ──Watch Bluetooth──▶ `Smartwatch`. **Keep your smartwatch paired to your main phone as usual — never pair the watch directly to the head unit.**
+- **Supported Smartwatches & Watch Apps (enable notifications for `RYDNEX LINK`):**
+  - **Huawei (Watch GT 3–5, Watch 3/4/Ultimate, Fit 2/3, Band 8–10):** `Huawei Health → Devices → [Watch] → Notifications → RYDNEX LINK = ON`
+  - **Wear OS (Galaxy Watch 4–7/Ultra, Pixel Watch, Xiaomi Watch 2, TicWatch, OnePlus Watch 2):** `Galaxy Wearable → Watch settings → Notifications → App notifications → RYDNEX LINK = ON` (or `Pixel Watch / Wear OS → Notifications → From phone apps`)
+  - **Amazfit (Zepp OS):** `Zepp → Device → Notifications and Reminders → App Alerts → Manage apps → RYDNEX LINK = ON`
+  - **Xiaomi / Redmi:** `Mi Fitness → Device → App notifications → RYDNEX LINK = ON`
+  - **Garmin:** `Garmin Connect → More (⋯) → Settings → Notifications → App Notifications → RYDNEX LINK = ON`
+- **Settings & Rider Ergonomics:** Relays active `RYDNEX` offline turn-by-turn navigation (`NAV_TURN`, `0x89`) with **zero phone vibration** (`1 ms` micro-flag) and **zero speaker sound**, `Alert timing` (`Standard 250 m + 50 m`, `Touring 400 m + 70 m`, `Compact 70 m only`), `Watch display` (`Wear OS` vector `largeIcon` | `Huawei / Zepp` emoji arrows | `ASCII` `<<` / `>>` for legacy bands), `6s` auto-clear, and 1-tap **Test Watch** in `Settings & Relay`.
 
 **Ignition Automation (Rooted Builds)**
 - Charger plugged in: wakes screen, enables location, disables airplane mode, and recenters position
@@ -114,9 +127,9 @@ Version **3.0.3** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 
 | Build / App | Tested Device |
 | :--- | :--- |
-| **RYDNEX Rooted (`v3.0.3`)** | Asus Zenfone Max Pro M1 (LineageOS) |
-| **RYDNEX Non-Rooted (`v3.0.3`)** | Samsung Galaxy S23 FE |
-| **RYDNEX LINK (`v2.0.1`)** | Samsung Galaxy S23 FE |
+| **RYDNEX Rooted (`v3.1.0`)** | Asus Zenfone Max Pro M1 (LineageOS) |
+| **RYDNEX Non-Rooted (`v3.1.0`)** | Samsung Galaxy S23 FE |
+| **RYDNEX LINK (`v2.1.0`)** | Samsung Galaxy S23 FE |
 
 ---
 
@@ -126,13 +139,13 @@ Download the matching ABI (`arm64-v8a` for modern 64-bit phones/head units, `arm
 
 | File | Target Device |
 | :--- | :--- |
-| `RYDNEX-v3.0.3-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
-| `rooted-RYDNEX-v3.0.3-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
-| `RYDNEX-LINK-v2.0.1-<abi>.apk` | Your **main phone** (Android 8.0+, `minSdk 26`) |
+| `RYDNEX-v3.1.0-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
+| `rooted-RYDNEX-v3.1.0-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
+| `RYDNEX-LINK-v2.1.0-<abi>.apk` | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 1. Install the chosen `RYDNEX` APK on your head unit / spare phone and set **RYDNEX** as the default Home app (launcher).
 2. In **Settings → Maps**, download your regional offline map packs (`.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst`), and in **Settings → Voice**, download a Piper TTS voice.
-3. On your main phone, install `RYDNEX-LINK-v2.0.1-<abi>.apk` and pair over Bluetooth (see the [User Guide](docs/USER_GUIDE.md)).
+3. On your main phone, install `RYDNEX-LINK-v2.1.0-<abi>.apk` and pair over Bluetooth (see the [User Guide](docs/USER_GUIDE.md)).
 
 ### Google Play Protect First-Install Notice
 
@@ -214,11 +227,11 @@ rydnex/
 | **Offline Search** | **SQLite 3.55.0** (`FTS5` + `R*Tree`) | Embedded in `libvalhalla_jni.so` (`poi_sqlite_jni.cpp`, `mmap_size=64MB`); `<10 ms` category chips (`poi_rtree`) + prefix BM25+distance (`poi_fts`) |
 | **Map Packs** | **Streaming Zstd (`.zst`)** | 1-click 9 Indonesian regional packs (`IslandPackManager` + `AtomicPackInstaller`), 64 KB streaming buffers, HTTP Range resume, SHA-256 verification, `nativeClose()` mmap guard |
 | **Voice & ASR** | **Sherpa-ONNX `v1.13.8`** + device ASR | Dual-ABI Piper TTS (`libonnxruntime.so` + `libsherpa-onnx-jni.so`) & offline voice commands (EN / ID) |
-| **Companion Relay** | **RYDNEX LINK `v2.0.1`** (`id.moto.link`) | BLE relay for TomTom live traffic/incidents (`TrafficLayerRenderer`), 12-hour rain weather, media, calls, notifications, GPX trips, rides, and Find my bike |
+| **Companion Relay** | **RYDNEX LINK `v2.1.0`** (`id.moto.link`) | BLE relay for TomTom live traffic/incidents (`TrafficLayerRenderer`), 12-hour rain weather, media, calls, notifications, Smartwatch Turn Alerts, GPX trips, rides, and Find my bike |
 
 ---
 
-## Building from Source (`v3.0.3`)
+## Building from Source (`v3.1.0`)
 
 ### Prerequisites
 - JDK 17, Android SDK (`compileSdk 36`, `minSdk 25`, `targetSdk 36`), NDK `29.0.14206865`, CMake `3.22.1`
@@ -239,14 +252,14 @@ This clones Valhalla `3.9.3` (with its 11 runtime submodules) into `nav-engine/s
 
 **Output APKs:**
 - **Head Unit (Rooted):**
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.3-arm64-v8a.apk`
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.0.3-armeabi-v7a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.1.0-arm64-v8a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.1.0-armeabi-v7a.apk`
 - **Head Unit (No-Root):**
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.3-arm64-v8a.apk`
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.0.3-armeabi-v7a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.1.0-arm64-v8a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.1.0-armeabi-v7a.apk`
 - **Phone Companion:**
-  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.0.1-arm64-v8a.apk`
-  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.0.1-armeabi-v7a.apk`
+  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.1.0-arm64-v8a.apk`
+  - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.1.0-armeabi-v7a.apk`
 
 ---
 

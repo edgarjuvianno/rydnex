@@ -765,6 +765,65 @@ public final class Messages
     return new WeatherReq(lat, lon);
   }
 
+  public static final class NavTurn
+  {
+    public final boolean active;
+    public final String dir;
+    public final int exit;
+    public final int distMeters;
+    public final String street;
+    public final int remMeters;
+    public final int remSeconds;
+
+    public NavTurn(boolean active, String dir, int exit, int distMeters, String street, int remMeters, int remSeconds)
+    {
+      this.active = active;
+      this.dir = dir == null ? "STRAIGHT" : dir;
+      this.exit = Math.max(0, Math.min(12, exit));
+      this.distMeters = Math.max(0, distMeters);
+      this.street = street == null ? "" : street;
+      this.remMeters = Math.max(0, remMeters);
+      this.remSeconds = Math.max(0, remSeconds);
+    }
+  }
+
+  public static Message navTurn(NavTurn t)
+  {
+    if (!t.active)
+      return navTurnClear();
+    Map<String, Object> o = new LinkedHashMap<>();
+    o.put("on", true);
+    o.put("d", t.dir);
+    o.put("ex", t.exit);
+    o.put("m", t.distMeters);
+    o.put("st", cut(t.street, Protocol.MAX_TITLE));
+    o.put("rm", t.remMeters);
+    o.put("rs", t.remSeconds);
+    return Message.json(Protocol.NAV_TURN, Json.write(o));
+  }
+
+  public static Message navTurnClear()
+  {
+    Map<String, Object> o = new LinkedHashMap<>();
+    o.put("on", false);
+    return Message.json(Protocol.NAV_TURN, Json.write(o));
+  }
+
+  public static NavTurn parseNavTurn(Message m) throws ProtocolException
+  {
+    Map<String, Object> o = object(m, Protocol.NAV_TURN);
+    boolean active = Boolean.TRUE.equals(o.get("on"));
+    if (!active)
+      return new NavTurn(false, "STRAIGHT", 0, 0, "", 0, 0);
+    String dir = Json.getString(o, "d", "STRAIGHT");
+    int exit = Math.max(0, Math.min(12, Json.getInt(o, "ex", 0)));
+    int distM = Math.max(0, Json.getInt(o, "m", 0));
+    String street = cut(Json.getString(o, "st", ""), Protocol.MAX_TITLE);
+    int remM = Math.max(0, Json.getInt(o, "rm", 0));
+    int remS = Math.max(0, Json.getInt(o, "rs", 0));
+    return new NavTurn(true, dir, exit, distM, street, remM, remS);
+  }
+
   public static Message trafficRes(String id, String status, String data)
   {
     Map<String, Object> o = new LinkedHashMap<>();

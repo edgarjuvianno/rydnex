@@ -2611,6 +2611,7 @@ public final class MotoBar extends LinearLayout
     if (zoom != null && (navigating || mRiding))
       zoom.setVisibility(GONE);
     updateIdleCard(navigating);
+    syncPhoneWatchNav(navigating, info);
     if (info == null)
       return;
     if (info.carDirection != null)
@@ -3966,6 +3967,70 @@ public final class MotoBar extends LinearLayout
   private static final long WEATHER_LOADING_MS = 30_000L;
   private long mLinkedAt;
   private long mLastWeatherReqMs;
+  private boolean mSentWatchNavActive;
+  private String mLastWatchStepKey = "";
+  private int mLastWatchDistBand = -1;
+  private long mLastWatchSendMs;
+
+  @NonNull
+  private static String navDirectionName(@NonNull MotoCarDirection dir)
+  {
+    switch (dir)
+    {
+    case TurnLeft: return "LEFT";
+    case TurnSharpLeft: return "SHARP_LEFT";
+    case TurnSlightLeft: return "SLIGHT_LEFT";
+    case TurnRight: return "RIGHT";
+    case TurnSharpRight: return "SHARP_RIGHT";
+    case TurnSlightRight: return "SLIGHT_RIGHT";
+    case UTurnLeft: return "UTURN_LEFT";
+    case UTurnRight: return "UTURN_RIGHT";
+    case EnterRoundAbout:
+    case LeaveRoundAbout:
+    case StayOnRoundAbout: return "ROUNDABOUT";
+    case ReachedYourDestination: return "ARRIVE";
+    case GoStraight:
+    case NoTurn:
+    default: return "STRAIGHT";
+    }
+  }
+
+  private void syncPhoneWatchNav(boolean navigating, @Nullable MotoRoutingInfo info)
+  {
+    MotoLinkServer link = MotoLinkServer.get(mActivity);
+    if (!navigating || info == null || info.carDirection == null)
+    {
+      if (mSentWatchNavActive)
+      {
+        mSentWatchNavActive = false;
+        mLastWatchStepKey = "";
+        mLastWatchDistBand = -1;
+        mLastWatchSendMs = 0L;
+        link.sendNavTurn(id.moto.link.protocol.Messages.navTurnClear());
+      }
+      return;
+    }
+    if (!link.isLinked())
+      return;
+    int dist = (int) Math.round(info.distToTurn == null ? 0 : info.distToTurn.meters);
+    int remM = (int) Math.round(info.distToTarget == null ? 0 : info.distToTarget.meters);
+    String dir = navDirectionName(info.carDirection);
+    String street = info.nextStreet == null ? "" : info.nextStreet;
+    String stepKey = dir + "|" + info.exitNum + "|" + street;
+    int band = dist > 420 ? 5 : dist > 260 ? 4 : dist > 85 ? 3 : dist > 60 ? 2 : dist > 25 ? 1 : 0;
+    long now = SystemClock.elapsedRealtime();
+    if (!mSentWatchNavActive || !stepKey.equals(mLastWatchStepKey) || band != mLastWatchDistBand
+        || (dist <= 450 && now - mLastWatchSendMs >= 2000L))
+    {
+      mSentWatchNavActive = true;
+      mLastWatchStepKey = stepKey;
+      mLastWatchDistBand = band;
+      mLastWatchSendMs = now;
+      link.sendNavTurn(id.moto.link.protocol.Messages.navTurn(
+          new id.moto.link.protocol.Messages.NavTurn(true, dir, info.exitNum, dist, street, remM,
+                                                     info.totalTimeInSeconds)));
+    }
+  }
 
   private void requestWeatherFromPhoneIfNeeded(boolean force)
   {
@@ -4399,6 +4464,8 @@ public final class MotoBar extends LinearLayout
     updateIdleCard(MotoRoutingController.get().isNavigating());
     if (linked)
     {
+      if (!Boolean.TRUE.equals(mWasLinked))
+        mSentWatchNavActive = false;
       warnPhoneBattery(link.getPhoneBattery(), link.isPhoneCharging());
       requestWeatherFromPhoneIfNeeded(true);
     }

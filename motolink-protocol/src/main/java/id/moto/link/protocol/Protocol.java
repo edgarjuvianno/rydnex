@@ -11,9 +11,10 @@ public final class Protocol
   /// 1: trips ({@link #TRIP}). 2: bike position and ride history ({@link #BIKE_POS}, {@link #TRIPS_REQ}).
   /// 3: online place search and traffic relay ({@link #SEARCH_REQ}, {@link #TRAFFIC_REQ}).
   /// 4: traffic incidents relay ({@link #INCIDENTS_REQ}, {@link #INCIDENTS_RES}).
+  /// 6: instant weather request ({@link #WEATHER_REQ}). 7: watch turn-by-turn relay ({@link #NAV_TURN}).
   /// NOTE: MINOR = 5 and opcodes 0x86..0x87 (ROUTE_ETA_REQ/RES) shipped in RYDNEX 2.9.0 / LINK 1.12.0 and were
   /// reverted; NEVER reuse 5 or 0x86..0x87 — the next protocol addition must use MINOR = 6 and opcode >= 0x88.
-  public static final int MINOR = 6;
+  public static final int MINOR = 7;
 
   // The last six bytes spell "\0MotoL" in ASCII.
   public static final UUID SERVICE = UUID.fromString("8d3f0001-6b2a-4e1c-9b7e-004d6f746f4c");
@@ -78,6 +79,8 @@ public final class Protocol
   public static final int INCIDENTS_RES = 0x85;
   /// Head unit → phone: instant weather request with ~1.1 km rounded coordinates.
   public static final int WEATHER_REQ = 0x88;
+  /// Head unit → phone: compact turn-by-turn maneuver state for watch / companion relay.
+  public static final int NAV_TURN = 0x89;
 
   /// App icons are square PNGs of this size, identified by an {@link #ICON_HASH_BYTES}-byte hash.
   public static final int ICON_SIZE = 64;
@@ -116,6 +119,12 @@ public final class Protocol
   public static boolean supportsWeatherReq(int minor)
   {
     return minor >= 6;
+  }
+
+  /// Watch turn-by-turn relay (0x89) needs a peer speaking minor 7+.
+  public static boolean supportsNavTurn(int minor)
+  {
+    return minor >= 7;
   }
 
   /// Traffic incidents relay needs a head unit that speaks minor 4+.
@@ -166,6 +175,7 @@ public final class Protocol
     case INCIDENTS_REQ: return "incidents_req";
     case INCIDENTS_RES: return "incidents_res";
     case WEATHER_REQ: return "weather_req";
+    case NAV_TURN: return "nav_turn";
     default: return String.format("0x%02x", type);
     }
   }

@@ -348,4 +348,24 @@ public class MessagesTest
     assertThrows(ProtocolException.class, () -> Messages.parseRing(Message.json(Protocol.FIND, "{}")));
     assertThrows(ProtocolException.class, () -> Messages.parseRing(Messages.placeAck("x")));
   }
+
+  @Test
+  public void navTurnRoundTrip() throws ProtocolException
+  {
+    Messages.NavTurn t = new Messages.NavTurn(true, "ROUNDABOUT", 2, 180, "Jl. Asia Afrika", 4200, 540);
+    Message m = Messages.navTurn(t);
+    assertEquals(Protocol.NAV_TURN, m.type);
+    Messages.NavTurn out = Messages.parseNavTurn(m);
+    assertTrue(out.active);
+    assertEquals("ROUNDABOUT", out.dir);
+    assertEquals(2, out.exit);
+    assertEquals(180, out.distMeters);
+    assertEquals("Jl. Asia Afrika", out.street);
+    assertEquals(4200, out.remMeters);
+    assertEquals(540, out.remSeconds);
+
+    Messages.NavTurn cleared = Messages.parseNavTurn(Messages.navTurnClear());
+    assertFalse(cleared.active);
+    assertEquals("{\"on\":false}", Messages.navTurnClear().text());
+  }
 }

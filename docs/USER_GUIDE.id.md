@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.0.3` & RYDNEX LINK `v2.0.1`)
+# Panduan Pengguna RYDNEX (`v3.1.0` & RYDNEX LINK `v2.1.0`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -10,9 +10,9 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.0.3-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
-| **`rooted-RYDNEX-v3.0.3-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
-| **`RYDNEX-LINK-v2.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
+| **`RYDNEX-v3.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
+| **`rooted-RYDNEX-v3.1.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
 - Semua APK resmi ditandatangani dengan release key RYDNEX (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
@@ -84,9 +84,9 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.0.3-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.1.0-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.0.3-*.apk`):**
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.1.0-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
 
 ---
@@ -157,11 +157,11 @@ Buka **Settings → Display**:
 
 ---
 
-## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.0.1`)
+## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.1.0`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.1 — Tab Bike" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.1.0 — Tab Bike" />
 </p>
 <p align="center">
   <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Peta 2D Light Layar Penuh" />
@@ -170,13 +170,38 @@ Buka **Settings → Display**:
   <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Setelan &amp; Relay" />
 </p>
 
-1. Pasang `RYDNEX-LINK-v2.0.1-<abi>.apk` di HP utama (Android 8.0+).
+1. Pasang `RYDNEX-LINK-v2.1.0-<abi>.apk` di HP utama (Android 8.0+).
 2. Buka `RYDNEX LINK`, berikan izin Bluetooth/Nearby Devices, dan pasangkan dengan head unit.
 3. Gunakan tata letak 3 tab (**Bike**, **Rides**, dan **Settings & Relay**) dan aktifkan hanya fitur yang Anda butuhkan:
    - **Notifikasi & Panggilan:** Pencarian aplikasi satu baris dengan filter **`All | On (N)`**, ikon aplikasi, isi pesan, dan banner panggilan masuk/WhatsApp
    - **Cuaca & TomTom Traffic:** Prakiraan hujan 12 jam serta aliran macet & peringatan penutupan jalan/insiden langsung di peta head unit
    - **Send Trip / Pull Rides:** Bagikan lokasi dari Google Maps atau kirim rute `.gpx` ke motor; tarik rekaman perjalanan ke HP dengan thumbnail Cockpit Radar Grid
    - **Peta Parkir Layar Penuh & Find Phone:** Buka peta 2D Light layar penuh untuk melihat lokasi parkir motor lengkap dengan catatan & foto opsional, atau bunyikan HP dari cockpit
+
+### Turn-by-Turn di Smartwatch (Tanpa Aplikasi Jam · 0 Tracker)
+
+<p align="center">
+  <img src="screenshots/link_settings.jpg" width="30%" alt="RYDNEX LINK — Setelan SMARTWATCH" />
+  <img src="screenshots/link_smartwatch.png" width="34%" alt="Pop-Up Turn-by-Turn di Smartwatch" />
+</p>
+
+Terima getaran arah belokan langsung di pergelangan tangan pada smartwatch atau smartband apa pun tanpa memasang aplikasi tambahan di jam:
+
+1. **Cara Kerja Koneksi (Topologi):**
+   ```text
+   RYDNEX (Head Unit) ──BLE──▶ RYDNEX LINK (HP Utama) ──Bluetooth Jam──▶ Smartwatch
+   ```
+   **Smartwatch tetap terhubung ke HP Utama seperti biasa — jangan menghubungkan jam ke head unit `RYDNEX`.** HP Utama cukup disimpan di saku/tas (notifikasi memakai channel senyap `1 ms` tanpa suara speaker maupun getaran mengganggu di HP).
+2. **Aktifkan `RYDNEX LINK` di Aplikasi Pendamping Jam:**
+   - **Huawei (Watch GT 3–5, Watch 3/4/Ultimate, Fit 2/3, Band 8–10):** `Huawei Health → Devices → [Jam Anda] → Notifications → ON → aktifkan RYDNEX LINK = ON`
+   - **Wear OS (Galaxy Watch 4–7/Ultra, Pixel Watch, Xiaomi Watch 2, TicWatch, OnePlus Watch 2):** `Galaxy Wearable → Watch settings → Notifications → App notifications → RYDNEX LINK = ON` *(atau `Pixel Watch / Wear OS → Notifications → From phone apps → RYDNEX LINK = ON`)*
+   - **Amazfit (Zepp OS):** `Zepp → Device → Notifications and Reminders → App Alerts → Manage apps → RYDNEX LINK = ON`
+   - **Xiaomi / Redmi:** `Mi Fitness → Device → App notifications → RYDNEX LINK = ON`
+   - **Garmin:** `Garmin Connect → More (⋯) → Settings → Notifications → App Notifications → RYDNEX LINK = ON`
+3. **Atur di `RYDNEX LINK` → `Settings & Relay` → `SMARTWATCH`:**
+   - **Alert timing (Jarak Getar):** Pilih **`Standard (250 m + 50 m)`** (ancang-ancang + eksekusi belokan), **`Touring (400 m + 70 m)`** (peringatan lebih awal di jalan cepat), atau **`Compact (70 m only)`** (1× getar untuk dalam kota). Notifikasi otomatis terhapus 6 detik setelah belokan lewat atau navigasi selesai.
+   - **Watch display (Gaya Tampilan):** Pilih **`Wear OS`** (ikon panah vektor `largeIcon` tanpa emoji ganda), **`Huawei / Zepp`** (menambahkan panah emoji), atau **`ASCII`** (`<<` / `>>`) untuk smartband lama.
+4. **Uji dengan `Test Watch`:** Pastikan jam berada di **layar utama (*watchface*)** dan mode **Do Not Disturb (DND) mati**, lalu ketuk **`Test Watch`** pada kartu `SMARTWATCH` untuk memastikan jam bergetar dan menampilkan pop-up belokan.
 
 ---
 
@@ -192,4 +217,4 @@ Buka **Settings → Display**:
 
 - **Maps (`Settings → Maps`):** Unduh, perbarui, atau hapus 9 paket regional Indonesia. Saat tersambung Wi-Fi dan tidak sedang berkendara, RYDNEX dapat memperbarui region yang berubah secara otomatis di latar belakang.
 - **Storage (`Settings → Storage`):** Pantau pemakaian ruang Maps, Voices, Trips & logs, Temp cache, dan Backup dengan tombol `Clear cache`, `Clear log`, dan `Clear backup`.
-- **Update Aplikasi (`Settings → About → Check again`):** Mengecek rilis resmi `v3.0.x` terbaru di GitHub Releases. Versi rooted memasang update otomatis; versi non-rooted membuka installer Android.
+- **Update Aplikasi (`Settings → About → Check again`):** Mengecek rilis resmi `v3.x` terbaru di GitHub Releases. Versi rooted memasang update otomatis; versi non-rooted membuka installer Android.

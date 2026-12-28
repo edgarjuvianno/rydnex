@@ -82,6 +82,8 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   private static final int REQ_FIND = 5;
   private static final int REQ_ASSOCIATE = 3;
   private static final int REQ_LOCATION = 4;
+  private static final int REQ_WATCH_NOTIF = 6;
+  private static final int REQ_WATCH_TEST = 7;
   private static final long BOND_TIMEOUT_MS = 60_000L;
   static final String EXTRA_ADD_HEAD_UNIT = "add_head_unit";
 
@@ -155,6 +157,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   // Tab 2 (Settings) views
   private LinearLayout mHeadUnitsCard;
   private LinearLayout mFeaturesCard;
+  private LinearLayout mWatchCard;
   private LinearLayout mOnlineBox;
   private EditText mTomTomInput;
   private TextView mTomTomStatus;
@@ -720,7 +723,11 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     mFeaturesCard = card();
     mTabSettings.addView(mFeaturesCard);
 
-    // 4. Live Traffic Card
+    // 4. Watch Turn Alerts Card
+    mWatchCard = card();
+    mTabSettings.addView(mWatchCard);
+
+    // 5. Live Traffic Card
     mOnlineBox = card();
     mTabSettings.addView(mOnlineBox);
 
@@ -1496,9 +1503,18 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     }
     String ttKey = OnlineData.tomTomKey(this);
     boolean ttActive = !ttKey.isEmpty() && !OnlineData.isBlocked(this);
-    String wSub = ttActive ? "TomTom Traffic \u2713" : (weatherOn ? I18n.t("Traffic off") : I18n.t("Tap to turn on"));
+    boolean watchActive = WatchTurnPrefs.isActive(this);
+    String wSub;
+    if (ttActive && watchActive)
+      wSub = I18n.t("TomTom ✓ · Watch ✓");
+    else if (watchActive)
+      wSub = I18n.t("Watch alerts ✓");
+    else if (ttActive)
+      wSub = "TomTom Traffic \u2713";
+    else
+      wSub = weatherOn ? I18n.t("Traffic off") : I18n.t("Tap to turn on");
     LinearLayout cRelay = bentoCard(I18n.t("Live relay"), wTitle, wSub, weatherOn ? mText : mDim,
-                                    (weatherOn || ttActive) ? mOk : mDim, () -> {
+                                    (weatherOn || ttActive || watchActive) ? mOk : mDim, () -> {
       if (!weatherOn)
         turnOn(Features.WEATHER);
       else
@@ -1832,8 +1848,159 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     for (Features f : Features.values())
       featureRow(f);
 
+    renderWatchCard();
+
     if (mTomTomInput == null || !mTomTomInput.hasFocus())
       renderOnlineKey();
+  }
+
+  private void renderWatchCard()
+  {
+    mWatchCard.removeAllViews();
+    boolean active = WatchTurnPrefs.isActive(this);
+
+    LinearLayout head = new LinearLayout(this);
+    head.setOrientation(LinearLayout.HORIZONTAL);
+    head.setGravity(Gravity.CENTER_VERTICAL);
+    head.setMinimumHeight(dp(48));
+    LinearLayout headText = new LinearLayout(this);
+    headText.setOrientation(LinearLayout.VERTICAL);
+    headText.addView(label("SMARTWATCH"));
+    TextView watchTitle = text(I18n.t("Smartwatch turn alerts"), 17, true, mText);
+    watchTitle.setPadding(0, dp(2), 0, 0);
+    headText.addView(watchTitle);
+    head.addView(headText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    Switch master = mTheme.toggle(this);
+    master.setChecked(active);
+    master.setOnCheckedChangeListener((b, checked) -> {
+      if (checked)
+      {
+        if (Build.VERSION.SDK_INT >= 33 && !Features.canPost(this))
+        {
+          b.setChecked(false);
+          requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_WATCH_NOTIF);
+          return;
+        }
+        WatchTurnPrefs.setEnabled(this, true);
+      }
+      else
+      {
+        WatchTurnPrefs.setEnabled(this, false);
+        WatchTurnNotifier.onDisabled(this);
+      }
+      render();
+    });
+    head.setOnClickListener(v -> master.toggle());
+    head.addView(master);
+    mWatchCard.addView(head);
+
+    TextView hint = text(I18n.t("Mirrors active RYDNEX turn-by-turn cues to your smartwatch. Turn on RYDNEX LINK in Huawei Health, Zepp, Mi Fitness, or Garmin Connect (Wear OS mirrors automatically)."),
+                         13.5f, false, mDim);
+    hint.setPadding(0, dp(4), 0, active ? dp(10) : dp(12));
+    mWatchCard.addView(hint);
+
+    if (active)
+    {
+      TextView timingLbl = text(I18n.t("Alert timing"), 13, true, mText);
+      timingLbl.setPadding(0, dp(8), 0, dp(6));
+      mWatchCard.addView(timingLbl);
+
+      String curPreset = WatchTurnPrefs.preset(this);
+      String[][] presets = {
+          {WatchTurnPrefs.PRESET_250_50, I18n.t("Standard (250 m + 50 m)")},
+          {WatchTurnPrefs.PRESET_400_70, I18n.t("Touring (400 m + 70 m)")},
+          {WatchTurnPrefs.PRESET_70_ONLY, I18n.t("Compact (70 m only)")}
+      };
+      for (String[] pr : presets)
+      {
+        boolean sel = pr[0].equals(curPreset);
+        TextView opt = text(pr[1], 14, sel, sel ? 0xFFFFFFFF : mText);
+        opt.setMaxLines(2);
+        opt.setEllipsize(TextUtils.TruncateAt.END);
+        opt.setGravity(Gravity.CENTER_VERTICAL);
+        opt.setMinHeight(dp(48));
+        opt.setPadding(dp(14), dp(10), dp(14), dp(10));
+        opt.setBackground(sel ? LinkTheme.rounded(mAccent, 0, 0, dp(12))
+                              : LinkTheme.rounded(mSubtle, Math.max(1, dp(1)), mStroke, dp(12)));
+        opt.setOnClickListener(v -> {
+          WatchTurnPrefs.setPreset(this, pr[0]);
+          render();
+        });
+        LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                      ViewGroup.LayoutParams.WRAP_CONTENT);
+        oLp.bottomMargin = dp(8);
+        mWatchCard.addView(opt, oLp);
+      }
+
+      TextView arrowLbl = text(I18n.t("Watch display"), 13, true, mText);
+      arrowLbl.setPadding(0, dp(4), 0, dp(2));
+      mWatchCard.addView(arrowLbl);
+
+      TextView arrowSub = text(I18n.t("Wear OS uses vector icon; Huawei/Zepp adds emoji arrow"), 12.5f, false, mDim);
+      arrowSub.setPadding(0, 0, 0, dp(8));
+      mWatchCard.addView(arrowSub);
+
+      String curArrow = WatchTurnPrefs.arrowMode(this);
+      String[][] arrowModes = {
+          {WatchTurnPrefs.ARROW_ICON_ONLY, "Wear OS"},
+          {WatchTurnPrefs.ARROW_EMOJI, "Huawei / Zepp"},
+          {WatchTurnPrefs.ARROW_TEXT, "ASCII"}
+      };
+      LinearLayout arrowRow = new LinearLayout(this);
+      arrowRow.setOrientation(LinearLayout.HORIZONTAL);
+      for (int i = 0; i < arrowModes.length; i++)
+      {
+        final String mode = arrowModes[i][0];
+        TextView pill = watchPill(arrowModes[i][1], mode.equals(curArrow), () -> {
+          WatchTurnPrefs.setArrowMode(this, mode);
+          render();
+        });
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        if (i < arrowModes.length - 1)
+          aLp.rightMargin = dp(6);
+        arrowRow.addView(pill, aLp);
+      }
+      LinearLayout.LayoutParams arrowRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                         ViewGroup.LayoutParams.WRAP_CONTENT);
+      arrowRowLp.bottomMargin = dp(16);
+      mWatchCard.addView(arrowRow, arrowRowLp);
+    }
+
+    addDivider(mWatchCard);
+    LinearLayout foot = new LinearLayout(this);
+    foot.setOrientation(LinearLayout.HORIZONTAL);
+    foot.setGravity(Gravity.CENTER_VERTICAL);
+    foot.setPadding(0, dp(12), 0, 0);
+    TextView footTxt = text(I18n.t("No sound · Auto-clears 6s after turn"), 12.5f, false, mDim);
+    foot.addView(footTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    TextView testBtn = mTheme.button(this, I18n.t("Test Watch"), false, () -> {
+      if (Build.VERSION.SDK_INT >= 33 && !Features.canPost(this))
+      {
+        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_WATCH_TEST);
+        return;
+      }
+      WatchTurnNotifier.sendTestAlert(this);
+    });
+    testBtn.setMinHeight(dp(48));
+    LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                   ViewGroup.LayoutParams.WRAP_CONTENT);
+    tbLp.leftMargin = dp(10);
+    foot.addView(testBtn, tbLp);
+    mWatchCard.addView(foot);
+  }
+
+  private TextView watchPill(String label, boolean active, Runnable onClick)
+  {
+    TextView t = text(label, 13, true, active ? 0xFFFFFFFF : mText);
+    t.setMaxLines(2);
+    t.setEllipsize(TextUtils.TruncateAt.END);
+    t.setGravity(Gravity.CENTER);
+    t.setMinHeight(dp(48));
+    t.setPadding(dp(10), dp(8), dp(10), dp(8));
+    t.setBackground(active ? LinkTheme.rounded(mAccent, 0, 0, dp(12))
+                           : LinkTheme.rounded(mSubtle, Math.max(1, dp(1)), mStroke, dp(12)));
+    t.setOnClickListener(v -> onClick.run());
+    return t;
   }
 
   private void renderOnlineKey()
@@ -2093,13 +2260,18 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     if (Features.granted(this, f))
       Features.setWanted(this, f, true);
     else if (f == Features.FORWARD && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-      sheet(I18n.t("Android blocked this for now"),
-            I18n.t("Apps installed outside the Play Store need one extra step before notification access can be turned on."),
-            new String[] {I18n.t("1Tap Open app info below"), I18n.t("2Tap ⋮ in the top corner → Allow restricted settings"),
-                          I18n.t("3Come back and turn the feature on again")},
-            I18n.t("Cancel"), I18n.t("Open app info"),
-            () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                           Uri.parse("package:" + getPackageName()))));
+      showRestrictedSettingsSheet();
+  }
+
+  private void showRestrictedSettingsSheet()
+  {
+    sheet(I18n.t("Android blocked this for now"),
+          I18n.t("Apps installed outside the Play Store need one extra step before notification access can be turned on."),
+          new String[] {I18n.t("1Tap Open app info below"), I18n.t("2Tap ⋮ in the top corner → Allow restricted settings"),
+                        I18n.t("3Come back and turn the feature on again")},
+          I18n.t("Cancel"), I18n.t("Open app info"),
+          () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                         Uri.parse("package:" + getPackageName()))));
   }
 
   private void sheet(String title, String body, String[] lines, String cancel, String action, Runnable onAction)
@@ -2176,6 +2348,18 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
     if (!granted && !shouldShowRequestPermissionRationale(permissions.length > 0 ? permissions[0] : ""))
       startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+    if (requestCode == REQ_WATCH_NOTIF || requestCode == REQ_WATCH_TEST)
+    {
+      if (granted)
+      {
+        if (requestCode == REQ_WATCH_NOTIF)
+          WatchTurnPrefs.setEnabled(this, true);
+        else
+          WatchTurnNotifier.sendTestAlert(this);
+      }
+      render();
+      return;
+    }
     if (granted && requestCode == REQ_NEARBY && mState.isPaired())
       LinkService.start(this, "permission");
     Features f = requestCode == REQ_LOCATION      ? Features.WEATHER

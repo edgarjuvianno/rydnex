@@ -1674,6 +1674,14 @@ public final class MotoLinkServer
     send(phone, Messages.weatherReq(lat, lon));
   }
 
+  public void sendNavTurn(@NonNull Message msg)
+  {
+    Peer phone = mPhone;
+    if (phone == null || mVersionMismatch || !Protocol.supportsNavTurn(mPhoneMinor))
+      return;
+    send(phone, msg);
+  }
+
   public void sendBikeParked()
   {
     sendBikePos(true);

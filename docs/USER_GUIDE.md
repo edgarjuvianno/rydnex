@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.0.3` & RYDNEX LINK `v2.0.1`)
+# RYDNEX User Guide (`v3.1.0` & RYDNEX LINK `v2.1.0`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -10,9 +10,9 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.0.3-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
-| **`rooted-RYDNEX-v3.0.3-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
-| **`RYDNEX-LINK-v2.0.1-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
+| **`RYDNEX-v3.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
+| **`rooted-RYDNEX-v3.1.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
+| **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
 - All official APKs are signed with the RYDNEX release key (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
@@ -84,9 +84,9 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.0.3-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.1.0-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.0.3-*.apk`):**
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.1.0-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
 
 ---
@@ -157,11 +157,11 @@ Open **Settings → Display**:
 
 ---
 
-## 8. Connecting Your Main Phone (`RYDNEX LINK v2.0.1`)
+## 8. Connecting Your Main Phone (`RYDNEX LINK v2.1.0`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.0.1 — Bike Tab" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.1.0 — Bike Tab" />
 </p>
 <p align="center">
   <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Fullscreen 2D Light Map" />
@@ -170,13 +170,38 @@ Open **Settings → Display**:
   <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Settings &amp; Relay" />
 </p>
 
-1. Install `RYDNEX-LINK-v2.0.1-<abi>.apk` on your main phone (Android 8.0+).
+1. Install `RYDNEX-LINK-v2.1.0-<abi>.apk` on your main phone (Android 8.0+).
 2. Open `RYDNEX LINK`, grant Bluetooth/Nearby Devices, and pair with your head unit.
 3. Navigate the 3-tab layout (**Bike**, **Rides**, and **Settings & Relay**) and toggle only the features you want:
    - **Notifications & Calls:** Single-row app search with **`All | On (N)`** filter, app icons, message previews, and incoming/WhatsApp call banners
    - **Weather & TomTom Traffic:** 12-hour rain forecast plus live traffic flow & road-closure/incident alerts rendered on the head unit map
    - **Send Trip / Pull Rides:** Share places from Google Maps or send `.gpx` routes to the bike; pull recorded rides back to your phone with Cockpit Radar Grid thumbnails
    - **Fullscreen Parked-Bike Map & Find Phone:** Open the edge-to-edge 2D Light map to inspect or walk back to your parked motorcycle with optional notes & photos, or ring your phone from the cockpit
+
+### Smartwatch Turn Alerts (Zero Watch App · 0 Trackers)
+
+<p align="center">
+  <img src="screenshots/link_settings.jpg" width="30%" alt="RYDNEX LINK — SMARTWATCH Settings" />
+  <img src="screenshots/link_smartwatch.png" width="34%" alt="Smartwatch Turn-by-Turn Alert Pop-Up" />
+</p>
+
+Receive wrist vibrations for upcoming turns on any smartwatch or smartband without installing a separate watch app:
+
+1. **Connection Topology:**
+   ```text
+   RYDNEX (Head Unit) ──BLE──▶ RYDNEX LINK (Main Phone) ──Watch Bluetooth──▶ Smartwatch
+   ```
+   **Keep your smartwatch paired to your main phone as usual — never pair the watch to the head unit.** Your main phone can stay in your pocket or tank bag (alerts use a silent `1 ms` micro-flag channel with zero phone speaker sound).
+2. **Enable `RYDNEX LINK` in Your Watch Companion App:**
+   - **Huawei (Watch GT 3–5, Watch 3/4/Ultimate, Fit 2/3, Band 8–10):** `Huawei Health → Devices → [Your Watch] → Notifications → ON → toggle RYDNEX LINK = ON`
+   - **Wear OS (Galaxy Watch 4–7/Ultra, Pixel Watch, Xiaomi Watch 2, TicWatch, OnePlus Watch 2):** `Galaxy Wearable → Watch settings → Notifications → App notifications → RYDNEX LINK = ON` *(or `Pixel Watch / Wear OS → Notifications → From phone apps → RYDNEX LINK = ON`)*
+   - **Amazfit (Zepp OS):** `Zepp → Device → Notifications and Reminders → App Alerts → Manage apps → RYDNEX LINK = ON`
+   - **Xiaomi / Redmi:** `Mi Fitness → Device → App notifications → RYDNEX LINK = ON`
+   - **Garmin:** `Garmin Connect → More (⋯) → Settings → Notifications → App Notifications → RYDNEX LINK = ON`
+3. **Configure in `RYDNEX LINK` → `Settings & Relay` → `SMARTWATCH`:**
+   - **Alert timing:** Pick **`Standard (250 m + 50 m)`** (advance lane warning + turn execution), **`Touring (400 m + 70 m)`** (earlier highway notice), or **`Compact (70 m only)`** (single city alert). Notifications auto-clear 6 seconds after the turn or when navigation ends.
+   - **Watch display:** Choose **`Wear OS`** (renders the vector maneuver `largeIcon` without duplicate title emoji), **`Huawei / Zepp`** (adds emoji arrows), or **`ASCII`** (`<<` / `>>`) for older non-emoji bands.
+4. **Verify with `Test Watch`:** Keep your watch on its **main watchface** with **Do Not Disturb (DND) OFF**, then tap **`Test Watch`** in the `SMARTWATCH` card to confirm instant wrist vibration and pop-up display.
 
 ---
 
@@ -192,4 +217,4 @@ Open **Settings → Display**:
 
 - **Maps (`Settings → Maps`):** Download, update, or remove any of the 9 Indonesian regional packs. When Wi-Fi is connected and you are not riding, RYDNEX can auto-update changed regions safely in the background.
 - **Storage (`Settings → Storage`):** Inspect space used by Maps, Voices, Trips & logs, Temp cache, and Backup, with 1-tap `Clear cache`, `Clear log`, and `Clear backup`.
-- **App Updates (`Settings → About → Check again`):** Checks GitHub Releases for newer official `v3.0.x` builds. Rooted builds install silently; non-rooted builds open Android's package installer.
+- **App Updates (`Settings → About → Check again`):** Checks GitHub Releases for newer official `v3.x` builds. Rooted builds install silently; non-rooted builds open Android's package installer.
