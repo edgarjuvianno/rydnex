@@ -8,6 +8,8 @@
 
 ## 1. Perangkat Teruji & Memilih APK yang Tepat
 
+**[⬇️ Download APK Resmi Terbaru (GitHub Releases)](https://github.com/edgarjuvianno/rydnex/releases/latest)** · **[Link Langsung 1-Ketuk di README](../README.md#download--apk-selection)**
+
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
 | **`RYDNEX-v3.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |

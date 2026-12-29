@@ -8,6 +8,8 @@
 
 ## 1. Tested Devices & Choosing the Right APK
 
+**[⬇️ Download Latest Official APKs (GitHub Releases)](https://github.com/edgarjuvianno/rydnex/releases/latest)** · **[1-Tap Direct Links in README](../README.md#download--apk-selection)**
+
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
 | **`RYDNEX-v3.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |

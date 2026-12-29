@@ -10,6 +10,16 @@
   <a href="https://github.com/edgarjuvianno/rydnex/actions/workflows/codeql.yml"><img src="https://github.com/edgarjuvianno/rydnex/actions/workflows/codeql.yml/badge.svg" alt="CodeQL Security Analysis" /></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/edgarjuvianno/rydnex/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87_DOWNLOAD_LATEST_APK-RYDNEX_v3.1.0_%7C_LINK_v2.1.0-E53935?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" /></a>
+</p>
+<p align="center">
+  <a href="#download--apk-selection"><b>⬇️ Direct APK Download Links</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/edgarjuvianno/rydnex/releases/latest"><b>📦 GitHub Releases Page</b></a> &nbsp;·&nbsp;
+  <a href="docs/USER_GUIDE.md"><b>📖 User Guide (EN)</b></a> &nbsp;·&nbsp;
+  <a href="docs/USER_GUIDE.id.md"><b>🇮🇩 Panduan Pengguna (ID)</b></a>
+</p>
+
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
 
 Version **3.1.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
@@ -82,7 +92,7 @@ Version **3.1.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 </p>
 </details>
 
-**New here?** Read the **[User Guide (English)](docs/USER_GUIDE.md)** · **[Panduan Pengguna (Bahasa Indonesia)](docs/USER_GUIDE.id.md)**
+**Ready to install?** Jump straight to **[⬇️ Direct APK Download](#download--apk-selection)** · **[User Guide (English)](docs/USER_GUIDE.md)** · **[Panduan Pengguna (Bahasa Indonesia)](docs/USER_GUIDE.id.md)**
 
 ---
 
@@ -133,15 +143,17 @@ Version **3.1.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 
 ---
 
-## APK Selection & Installation
+## Download & APK Selection
 
-Download the matching ABI (`arm64-v8a` for modern 64-bit phones/head units, `armeabi-v7a` for older 32-bit hardware) from **[Releases](https://github.com/edgarjuvianno/rydnex/releases/latest)**:
+Tap a direct `.apk` link below to download immediately from the **`v3.1.0`** release, or open **[Releases](https://github.com/edgarjuvianno/rydnex/releases/latest)**:
 
-| File | Target Device |
-| :--- | :--- |
-| `RYDNEX-v3.1.0-<abi>.apk` | Head unit / spare phone **without root** (standard Android) |
-| `rooted-RYDNEX-v3.1.0-<abi>.apk` | **Rooted** head unit / spare phone (Magisk, ignition automation) |
-| `RYDNEX-LINK-v2.1.0-<abi>.apk` | Your **main phone** (Android 8.0+, `minSdk 26`) |
+| Variant / Target Device | 64-bit (`arm64-v8a`, Recommended) | 32-bit (`armeabi-v7a`) |
+| :--- | :--- | :--- |
+| **Head Unit — No Root**<br />Standard Android phone / head unit (`Android 7.1+`) | [⬇️ RYDNEX-v3.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-v3.1.0-arm64-v8a.apk) | [⬇️ RYDNEX-v3.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-v3.1.0-armeabi-v7a.apk) |
+| **Head Unit — Rooted**<br />Magisk, automatic ignition wake/sleep (`Android 7.1+`) | [⬇️ rooted-RYDNEX-v3.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/rooted-RYDNEX-v3.1.0-arm64-v8a.apk) | [⬇️ rooted-RYDNEX-v3.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/rooted-RYDNEX-v3.1.0-armeabi-v7a.apk) |
+| **Main Phone Companion — `RYDNEX LINK`**<br />Your everyday phone in pocket (`Android 8.0+`) | [⬇️ RYDNEX-LINK-v2.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-LINK-v2.1.0-arm64-v8a.apk) | [⬇️ RYDNEX-LINK-v2.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-LINK-v2.1.0-armeabi-v7a.apk) |
+
+> *Not sure whether your phone is 64-bit or 32-bit? Nearly all phones from 2018 onwards use **`arm64-v8a`**. You can also browse all versions and checksums on the **[GitHub Releases page](https://github.com/edgarjuvianno/rydnex/releases/latest)**.*
 
 1. Install the chosen `RYDNEX` APK on your head unit / spare phone and set **RYDNEX** as the default Home app (launcher).
 2. In **Settings → Maps**, download your regional offline map packs (`.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst`), and in **Settings → Voice**, download a Piper TTS voice.
