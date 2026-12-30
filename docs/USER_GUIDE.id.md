@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.1.0` & RYDNEX LINK `v2.1.0`)
+# Panduan Pengguna RYDNEX (`v3.2.0` & RYDNEX LINK `v2.1.0`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -12,11 +12,13 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan **tanpa root** |
-| **`rooted-RYDNEX-v3.1.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-v3.2.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
+| **`rooted-RYDNEX-v3.2.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-CAR-v3.2.0-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
 | **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
+- **`RYDNEX CAR` (`id.moto.nav.car`):** Dapat dipasang **berdampingan** dengan `RYDNEX` motor (`id.moto.nav`), menggunakan katalog peta regional `.rydnex.pack` yang sama (`maps-latest`, diunduh terpisah ke penyimpanan aplikasinya masing-masing), memakai routing Valhalla `"auto"` dengan preset **`[Via Tol | Non-Tol | Santai]`**, menyediakan chip POI **`Rest Area`** &amp; **`Bengkel Mobil`**, default pengingat oli **`10.000 km / 6 bulan`**, memisahkan backup di **`Documents/RydnexCarPersistent`**, serta kompatibel penuh dengan **`RYDNEX LINK`**.
 - Semua APK resmi ditandatangani dengan release key RYDNEX (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
 
 ---
@@ -88,8 +90,10 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 - **Pada RYDNEX Non-Root (`RYDNEX-v3.1.0-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.1.0-*.apk`):**
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.2.0-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
+- **Pencarian Ketik Saat Jalan (`Settings → Ride / Drive → Di jalan`):**
+  Gunakan toggle **Nonaktifkan pencarian saat berkendara / mengemudi** untuk memilih pencarian suara saja saat melaju (default **ON** di Motor) atau tetap izinkan pencarian ketik saat jalan (default **OFF** di `RYDNEX CAR`).
 
 ---
 

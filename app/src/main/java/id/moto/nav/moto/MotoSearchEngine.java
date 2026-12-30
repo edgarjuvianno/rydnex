@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import id.moto.nav.BuildConfig;
 import id.moto.nav.engine.search.PoiResult;
 import id.moto.nav.engine.search.SearchMerger;
 import id.moto.nav.engine.search.SpatialRTreeQuery;
@@ -15,6 +16,7 @@ import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 /// Search facade over the offline POI stack: category chips use SpatialRTreeQuery (< 10 ms) across all 10
 /// motorcycle categories, and free text uses SearchMerger (offline FTS5 + optional MotoOnlineRelay).
@@ -100,6 +102,16 @@ public final class MotoSearchEngine
           deliver(cafes.size() > LIMIT ? cafes.subList(0, LIMIT) : cafes, stamp, true);
           return;
         }
+        if ("RestArea".equals(mappedCat) && BuildConfig.MOTO_CAR)
+        {
+          deliver(restAreas(SpatialRTreeQuery.queryCategory("Fuel", lat, lon, LIMIT * 4)), stamp, true);
+          return;
+        }
+        if ("Repair".equals(mappedCat) && BuildConfig.MOTO_CAR)
+        {
+          deliver(carRepairs(SpatialRTreeQuery.queryCategory("Repair", lat, lon, LIMIT * 3)), stamp, true);
+          return;
+        }
         deliver(SpatialRTreeQuery.queryCategory(mappedCat, lat, lon, LIMIT), stamp, true);
         return;
       }
@@ -114,6 +126,10 @@ public final class MotoSearchEngine
   private static String mapCategoryChip(@NonNull String raw)
   {
     String t = raw.trim().toLowerCase(Locale.ROOT);
+    if (BuildConfig.MOTO_CAR && (t.contains("rest area") || t.contains("istirahat")))
+      return "RestArea";
+    if (BuildConfig.MOTO_CAR && (t.contains("car repair") || t.contains("bengkel mobil")))
+      return "Repair";
     if (t.contains("gas") || t.contains("fuel") || t.contains("spbu"))
       return "Fuel";
     if (t.contains("cafe") || t.contains("café") || t.contains("coffee") || t.contains("kopi"))
@@ -135,6 +151,53 @@ public final class MotoSearchEngine
     if (t.contains("pharmacy") || t.contains("apotek"))
       return "Pharmacy";
     return null;
+  }
+
+  @NonNull
+  private static String hay(@NonNull PoiResult r)
+  {
+    return (r.name + " " + r.extra).toLowerCase(Locale.ROOT);
+  }
+
+  private static final Pattern REST_AREA_PATTERN = Pattern.compile(
+      "(?:rest[ _]area|service area|travoy|tempat istirahat|\\btol\\b.*\\bkm\\s*\\d|\\bkm\\s*\\d.*\\btol\\b)");
+  private static final Pattern CAR_REPAIR_PATTERN = Pattern.compile(
+      "\\b(?:mobil|car|spooring|balancing|auto2000|bridgestone|dunlop|michelin|goodyear|radiator|derek|ban)\\b|ac mobil|ban mobil|bengkel mobil");
+  private static final Pattern BIKE_REPAIR_PATTERN = Pattern.compile(
+      "\\b(?:motor|ahass|yamaha|vespa|kawasaki|matic)\\b");
+
+  /// Rest areas are mostly tagged as fuel stations along highways: explicit rest-area names first.
+  @NonNull
+  private static List<PoiResult> restAreas(@NonNull List<PoiResult> fuel)
+  {
+    List<PoiResult> first = new ArrayList<>();
+    List<PoiResult> rest = new ArrayList<>();
+    for (PoiResult r : fuel)
+      (REST_AREA_PATTERN.matcher(hay(r)).find() ? first : rest).add(r);
+    first.addAll(rest);
+    return first.size() > LIMIT ? new ArrayList<>(first.subList(0, LIMIT)) : first;
+  }
+
+  /// Car workshops first, then general ones, motorbike-only shops last (stable order within each group).
+  @NonNull
+  private static List<PoiResult> carRepairs(@NonNull List<PoiResult> repairs)
+  {
+    List<PoiResult> car = new ArrayList<>();
+    List<PoiResult> general = new ArrayList<>();
+    List<PoiResult> bike = new ArrayList<>();
+    for (PoiResult r : repairs)
+    {
+      String h = hay(r);
+      if (CAR_REPAIR_PATTERN.matcher(h).find())
+        car.add(r);
+      else if (BIKE_REPAIR_PATTERN.matcher(h).find())
+        bike.add(r);
+      else
+        general.add(r);
+    }
+    car.addAll(general);
+    car.addAll(bike);
+    return car.size() > LIMIT ? new ArrayList<>(car.subList(0, LIMIT)) : car;
   }
 
   private void deliver(@NonNull List<PoiResult> results, long stamp, boolean isFinal)

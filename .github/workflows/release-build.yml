@@ -13,7 +13,7 @@ on:
       release_tag:
         description: "GitHub Release tag to upload to (when upload_to_release is true)"
         required: false
-        default: "v3.0.1"
+        default: "v3.2.0"
       upload_to_release:
         description: "Upload built APKs and SHA256SUMS to matching GitHub Release"
         type: boolean
@@ -143,8 +143,8 @@ jobs:
               f.write("\n".join(lines))
           PY
 
-      - name: Build all 6 dual-ABI release APKs
-        run: ./gradlew :app:assembleRootedRelease :app:assembleNorootRelease :motolink:assembleRelease --console=plain -q
+      - name: Build all 8 dual-ABI release APKs
+        run: ./gradlew :app:assembleRootedRelease :app:assembleNorootRelease :app:assembleCarRelease :motolink:assembleRelease --console=plain -q
 
       - name: Print ccache stats
         run: ccache -s
@@ -154,6 +154,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/noroot/release/*.apk \
              app/build/outputs/apk/rooted/release/*.apk \
+             app/build/outputs/apk/car/release/*.apk \
              motolink/build/outputs/apk/release/*.apk \
              dist/
 

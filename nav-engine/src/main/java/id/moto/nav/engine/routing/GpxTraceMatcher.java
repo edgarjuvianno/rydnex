@@ -106,8 +106,8 @@ public final class GpxTraceMatcher
       for (ValhallaOfflineRouter.LatLon p : shape)
         pts.put(new JSONObject().put("lat", p.lat).put("lon", p.lon));
       req.put("shape", pts);
-      req.put("costing", "motorcycle");
-      req.put("costing_options", new JSONObject("{\"motorcycle\":"
+      req.put("costing", profile.costingName());
+      req.put("costing_options", new JSONObject("{\"" + profile.costingName() + "\":"
                                                   + profile.toCostingOptionsJson() + "}"));
       req.put("shape_match", "map_snap");
       req.put("units", "kilometers");

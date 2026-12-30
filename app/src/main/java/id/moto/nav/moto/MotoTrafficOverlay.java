@@ -37,7 +37,8 @@ public final class MotoTrafficOverlay
   private static final long VIEWPORT_POLL_MS = 1_000L;
   private static final long TILE_STABLE_MS = 3_000L;
   private static final long REFRESH_INTERVAL_MS = 5 * 60_000L;
-  private static final long TRAFFIC_STALE_MS = 15 * 60_000L;
+  private static final long TRAFFIC_STALE_MS = 10 * 60_000L;
+  private static final long UNLINKED_STALE_MS = 5 * 60_000L;
   private static final long MIN_REQUEST_INTERVAL_MS = 15_000L;
   private static final long OUTSIDE_TILE_MAX_MS = 30_000L;
   private static final double MAX_VIEWPORT_SPAN_DEG = 2.0 * 360.0 / 4096.0;
@@ -65,12 +66,25 @@ public final class MotoTrafficOverlay
     {
       if (!mSampling)
         return;
+      expireIfStale(SystemClock.elapsedRealtime());
       checkViewport();
       mMainHandler.postDelayed(this, VIEWPORT_POLL_MS);
     }
   };
 
   @Nullable private ClosureListener mClosureListener;
+  // While sampling is off nothing ticks, so this keeps ageing out the drawn flow.
+  private final Runnable mOffTick = new Runnable() {
+    @Override
+    public void run()
+    {
+      if (mSampling)
+        return;
+      expireIfStale(SystemClock.elapsedRealtime());
+      if (!mStaleCleared)
+        mMainHandler.postDelayed(this, 30_000L);
+    }
+  };
   private boolean mSampling;
   private volatile boolean mFetchInFlight;
   private volatile long mFetchedTile = NO_TILE;
@@ -97,6 +111,12 @@ public final class MotoTrafficOverlay
 
   public void setMapScene(@Nullable MapSceneController mapScene)
   {
+    if (mMapScene != mapScene)
+    {
+      // A new scene starts empty: whatever was cached for the old one is gone.
+      mFetchedTile = NO_TILE;
+      mLastSuccessMs = 0;
+    }
     mMapScene = mapScene;
   }
 
@@ -119,21 +139,22 @@ public final class MotoTrafficOverlay
     {
       if (mParseExecutor.isShutdown() || mParseExecutor.isTerminated())
         mParseExecutor = Executors.newSingleThreadExecutor();
-      mFetchedTile = NO_TILE;
       mPendingTile = NO_TILE;
       mOutsideTileSinceMs = 0;
       mZoomCleared = false;
       mScreenCleared = false;
-      mLastSuccessMs = 0;
-      mStaleCleared = false;
       mLastRequestMs = 0;
       mNextRetryMs = 0;
+      mMainHandler.removeCallbacks(mOffTick);
       mMainHandler.post(mTick);
     }
     else
     {
-      mMainHandler.removeCallbacksAndMessages(null);
-      clear();
+      // Keep cached segments and mLastSuccessMs: a brief onStop/onStart must not wipe fresh data,
+      // and expireIfStale() ages out whatever stays drawn (also when sampling resumes).
+      mMainHandler.removeCallbacks(mTick);
+      mMainHandler.removeCallbacks(mOffTick);
+      mMainHandler.postDelayed(mOffTick, 30_000L);
     }
   }
 
@@ -150,7 +171,24 @@ public final class MotoTrafficOverlay
   public void detach()
   {
     setSampling(false);
-    mMainHandler.removeCallbacksAndMessages(null);
+  }
+
+  /// Drops the drawn flow when it is too old: at once if the phone link is switched off, after 5 min once the
+  /// link is gone, or after 10 min without a fresh TomTom answer.
+  private void expireIfStale(long now)
+  {
+    if (mStaleCleared)
+      return;
+    boolean linkOff = !MotoSetup.isOn(mContext, MotoSetup.Feature.PHONE_LINK);
+    long limit = MotoLinkServer.get(mContext).isLinked() ? TRAFFIC_STALE_MS : UNLINKED_STALE_MS;
+    boolean old = mLastSuccessMs > 0 && now - mLastSuccessMs > limit;
+    if (!linkOff && !old)
+      return;
+    mStaleCleared = true;
+    mLastSuccessMs = 0;
+    mFetchedTile = NO_TILE;
+    Log.i(TAG, "Traffic data expired (linkOff=" + linkOff + "), clearing overlay");
+    clear();
   }
 
   private void checkViewport()
@@ -198,12 +236,6 @@ public final class MotoTrafficOverlay
     mZoomCleared = false;
 
     long now = SystemClock.elapsedRealtime();
-    if (!mStaleCleared && mLastSuccessMs > 0 && now - mLastSuccessMs > TRAFFIC_STALE_MS)
-    {
-      mStaleCleared = true;
-      Log.i(TAG, "Traffic data stale, clearing overlay");
-      clear();
-    }
     if (now < mNextRetryMs || now - mLastRequestMs < MIN_REQUEST_INTERVAL_MS)
       return;
 
@@ -536,16 +568,21 @@ public final class MotoTrafficOverlay
 
   public void clear()
   {
-    mMainHandler.post(() -> {
+    Runnable r = () -> {
       MapSceneController scene = mMapScene;
       if (scene != null)
         scene.getTrafficRenderer().clearTraffic();
-    });
+    };
+    if (Looper.myLooper() == Looper.getMainLooper())
+      r.run();
+    else
+      mMainHandler.post(r);
   }
 
   public void shutdown()
   {
     detach();
+    mMainHandler.removeCallbacksAndMessages(null);
     clear();
     mParseExecutor.shutdownNow();
   }

@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.1.0` & RYDNEX LINK `v2.1.0`)
+# RYDNEX User Guide (`v3.2.0` & RYDNEX LINK `v2.1.0`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -12,11 +12,13 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** head unit or spare phone |
-| **`rooted-RYDNEX-v3.1.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) head unit with ignition automation |
+| **`RYDNEX-v3.2.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
+| **`rooted-RYDNEX-v3.2.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
+| **`RYDNEX-CAR-v3.2.0-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
 | **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
+- **`RYDNEX CAR` (`id.moto.nav.car`):** Can be installed **side-by-side** with motorcycle `RYDNEX` (`id.moto.nav`), uses the same `.rydnex.pack` regional map catalog (`maps-latest`, downloaded separately into its own app storage), uses Valhalla `"auto"` routing with **`[Via Toll | No Toll | Scenic]`** presets, adds **`Rest Area`** &amp; **`Car Repair`** POI chips, defaults oil reminders to **`10,000 km / 6 months`**, isolates backups in **`Documents/RydnexCarPersistent`**, and works seamlessly with **`RYDNEX LINK`**.
 - All official APKs are signed with the RYDNEX release key (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
 
 ---
@@ -88,8 +90,10 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 - **On Non-Rooted RYDNEX (`RYDNEX-v3.1.0-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.1.0-*.apk`):**
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.2.0-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
+- **Typing Search While Moving (`Settings → Ride / Drive → On the road`):**
+  Use **Disable search while riding / driving** to switch between voice-only search while moving (default **ON** on Motorcycle) and allowing full keyboard search while moving (default **OFF** on `RYDNEX CAR`).
 
 ---
 

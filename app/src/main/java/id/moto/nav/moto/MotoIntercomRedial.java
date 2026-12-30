@@ -35,11 +35,15 @@ public final class MotoIntercomRedial
 
   public static void setTrigger(@Nullable Runnable trigger)
   {
+    if (id.moto.nav.BuildConfig.MOTO_CAR)
+      return;
     sTrigger = trigger;
   }
 
   public static boolean consumePendingVoice()
   {
+    if (id.moto.nav.BuildConfig.MOTO_CAR)
+      return false;
     boolean pending = sPendingVoice;
     sPendingVoice = false;
     return pending;
@@ -76,7 +80,8 @@ public final class MotoIntercomRedial
 
   public static boolean isEnabled(@NonNull Context c)
   {
-    return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+    return !id.moto.nav.BuildConfig.MOTO_CAR
+        && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
         && MotoSetup.wanted(c, MotoSetup.Feature.INTERCOM) && MotoVoice.available(c);
   }
 
@@ -88,6 +93,8 @@ public final class MotoIntercomRedial
 
   public static void install(@NonNull Context context)
   {
+    if (id.moto.nav.BuildConfig.MOTO_CAR)
+      return;
     Context app = context.getApplicationContext();
     if (!hasPermissions(app))
       return;

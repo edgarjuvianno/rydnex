@@ -98,7 +98,7 @@ final class MotoWeather
     c.setConnectTimeout(TIMEOUT_MS);
     c.setReadTimeout(TIMEOUT_MS);
     // OpenStreetMap's Nominatim policy asks for an identifying user agent.
-    c.setRequestProperty("User-Agent", "RYDNEX/" + BuildConfig.MOTO_VERSION + " (Android)");
+    c.setRequestProperty("User-Agent", (BuildConfig.MOTO_CAR ? "RYDNEX-CAR/" : "RYDNEX/") + BuildConfig.MOTO_VERSION + " (Android)");
     try
     {
       if (c.getResponseCode() != HttpURLConnection.HTTP_OK)

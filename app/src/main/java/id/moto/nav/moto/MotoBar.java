@@ -1123,10 +1123,21 @@ public final class MotoBar extends LinearLayout
     return Math.hypot(dx, dy);
   }
 
+  private boolean searchLockedWhileRiding()
+  {
+    return mRiding && MotoSettingsActivity.isSearchDisabledWhileRiding(getContext());
+  }
+
+  public static void refreshSearchLock()
+  {
+    if (sBar != null)
+      sBar.mHandler.post(sBar::updatePending);
+  }
+
   private void applyRiding()
   {
     sRiding = mRiding;
-    if (mRiding && mPanels != null && mPanels.mode() == MotoPanels.Mode.SAVED)
+    if (searchLockedWhileRiding() && mPanels != null && mPanels.mode() == MotoPanels.Mode.SAVED)
       mPanels.close();
     updateFocus();
     updatePending();
@@ -1727,7 +1738,7 @@ public final class MotoBar extends LinearLayout
     searchTap.setOnClickListener(v -> {
       if (mActivity.getMotoPendingEnd() != null)
         mActivity.cancelMotoPending();
-      else if (mRiding)
+      else if (searchLockedWhileRiding())
         runUnlocked(this::startVoice);
       else
         mActivity.showSearch("");
@@ -3226,7 +3237,7 @@ public final class MotoBar extends LinearLayout
   private void updatePending()
   {
     MotoMapObject end = mActivity.getMotoPendingEnd();
-    if (end == null && mRiding)
+    if (end == null && searchLockedWhileRiding())
     {
       mSearchHint.setText(MotoI18n.t("Riding · tap to say a destination"));
       mSearchHint.setTextColor(mColors.text);
@@ -3367,7 +3378,7 @@ public final class MotoBar extends LinearLayout
     int left = MotoSetup.missingRequired(mActivity);
     if (left <= 0)
       return;
-    showBanner("RYDNEX", MotoI18n.t("Finish setting up"),
+    showBanner(id.moto.nav.BuildConfig.MOTO_CAR ? "RYDNEX CAR" : "RYDNEX", MotoI18n.t("Finish setting up"),
                left + (left == 1 ? MotoI18n.t(" step") : MotoI18n.t(" steps")) + MotoI18n.t(" left in Settings"), false,
                10_000L, MotoI18n.t("Open"),
                () -> mActivity.startActivity(new Intent(mActivity, MotoSettingsActivity.class)));

@@ -1,4 +1,4 @@
-<h1 align="center">RYDNEX Standalone (v3.1.0) &amp; RYDNEX LINK (v2.1.0)</h1>
+<h1 align="center">RYDNEX Standalone (v3.2.0) &amp; RYDNEX LINK (v2.1.0)</h1>
 
 <p align="center">An offline-first motorcycle cockpit launcher and navigation system for Android, powered by a 100% FOSS standalone engine.</p>
 
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/edgarjuvianno/rydnex/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87_DOWNLOAD_LATEST_APK-RYDNEX_v3.1.0_%7C_LINK_v2.1.0-E53935?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" /></a>
+  <a href="https://github.com/edgarjuvianno/rydnex/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87_DOWNLOAD_LATEST_APK-RYDNEX_v3.2.0_%7C_LINK_v2.1.0-E53935?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" /></a>
 </p>
 <p align="center">
   <a href="#download--apk-selection"><b>⬇️ Direct APK Download Links</b></a> &nbsp;·&nbsp;
@@ -22,7 +22,7 @@
 
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
 
-Version **3.1.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE.
+Version **3.2.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE. Includes **`RYDNEX CAR`** (`id.moto.nav.car`) for car head units and dashboard phones using the same `.rydnex.pack` regional map catalog (`maps-latest`, downloaded separately into its own app storage when installed side-by-side), `[Via Toll | No Toll | Scenic]` car routing, `Rest Area` &amp; `Car Repair` search chips, `10,000 km` car maintenance presets, and isolated `Documents/RydnexCarPersistent` backups.
 
 <p align="center">
   <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Light)" />
@@ -137,21 +137,23 @@ Version **3.1.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 
 | Build / App | Tested Device |
 | :--- | :--- |
-| **RYDNEX Rooted (`v3.1.0`)** | Asus Zenfone Max Pro M1 (LineageOS) |
-| **RYDNEX Non-Rooted (`v3.1.0`)** | Samsung Galaxy S23 FE |
+| **RYDNEX Rooted (`v3.2.0`)** | Asus Zenfone Max Pro M1 (LineageOS) |
+| **RYDNEX Non-Rooted (`v3.2.0`)** | Samsung Galaxy S23 FE |
+| **RYDNEX CAR (`v3.2.0`)** | Android Car Head Units &amp; Dashboard Phones |
 | **RYDNEX LINK (`v2.1.0`)** | Samsung Galaxy S23 FE |
 
 ---
 
 ## Download & APK Selection
 
-Tap a direct `.apk` link below to download immediately from the **`v3.1.0`** release, or open **[Releases](https://github.com/edgarjuvianno/rydnex/releases/latest)**:
+Tap a direct `.apk` link below to download immediately from the **`v3.2.0`** release, or open **[Releases](https://github.com/edgarjuvianno/rydnex/releases/latest)**:
 
 | Variant / Target Device | 64-bit (`arm64-v8a`, Recommended) | 32-bit (`armeabi-v7a`) |
 | :--- | :--- | :--- |
-| **Head Unit — No Root**<br />Standard Android phone / head unit (`Android 7.1+`) | [⬇️ RYDNEX-v3.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-v3.1.0-arm64-v8a.apk) | [⬇️ RYDNEX-v3.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-v3.1.0-armeabi-v7a.apk) |
-| **Head Unit — Rooted**<br />Magisk, automatic ignition wake/sleep (`Android 7.1+`) | [⬇️ rooted-RYDNEX-v3.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/rooted-RYDNEX-v3.1.0-arm64-v8a.apk) | [⬇️ rooted-RYDNEX-v3.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/rooted-RYDNEX-v3.1.0-armeabi-v7a.apk) |
-| **Main Phone Companion — `RYDNEX LINK`**<br />Your everyday phone in pocket (`Android 8.0+`) | [⬇️ RYDNEX-LINK-v2.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-LINK-v2.1.0-arm64-v8a.apk) | [⬇️ RYDNEX-LINK-v2.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.1.0/RYDNEX-LINK-v2.1.0-armeabi-v7a.apk) |
+| **Head Unit — No Root**<br />Standard Android phone / head unit (`Android 7.1+`) | [⬇️ RYDNEX-v3.2.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/RYDNEX-v3.2.0-arm64-v8a.apk) | [⬇️ RYDNEX-v3.2.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/RYDNEX-v3.2.0-armeabi-v7a.apk) |
+| **Head Unit — Rooted**<br />Magisk, automatic ignition wake/sleep (`Android 7.1+`) | [⬇️ rooted-RYDNEX-v3.2.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/rooted-RYDNEX-v3.2.0-arm64-v8a.apk) | [⬇️ rooted-RYDNEX-v3.2.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/rooted-RYDNEX-v3.2.0-armeabi-v7a.apk) |
+| **Car Head Unit — `RYDNEX CAR`** (`id.moto.nav.car`)<br />Android car head units &amp; dashboard phones, Valhalla `"auto"` toll/arterial routing (`Android 7.1+`) | [⬇️ RYDNEX-CAR-v3.2.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/RYDNEX-CAR-v3.2.0-arm64-v8a.apk) | [⬇️ RYDNEX-CAR-v3.2.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/RYDNEX-CAR-v3.2.0-armeabi-v7a.apk) |
+| **Main Phone Companion — `RYDNEX LINK`**<br />Your everyday phone in pocket (`Android 8.0+`) | [⬇️ RYDNEX-LINK-v2.1.0-arm64-v8a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/RYDNEX-LINK-v2.1.0-arm64-v8a.apk) | [⬇️ RYDNEX-LINK-v2.1.0-armeabi-v7a.apk](https://github.com/edgarjuvianno/rydnex/releases/download/v3.2.0/RYDNEX-LINK-v2.1.0-armeabi-v7a.apk) |
 
 > *Not sure whether your phone is 64-bit or 32-bit? Nearly all phones from 2018 onwards use **`arm64-v8a`**. You can also browse all versions and checksums on the **[GitHub Releases page](https://github.com/edgarjuvianno/rydnex/releases/latest)**.*
 
@@ -243,7 +245,7 @@ rydnex/
 
 ---
 
-## Building from Source (`v3.1.0`)
+## Building from Source (`v3.2.0`)
 
 ### Prerequisites
 - JDK 17, Android SDK (`compileSdk 36`, `minSdk 25`, `targetSdk 36`), NDK `29.0.14206865`, CMake `3.22.1`
@@ -256,19 +258,22 @@ bash tools/valhalla-android/build_deps.sh
 ```
 This clones Valhalla `3.9.3` (with its 11 runtime submodules) into `nav-engine/src/main/cpp/valhalla-src` and prepares Boost `1.86.0` flattened headers, host `protoc 25.4`, and Android `libprotobuf` (`arm64-v8a` & `armeabi-v7a`, API 24+, `-D_FILE_OFFSET_BITS=64`) under `tools/valhalla-android/deps/`.
 
-### Step 2: Build All 6 Dual-ABI Release Split APKs
+### Step 2: Build All 8 Dual-ABI Release Split APKs
 `splits.abi` is enabled with `universalApk false` for both `:app` and `:motolink`:
 ```bash
-./gradlew :app:assembleRootedRelease :app:assembleNorootRelease :motolink:assembleRelease --console=plain -q
+./gradlew :app:assembleRootedRelease :app:assembleNorootRelease :app:assembleCarRelease :motolink:assembleRelease --console=plain -q
 ```
 
 **Output APKs:**
 - **Head Unit (Rooted):**
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.1.0-arm64-v8a.apk`
-  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.1.0-armeabi-v7a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.2.0-arm64-v8a.apk`
+  - `app/build/outputs/apk/rooted/release/rooted-RYDNEX-v3.2.0-armeabi-v7a.apk`
 - **Head Unit (No-Root):**
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.1.0-arm64-v8a.apk`
-  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.1.0-armeabi-v7a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.2.0-arm64-v8a.apk`
+  - `app/build/outputs/apk/noroot/release/RYDNEX-v3.2.0-armeabi-v7a.apk`
+- **Car Head Unit (`RYDNEX CAR`):**
+  - `app/build/outputs/apk/car/release/RYDNEX-CAR-v3.2.0-arm64-v8a.apk`
+  - `app/build/outputs/apk/car/release/RYDNEX-CAR-v3.2.0-armeabi-v7a.apk`
 - **Phone Companion:**
   - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.1.0-arm64-v8a.apk`
   - `motolink/build/outputs/apk/release/RYDNEX-LINK-v2.1.0-armeabi-v7a.apk`

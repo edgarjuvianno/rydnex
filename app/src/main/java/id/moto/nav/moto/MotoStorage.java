@@ -164,12 +164,12 @@ public final class MotoStorage
     s.cache = dirSize(context.getCacheDir());
 
     Map<String, Long> entries = new LinkedHashMap<>();
+    s.backupVisible = true;
     for (File root : MotoPersistentData.backupRoots(context))
     {
       File[] children = root.listFiles();
       if (children == null)
         continue;
-      s.backupVisible = true;
       for (File child : children)
         entries.merge(child.getName(), dirSize(child), Long::sum);
     }

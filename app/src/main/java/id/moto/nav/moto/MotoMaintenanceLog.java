@@ -146,9 +146,9 @@ public final class MotoMaintenanceLog
   private static final String KEY_DUE_DAYS = "due_days";
   private static final String KEY_L100 = "fuel_l100";
 
-  public static final int DEFAULT_INTERVAL_KM = 2500;
-  public static final int DEFAULT_INTERVAL_MONTHS = 3;
-  public static final int DEFAULT_DUE_KM = 500;
+  public static final int DEFAULT_INTERVAL_KM = id.moto.nav.BuildConfig.MOTO_CAR ? 10_000 : 2500;
+  public static final int DEFAULT_INTERVAL_MONTHS = id.moto.nav.BuildConfig.MOTO_CAR ? 6 : 3;
+  public static final int DEFAULT_DUE_KM = id.moto.nav.BuildConfig.MOTO_CAR ? 1000 : 500;
   public static final int DEFAULT_DUE_DAYS = 30;
 
   private static final double DAYS_PER_MONTH = 30.4375;
@@ -218,7 +218,8 @@ public final class MotoMaintenanceLog
 
   public static int intervalKm(@NonNull Context context)
   {
-    return clamp(prefs(context).getInt(KEY_INTERVAL_KM, DEFAULT_INTERVAL_KM), 100, 20_000);
+    return clamp(prefs(context).getInt(KEY_INTERVAL_KM, DEFAULT_INTERVAL_KM), 100,
+                 id.moto.nav.BuildConfig.MOTO_CAR ? 30_000 : 20_000);
   }
 
   public static int intervalMonths(@NonNull Context context)

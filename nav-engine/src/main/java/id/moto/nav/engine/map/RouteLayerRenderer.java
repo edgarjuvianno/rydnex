@@ -443,8 +443,47 @@ public final class RouteLayerRenderer
         int midIdx = Math.max(0, Math.min(shape.size() - 1, (int) Math.round(shape.size() * frac)));
         ValhallaOfflineRouter.LatLon mid = shape.get(midIdx);
         String imageId = "route-callout-" + (mNight ? "n-" : "d-") + i + "-" + (mImageSerial++ % 4);
-        style.addImage(imageId, pill(deltaLabel(mRoutes.get(i), active), mNight));
+        style.addImage(imageId, pill(deltaLabel(mRoutes.get(i), active), mNight,
+                                     mRoutes.get(i).hasToll ? tollTag() : null));
         Feature c = Feature.fromGeometry(Point.fromLngLat(mid.lon, mid.lat));
+        c.addStringProperty("icon", imageId);
+        c.addNumberProperty("index", i);
+        pills.add(c);
+      }
+      else if (!mNavigating && i == mActive && active != null && active.hasToll)
+      {
+        // The selected toll track is labeled right on the map: [TOL] <road> (or duration when the road is unknown).
+        ValhallaOfflineRouter.LatLon anchor = shape.get(shape.size() / 2);
+        if (!Double.isNaN(active.tollMidLat) && !Double.isNaN(active.tollMidLon) && shape.size() >= 4)
+        {
+          int bestIdx = -1;
+          double bestD2 = Double.MAX_VALUE;
+          for (int k = 0; k < shape.size(); k++)
+          {
+            ValhallaOfflineRouter.LatLon p = shape.get(k);
+            double dLat = p.lat - active.tollMidLat;
+            double dLon = p.lon - active.tollMidLon;
+            double d2 = dLat * dLat + dLon * dLon;
+            if (d2 < bestD2)
+            {
+              bestD2 = d2;
+              bestIdx = k;
+            }
+          }
+          int lo = (int) Math.round(shape.size() * 0.25);
+          int hi = (int) Math.round(shape.size() * 0.70);
+          if (bestIdx >= Math.round(shape.size() * 0.20) && bestIdx <= Math.round(shape.size() * 0.75))
+            anchor = shape.get(Math.max(lo, Math.min(hi, bestIdx)));
+        }
+        double lat = anchor.lat;
+        double lon = anchor.lon;
+        String label = active.viaSummary.isEmpty()
+            ? Math.max(1, Math.round(active.timeSec / 60.0)) + " min"
+            : (active.viaSummary.length() > 22 ? active.viaSummary.substring(0, 21).trim() + "\u2026"
+                                               : active.viaSummary);
+        String imageId = "route-callout-" + (mNight ? "n-" : "d-") + "toll-" + (mImageSerial++ % 4);
+        style.addImage(imageId, pill(label, mNight, tollTag()));
+        Feature c = Feature.fromGeometry(Point.fromLngLat(lon, lat));
         c.addStringProperty("icon", imageId);
         c.addNumberProperty("index", i);
         pills.add(c);
@@ -463,17 +502,42 @@ public final class RouteLayerRenderer
     return String.format(Locale.US, "%s · %+.1f km", t, dKm);
   }
 
-  /// Google Maps style alternate route callout pill (Day: white #FFFFFF + #DADCE0 border + #1A73E8 bold text;
-  /// Night: #303134 + #5F6368 border + #8AB4F8 bold text).
+  /// "TOL" for Indonesian devices, "TOLL" otherwise.
+  @NonNull
+  static String tollTag()
+  {
+    String lang = Locale.getDefault().getLanguage();
+    return "in".equals(lang) || "id".equals(lang) ? "TOL" : "TOLL";
+  }
+
   @NonNull
   private static Bitmap pill(@NonNull String text, boolean night)
+  {
+    return pill(text, night, null);
+  }
+
+  /// Google Maps style alternate route callout pill (Day: white #FFFFFF + #DADCE0 border + #1A73E8 bold text;
+  /// Night: #303134 + #5F6368 border + #8AB4F8 bold text), with an optional amber badge on its left.
+  @NonNull
+  private static Bitmap pill(@NonNull String text, boolean night, @Nullable String badge)
   {
     Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
     tp.setTextSize(28f);
     tp.setTypeface(Typeface.DEFAULT_BOLD);
     tp.setColor(night ? 0xFF8AB4F8 : 0xFF1A73E8);
     float padX = 20f;
-    int w = (int) Math.ceil(tp.measureText(text) + padX * 2) + 8;
+    Paint bp = null;
+    float badgeW = 0f;
+    float badgeGap = 10f;
+    if (badge != null)
+    {
+      bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+      bp.setTextSize(22f);
+      bp.setTypeface(Typeface.DEFAULT_BOLD);
+      bp.setColor(0xFF111827);
+      badgeW = bp.measureText(badge) + 18f;
+    }
+    int w = (int) Math.ceil(tp.measureText(text) + padX * 2 + (badge != null ? badgeW + badgeGap - 8f : 0f)) + 8;
     int h = 58;
     Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
     Canvas c = new Canvas(bmp);
@@ -494,8 +558,20 @@ public final class RouteLayerRenderer
     stroke.setColor(night ? 0xFF5F6368 : 0xFFDADCE0);
     c.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, stroke);
 
+    float textX = 4f + padX;
+    if (badge != null && bp != null)
+    {
+      RectF tag = new RectF(rect.left + 8f, rect.top + 7f, rect.left + 8f + badgeW, rect.bottom - 7f);
+      Paint tagBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+      tagBg.setColor(0xFFF59E0B);
+      c.drawRoundRect(tag, tag.height() / 2f, tag.height() / 2f, tagBg);
+      Paint.FontMetrics bfm = bp.getFontMetrics();
+      c.drawText(badge, tag.left + 9f, tag.centerY() - (bfm.ascent + bfm.descent) / 2f, bp);
+      textX = tag.right + badgeGap;
+    }
+
     Paint.FontMetrics fm = tp.getFontMetrics();
-    c.drawText(text, 4f + padX, rect.centerY() - (fm.ascent + fm.descent) / 2f, tp);
+    c.drawText(text, textX, rect.centerY() - (fm.ascent + fm.descent) / 2f, tp);
     return bmp;
   }
 

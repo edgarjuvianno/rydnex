@@ -116,7 +116,7 @@ public final class MotoTripService extends Service
       nm.createNotificationChannel(new NotificationChannel(CHANNEL, MotoI18n.t("Trip recording"), NotificationManager.IMPORTANCE_MIN));
     Notification n = new NotificationCompat.Builder(this, CHANNEL)
                          .setSmallIcon(R.drawable.ic_moto_bolt)
-                         .setContentTitle("RYDNEX")
+                         .setContentTitle(id.moto.nav.BuildConfig.MOTO_CAR ? "RYDNEX CAR" : "RYDNEX")
                          .setContentText(MotoI18n.t("Recording trip"))
                          .setOngoing(true)
                          .setPriority(NotificationCompat.PRIORITY_MIN)

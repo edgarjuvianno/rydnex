@@ -6,7 +6,7 @@ apply from: "${rootProject.rootDir}/groovy/application-signing.gradle"
 import com.android.build.api.variant.FilterConfiguration
 
 // Moto release version (MOTO_VERSION and the RYDNEX APK file names below).
-def motoVersion = project.findProperty('motoVersion') ?: '3.1.0'
+def motoVersion = project.findProperty('motoVersion') ?: '3.2.0'
 
 android {
   namespace = 'id.moto.nav'
@@ -27,6 +27,7 @@ android {
     buildConfigField 'String', 'SUPPORT_MAIL', '"edgarjuvianno2@gmail.com"'
     buildConfigField 'String', 'MOTO_VERSION', "\"${motoVersion}\""
     buildConfigField 'boolean', 'MOTO_ROOTED', 'true'
+    buildConfigField 'boolean', 'MOTO_CAR', 'false'
     buildConfigField 'String', 'MOTO_MAPS_LATEST', "\"${project.findProperty('motoMapsLatest') ?: 'https://github.com/edgarjuvianno/rydnex/releases/download/maps-latest/latest.json'}\""
     buildConfigField 'String', 'MOTO_UPDATE_API', "\"${project.findProperty('motoUpdateApi') ?: 'https://api.github.com/repos/edgarjuvianno/rydnex/releases/latest'}\""
     buildConfigField 'String', 'REVIEW_URL', '""'
@@ -53,6 +54,19 @@ android {
       dimension 'default'
       buildConfigField 'boolean', 'MOTO_ROOTED', 'false'
     }
+
+    car {
+      dimension 'default'
+      applicationId 'id.moto.nav.car'
+      buildConfigField 'boolean', 'MOTO_ROOTED', 'false'
+      buildConfigField 'boolean', 'MOTO_CAR', 'true'
+    }
+  }
+
+  sourceSets {
+    car {
+      java.srcDirs = ['src/noroot/java']
+    }
   }
 }
 
@@ -61,7 +75,8 @@ android {
 androidComponents {
   onVariants(selector().all()) { variant ->
     def prefix = variant.flavorName == 'rooted' ? 'rooted-RYDNEX' :
-        variant.flavorName == 'noroot' ? 'RYDNEX' : null
+        variant.flavorName == 'noroot' ? 'RYDNEX' :
+        variant.flavorName == 'car' ? 'RYDNEX-CAR' : null
     if (prefix == null)
       return
     def typeSuffix = variant.buildType == 'debug' ? '-debug' : ''

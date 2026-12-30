@@ -66,14 +66,22 @@ final class MotoPanels implements MotoSearchListener
     void savePlace(@NonNull String title, double lat, double lon);
   }
 
-  private static final String[][] CATEGORIES = {
-      {"Fuel", "Fuel "},         {"Food", "Food "},         {"Café", "Cafe "},
-      {"Parking", "Parking "},   {"ATM", "ATM "},           {"Repair", "Repair "},
-      {"Mosque", "Mosque "},     {"Toilet", "Toilet "},     {"Hospital", "Hospital "},
-      {"Pharmacy", "Pharmacy "}};
+  private static final String[][] CATEGORIES = id.moto.nav.BuildConfig.MOTO_CAR
+      ? new String[][] {
+            {"Rest Area", "Rest area "}, {"Fuel", "Fuel "},       {"Car Repair", "Car repair "},
+            {"Parking", "Parking "},     {"Food", "Food "},       {"Café", "Cafe "},
+            {"ATM", "ATM "},             {"Mosque", "Mosque "},   {"Toilet", "Toilet "},
+            {"Hospital", "Hospital "}}
+      : new String[][] {
+            {"Fuel", "Fuel "},         {"Food", "Food "},         {"Café", "Cafe "},
+            {"Parking", "Parking "},   {"ATM", "ATM "},           {"Repair", "Repair "},
+            {"Mosque", "Mosque "},     {"Toilet", "Toilet "},     {"Hospital", "Hospital "},
+            {"Pharmacy", "Pharmacy "}};
   // Adding a stop on the way: just the usual reasons to pull over.
-  private static final String[][] STOP_CATEGORIES = {
-      {"Fuel", "Gas station "}, {"Food", "Restaurant "}, {"Café", "Cafe "}};
+  private static final String[][] STOP_CATEGORIES = id.moto.nav.BuildConfig.MOTO_CAR
+      ? new String[][] {{"Fuel", "Gas station "}, {"Rest Area", "Rest area "}, {"Food", "Restaurant "},
+                        {"Parking", "Parking "}}
+      : new String[][] {{"Fuel", "Gas station "}, {"Food", "Restaurant "}, {"Café", "Cafe "}};
   private static final int MAX_RESULTS = 40;
   private static final int TITLE_SP = 20;
   private static final int BODY_SP = 16;
@@ -3172,6 +3180,10 @@ final class MotoPanels implements MotoSearchListener
       small = MotoI18n.t("Arrive ")
             + new SimpleDateFormat("HH:mm", Locale.getDefault())
                   .format(new Date(System.currentTimeMillis() + info.totalTimeInSeconds * 1000L));
+      List<RouteOption> opts = rc.getRouteOptions();
+      int ai = rc.getActiveRouteIndex();
+      if (opts != null && ai >= 0 && ai < opts.size() && opts.get(ai).hasToll)
+        small += " · " + MotoI18n.t("Toll road");
     }
     else if (rc.isBuilding())
     {
@@ -3292,7 +3304,9 @@ final class MotoPanels implements MotoSearchListener
         askPlanName();
     });
     buttons.addView(save, new LinearLayout.LayoutParams(0, dp(BUTTON_DP), 1f));
-    TextView start = button(mResumeNav ? MotoI18n.t("Continue") : MotoI18n.t("Start"), true);
+    TextView start = button(mResumeNav ? MotoI18n.t("Continue")
+                                       : id.moto.nav.BuildConfig.MOTO_CAR ? MotoI18n.t("Start driving")
+                                                                          : MotoI18n.t("Start"), true);
     start.setEnabled(ready);
     start.setAlpha(ready ? 1f : 0.4f);
     start.setOnClickListener(v -> {
@@ -3322,9 +3336,14 @@ final class MotoPanels implements MotoSearchListener
     row.setLayoutParams(rlp);
 
     MotoCostingProfile active = rc.getProfile();
-    MotoCostingProfile[] profiles = {
-        MotoCostingProfile.FASTEST, MotoCostingProfile.TOURING, MotoCostingProfile.ADVENTURE};
-    String[] labels = {MotoI18n.t("Fast"), MotoI18n.t("Touring"), MotoI18n.t("ADV")};
+    MotoCostingProfile[] profiles = id.moto.nav.BuildConfig.MOTO_CAR
+        ? new MotoCostingProfile[] {MotoCostingProfile.CAR_TOLL, MotoCostingProfile.CAR_NO_TOLL,
+                                    MotoCostingProfile.CAR_SCENIC}
+        : new MotoCostingProfile[] {MotoCostingProfile.FASTEST, MotoCostingProfile.TOURING,
+                                    MotoCostingProfile.ADVENTURE};
+    String[] labels = id.moto.nav.BuildConfig.MOTO_CAR
+        ? new String[] {MotoI18n.t("Via Toll"), MotoI18n.t("No Toll"), MotoI18n.t("Scenic")}
+        : new String[] {MotoI18n.t("Fast"), MotoI18n.t("Touring"), MotoI18n.t("ADV")};
     for (int i = 0; i < profiles.length; i++)
     {
       final MotoCostingProfile p = profiles[i];
@@ -3404,14 +3423,52 @@ final class MotoPanels implements MotoSearchListener
         summary = "Alt " + i + " · " + delta + " · " + dist;
       }
 
-      TextView label = text(SMALL_SP + 1, selected, c.text);
+      LinearLayout textCol = new LinearLayout(mActivity);
+      textCol.setOrientation(LinearLayout.VERTICAL);
+      textCol.setGravity(Gravity.CENTER_VERTICAL);
+      LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+      colLp.leftMargin = dp(10);
+
+      TextView label = text(SMALL_SP + 1, true, c.text);
       label.setText(summary);
       label.setSingleLine(true);
       label.setMaxLines(1);
       label.setEllipsize(TextUtils.TruncateAt.END);
-      LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-      tlp.leftMargin = dp(10);
-      card.addView(label, tlp);
+      textCol.addView(label,
+                      new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+      if (!opt.viaSummary.isEmpty())
+      {
+        TextView via = text(SMALL_SP, true, selected ? c.text : c.textDim);
+        via.setText(MotoI18n.t("via ") + opt.viaSummary);
+        via.setSingleLine(true);
+        via.setMaxLines(1);
+        via.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams viaLp =
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        viaLp.topMargin = dp(1);
+        textCol.addView(via, viaLp);
+      }
+      card.addView(textCol, colLp);
+
+      if (opt.hasToll)
+      {
+        TextView badge = text(SMALL_SP - 1, true, 0xFF111827);
+        badge.setText(MotoI18n.t("TOLL"));
+        badge.setSingleLine(true);
+        badge.setMaxLines(1);
+        badge.setEllipsize(TextUtils.TruncateAt.END);
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding(dp(8), dp(3), dp(8), dp(3));
+        android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
+        badgeBg.setCornerRadius(dp(10));
+        badgeBg.setColor(0xFFF59E0B);
+        badge.setBackground(badgeBg);
+        LinearLayout.LayoutParams blp2 =
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp2.leftMargin = dp(8);
+        card.addView(badge, blp2);
+      }
 
       card.setOnClickListener(v -> rc.setActiveRouteIndex(idx));
       LinearLayout.LayoutParams clp =

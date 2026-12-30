@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0 / 2026-12-30]
+### Added
+- **`RYDNEX CAR` Edition (`car` Product Flavor, `id.moto.nav.car`):** Added dedicated car head-unit & dashboard-phone flavor installable side-by-side with `RYDNEX` (`id.moto.nav`), complete with Option A car launcher icon, the same `.rydnex.pack` regional map catalog (downloaded per app when installed side-by-side), and full `RYDNEX LINK` BLE compatibility.
+- **Valhalla `"auto"` Car Routing Profiles:** Added `[Via Toll | No Toll | Scenic]` (`Via Tol` / `Non-Tol` / `Santai`) routing presets using Valhalla `"auto"` costing with toll/arterial support.
+- **Car POI Search & Maintenance Presets:** Added `Rest Area` and `Car Repair` (`Bengkel Mobil`) smart POI category ranking, `10,000 km / 6 months` car oil-change reminder defaults and maintenance presets, and isolated `Documents/RydnexCarPersistent` backups.
+- **8-APK SLSA Release Build Matrix:** Updated `.github/workflows/release-build.yml` to build, verify (`apksigner`), checksum (`SHA256SUMS`), and attest all 8 dual-ABI split APKs (`rooted`, `noroot`, `car`, and `motolink`).
+- **`Disable search while riding / driving` Toggle:** Added under **Settings → Ride / Drive → On the road** across all flavors (default **ON** on Motorcycle `rooted`/`noroot` for voice-only safety while moving, default **OFF** on `RYDNEX CAR`).
+
 ## [3.1.0 & RYDNEX LINK 2.1.0 / 2026-12-28]
 ### Added
 - **Smartwatch Turn Alerts (`WatchTurnNotifier`, Zero Watch App · 0 Trackers):** Added universal turn-by-turn smartwatch vibration alerts exclusively for `RYDNEX` offline navigation over BLE `NAV_TURN` (`Protocol.MINOR = 7`, `0x89`) for Huawei Watch/Band (Huawei Health), Wear OS (vector maneuver `largeIcon`), Amazfit (Zepp), Xiaomi/Redmi (Mi Fitness), Garmin (Garmin Connect), and COROS/Suunto/CMF.

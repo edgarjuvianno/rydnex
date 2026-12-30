@@ -4,6 +4,7 @@ import android.content.Context;
 import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import id.moto.nav.engine.map.MapSceneController;
@@ -58,6 +59,7 @@ public final class MotoIncidents
 
   @Nullable private IncidentListener mListener;
   private boolean mSampling;
+  private volatile long mLastSuccessMs;
   private boolean mFetchInFlight;
   private boolean mVisible = true;
   private long mNextIntervalMs = POLL_INTERVAL_MS;
@@ -164,7 +166,10 @@ public final class MotoIncidents
 
   private void fetchAhead()
   {
-    if (!mSampling || mFetchInFlight)
+    if (!mSampling)
+      return;
+    expireIfStale(SystemClock.elapsedRealtime());
+    if (mFetchInFlight)
       return;
     if (!NavSessionState.get().isNavigating())
       return;
@@ -206,6 +211,7 @@ public final class MotoIncidents
       else
       {
         mNextIntervalMs = POLL_INTERVAL_MS;
+        mLastSuccessMs = SystemClock.elapsedRealtime();
         double[] current = NavSessionState.get().getActiveRouteLine();
         if (mSampling && isSameRoute(current, line))
           handleIncidents(data, line, loc);
@@ -348,9 +354,28 @@ public final class MotoIncidents
 
   private void clearPins()
   {
-    MapSceneController scene = mMapScene;
-    if (scene != null)
-      scene.getTrafficRenderer().clearIncidents();
+    Runnable r = () -> {
+      MapSceneController scene = mMapScene;
+      if (scene != null)
+        scene.getTrafficRenderer().clearIncidents();
+    };
+    if (Looper.myLooper() == Looper.getMainLooper())
+      r.run();
+    else
+      mMainHandler.post(r);
+  }
+
+  /// Pins expire at once without the phone link, after 5 min once the link is gone, or 10 min without fresh data.
+  private void expireIfStale(long now)
+  {
+    boolean linkOff = !MotoSetup.isOn(mContext, MotoSetup.Feature.PHONE_LINK);
+    long limit = MotoLinkServer.get(mContext).isLinked() ? 10 * 60_000L : 5 * 60_000L;
+    boolean old = mLastSuccessMs > 0 && now - mLastSuccessMs > limit;
+    if (!linkOff && !old)
+      return;
+    mLastSuccessMs = 0;
+    clearPending();
+    clearPins();
   }
 
   private static boolean isSameRoute(@Nullable double[] a, @Nullable double[] b)

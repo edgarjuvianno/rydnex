@@ -25,7 +25,7 @@ final class MotoGpxImport
   // A trip starting further away than this is joined at its nearest point instead.
   static final double JOIN_AFTER_M = 2_000;
   // Rough motorbike average over mixed roads, for a ride time before RYDNEX builds the route.
-  static final double ESTIMATE_KMH = 40;
+  static final double ESTIMATE_KMH = id.moto.nav.BuildConfig.MOTO_CAR ? 55 : 40;
   // A join point this close to the next stop is not worth its own detour.
   private static final double JOIN_SKIP_M = 500;
 

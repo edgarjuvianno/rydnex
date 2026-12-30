@@ -47,7 +47,9 @@ public final class MotoUpdater
     }
 
     private static final Pattern HEAD_UNIT_APK = Pattern.compile(
-        BuildConfig.MOTO_ROOTED
+        BuildConfig.MOTO_CAR
+            ? "(?i)^rydnex-car-v(\\d+(?:\\.\\d+)*)(?:-(arm64-v8a|armeabi-v7a))?\\.apk$"
+        : BuildConfig.MOTO_ROOTED
             ? "(?i)^rooted-rydnex-v(\\d+(?:\\.\\d+)*)(?:-(arm64-v8a|armeabi-v7a))?\\.apk$"
             : "(?i)^rydnex-v(\\d+(?:\\.\\d+)*)(?:-(arm64-v8a|armeabi-v7a))?\\.apk$");
 
@@ -205,7 +207,7 @@ public final class MotoUpdater
     String size = release.size > 0 ? " · " + Math.max(1, release.size / (1024 * 1024)) + " MB" : "";
     androidx.core.app.NotificationCompat.Builder b = new androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
                                                          .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                                                         .setContentTitle("RYDNEX " + release.version + MotoI18n.t(" is ready"))
+                                                         .setContentTitle((BuildConfig.MOTO_CAR ? "RYDNEX CAR " : "RYDNEX ") + release.version + MotoI18n.t(" is ready"))
                                                          .setContentText(MotoI18n.t("Tap to update now") + size)
                                                          .setContentIntent(tap)
                                                          .setAutoCancel(true);

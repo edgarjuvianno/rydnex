@@ -745,12 +745,71 @@ public final class MotoI18n
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(indonesian ? "id" : "en"));
   }
 
+  /// RYDNEX CAR wording: the English source text is swapped first, then translated as usual.
+  private static final Map<String, String> CAR = new HashMap<>();
+
+  static
+  {
+    CAR.put("Ride", "Drive");
+    CAR.put("Ride now", "Drive now");
+    CAR.put("Plan a ride", "Plan a drive");
+    CAR.put(". Ride now joins it at the nearest point", ". Drive now joins it at the nearest point");
+    CAR.put("Prepare clear visor or plan a rest stop", "Check headlights or plan a rest stop");
+    CAR.put("No trips yet. A trip starts automatically when you ride faster than 10 km/h and ends after 5 minutes stopped.",
+            "No trips yet. A trip starts automatically when you drive faster than 10 km/h and ends after 5 minutes stopped.");
+    CAR.put("Pick RYDNEX, then type the PIN", "Pick RYDNEX CAR, then type the PIN");
+    CAR.put("Opens RYDNEX on wake", "Opens RYDNEX CAR on wake");
+    CAR.put("RYDNEX stops connecting to it. Pair it again to use it.",
+            "RYDNEX CAR stops connecting to it. Pair it again to use it.");
+    CAR.put("Disable search while riding", "Disable search while driving");
+    CAR.put("Riding · tap to say a destination", "Driving · tap to say a destination");
+
+    ID.put("Disable search while riding", "Nonaktifkan pencarian saat berkendara");
+    ID.put("Disable search while driving", "Nonaktifkan pencarian saat mengemudi");
+    ID.put("Use voice input instead of typing while moving", "Gunakan perintah suara ganti ketik saat jalan");
+    ID.put("Driving · tap to say a destination", "Mengemudi · ketuk untuk sebut tujuan");
+    ID.put("Via Toll", "Via Tol");
+    ID.put("TOLL", "TOL");
+    ID.put("NO TOLL", "NON-TOL");
+    ID.put("Toll road", "Jalan tol");
+    ID.put("via ", "Lewat ");
+    ID.put("No Toll", "Non-Tol");
+    ID.put("Scenic", "Santai");
+    ID.put("Rest Area", "Rest Area");
+    ID.put("Car Repair", "Bengkel Mobil");
+    ID.put("Start driving", "Mulai mengemudi");
+    ID.put("Drive", "Kemudi");
+    ID.put("Drive now", "Berangkat sekarang");
+    ID.put("Plan a drive", "Buat perjalanan");
+    ID.put(". Drive now joins it at the nearest point", ". Berangkat sekarang bergabung di titik terdekat");
+    ID.put("Check headlights or plan a rest stop", "Periksa lampu utama atau rencanakan titik istirahat");
+    ID.put("No trips yet. A trip starts automatically when you drive faster than 10 km/h and ends after 5 minutes stopped.",
+           "Belum ada perjalanan. Perjalanan dimulai otomatis saat Anda mengemudi lebih cepat dari 10 km/jam dan berakhir setelah berhenti 5 menit.");
+    ID.put("Pick RYDNEX CAR, then type the PIN", "Pilih RYDNEX CAR, lalu ketik PIN");
+    ID.put("Opens RYDNEX CAR on wake", "Membuka RYDNEX CAR saat layar menyala");
+    ID.put("RYDNEX CAR stops connecting to it. Pair it again to use it.",
+           "RYDNEX CAR berhenti terhubung ke sana. Pasangkan lagi untuk memakainya.");
+    ID.put("Log oil, fuel, or service notes to track car health.",
+           "Catat oli, BBM, atau servis untuk memantau kondisi mobil.");
+    ID.put("Engine oil & filter", "Oli mesin & filter");
+    ID.put("Transmission / ATF", "Transmisi / ATF");
+    ID.put("AC & air filter", "AC & filter udara");
+    ID.put("Tire rotation & alignment", "Rotasi ban & spooring");
+    ID.put("Brake pads", "Kampas rem");
+    ID.put("Radiator coolant", "Air radiator");
+    ID.put("12V Battery", "Aki 12V");
+    ID.put("Quick presets", "Pilihan cepat");
+  }
+
   @NonNull
   public static String t(@NonNull String english)
   {
-    if (!sIndonesian)
-      return english;
-    String r = ID.get(english);
-    return r == null ? english : r;
+    String key = id.moto.nav.BuildConfig.MOTO_CAR ? CAR.getOrDefault(english, english) : english;
+    String r = sIndonesian ? ID.get(key) : null;
+    if (r == null)
+      r = key;
+    if (r.contains("RydnexPersistent"))
+      r = r.replace("RydnexPersistent", MotoPersistentData.rootDirName());
+    return r;
   }
 }

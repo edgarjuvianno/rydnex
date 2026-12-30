@@ -35,7 +35,8 @@ public final class MotoPersistentData
   private static final String TAG = "RydnexPersistentData";
 
   // Public directory on external storage. Not app-specific, so it survives uninstall.
-  private static final String ROOT_DIR_NAME = "RydnexPersistent";
+  private static final String ROOT_DIR_NAME =
+      id.moto.nav.BuildConfig.MOTO_CAR ? "RydnexCarPersistent" : "RydnexPersistent";
   // Name used by older builds; restore/hasBackup fall back to it so old backups stay readable.
   private static final String LEGACY_ROOT_DIR_NAME = "OrganicMapsPersistent";
 
@@ -52,6 +53,18 @@ public final class MotoPersistentData
   private static CompletableFuture<Void> sPendingRestore;
 
   private MotoPersistentData() {}
+
+  /// Public backup directory name of this build (the car flavor keeps its own, apart from the motorcycle one).
+  public static String rootDirName()
+  {
+    return ROOT_DIR_NAME;
+  }
+
+  private static String[] backupDirNames()
+  {
+    return id.moto.nav.BuildConfig.MOTO_CAR ? new String[] {ROOT_DIR_NAME}
+                                            : new String[] {ROOT_DIR_NAME, LEGACY_ROOT_DIR_NAME};
+  }
 
   /**
    * Root public directory where persistent data is kept.
@@ -513,7 +526,7 @@ public final class MotoPersistentData
     File root = publicRoot(context);
     if (root == null)
       return roots;
-    for (String name : new String[] {ROOT_DIR_NAME, LEGACY_ROOT_DIR_NAME})
+    for (String name : backupDirNames())
     {
       File dir = new File(root, name);
       if (dir.isDirectory())
@@ -528,7 +541,7 @@ public final class MotoPersistentData
     File root = publicRoot(context);
     if (root == null)
       return null;
-    for (String name : new String[] {ROOT_DIR_NAME, LEGACY_ROOT_DIR_NAME})
+    for (String name : backupDirNames())
     {
       File dir = new File(root, name);
       if (!dir.isDirectory())

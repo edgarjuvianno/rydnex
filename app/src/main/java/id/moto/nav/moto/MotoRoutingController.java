@@ -70,7 +70,8 @@ public final class MotoRoutingController
   @Nullable private MotoMapObject mStartPoint;
   private final List<StopMark> mStops = new ArrayList<>();
   @Nullable private MotoMapObject mEndPoint;
-  @NonNull private MotoCostingProfile mProfile = MotoCostingProfile.FASTEST;
+  @NonNull private MotoCostingProfile mProfile =
+      id.moto.nav.BuildConfig.MOTO_CAR ? MotoCostingProfile.CAR_TOLL : MotoCostingProfile.FASTEST;
   @NonNull private List<RouteOption> mRouteOptions = Collections.emptyList();
   private int mActiveRouteIndex;
   @NonNull private BuildState mBuildState = BuildState.NONE;

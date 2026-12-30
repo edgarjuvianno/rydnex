@@ -403,7 +403,9 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
       emptyBox.addView(emptyTitle);
 
       TextView emptySub =
-          text(MotoI18n.t("Log oil, fuel, or service notes to track bike health."), 12, false, mColors.textDim);
+          text(MotoI18n.t(id.moto.nav.BuildConfig.MOTO_CAR ? "Log oil, fuel, or service notes to track car health."
+                                                           : "Log oil, fuel, or service notes to track bike health."),
+               12, false, mColors.textDim);
       emptySub.setGravity(Gravity.CENTER);
       emptyBox.addView(emptySub);
 
@@ -545,7 +547,8 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     form.addView(dateField(day));
 
     form.addView(fieldLabel(MotoI18n.t("Oil brand & spec")));
-    AutoCompleteTextView brand = input(MotoI18n.t("Motul GP Power 10W-40"));
+    AutoCompleteTextView brand = input(MotoI18n.t(id.moto.nav.BuildConfig.MOTO_CAR ? "Shell Helix Ultra 0W-20"
+                                                                                   : "Motul GP Power 10W-40"));
     brand.setSingleLine(true);
     brand.setText(existing != null ? existing.brand : "");
     brand.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line,
@@ -554,7 +557,8 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     form.addView(brand);
 
     form.addView(fieldLabel(MotoI18n.t("Volume (liters)")));
-    double[] volume = {existing != null && existing.volumeL > 0 ? existing.volumeL : 1.2};
+    double[] volume = {existing != null && existing.volumeL > 0 ? existing.volumeL
+                                                               : id.moto.nav.BuildConfig.MOTO_CAR ? 4.0 : 1.2};
     TextView volumeText = text(volFmt(volume[0]), 17, true, mColors.text);
     form.addView(volumeStepper(volume, volumeText));
 
@@ -586,9 +590,10 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     form.addView(dateField(day));
 
     form.addView(fieldLabel(MotoI18n.t("Volume (liters)")));
-    double[] volume = {existing != null && existing.volumeL > 0 ? existing.volumeL : 5.0};
+    double[] volume = {existing != null && existing.volumeL > 0 ? existing.volumeL
+                                                               : id.moto.nav.BuildConfig.MOTO_CAR ? 30.0 : 5.0};
     TextView volumeText = text(volFmt(volume[0]), 17, true, mColors.text);
-    form.addView(volumeStepper(volume, volumeText));
+    form.addView(volumeStepper(volume, volumeText, id.moto.nav.BuildConfig.MOTO_CAR ? 0.5 : 0.1));
 
     form.addView(fieldLabel(MotoI18n.t("Distance since last refuel (km, optional)")));
     EditText manual = input(MotoI18n.t("From Trip History"));
@@ -637,11 +642,15 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     form.addView(fieldLabel(MotoI18n.t("Date")));
     form.addView(dateField(day));
 
+    if (id.moto.nav.BuildConfig.MOTO_CAR)
+      form.addView(servicePresets());
     form.addView(fieldLabel(MotoI18n.t("Title (optional)")));
     EditText title = input(MotoI18n.t("Service Note"));
     title.setSingleLine(true);
     title.setText(existing != null ? existing.title : "");
     form.addView(title);
+    if (id.moto.nav.BuildConfig.MOTO_CAR)
+      bindServicePresets(form, title);
 
     form.addView(fieldLabel(MotoI18n.t("Note")));
     EditText note = input("");
@@ -700,7 +709,7 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     c1.setOrientation(LinearLayout.VERTICAL);
     c1.setPadding(0, 0, dp(6), 0);
     c1.addView(fieldLabel(MotoI18n.t("Remind every (km)")));
-    c1.addView(intStepper(km, 100, 20_000, 100, kmText));
+    c1.addView(intStepper(km, 100, id.moto.nav.BuildConfig.MOTO_CAR ? 30_000 : 20_000, 100, kmText));
     LinearLayout c2 = new LinearLayout(this);
     c2.setOrientation(LinearLayout.VERTICAL);
     c2.setPadding(dp(6), 0, 0, 0);
@@ -917,11 +926,64 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
   @NonNull
   private View volumeStepper(@NonNull double[] value, @NonNull TextView display)
   {
+    return volumeStepper(value, display, 0.1);
+  }
+
+  private static final String[] CAR_SERVICE_PRESETS = {
+      "Engine oil & filter", "Transmission / ATF", "AC & air filter", "Tire rotation & alignment", "Brake pads",
+      "Radiator coolant", "12V Battery"};
+
+  /// Empty scroller; bindServicePresets fills it once the Title field exists.
+  @NonNull
+  private View servicePresets()
+  {
+    android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+    scroll.setTag("service_presets");
+    scroll.setHorizontalScrollBarEnabled(false);
+    LinearLayout.LayoutParams lp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    lp.topMargin = dp(8);
+    scroll.setLayoutParams(lp);
+    return scroll;
+  }
+
+  private void bindServicePresets(@NonNull LinearLayout form, @NonNull EditText title)
+  {
+    View found = form.findViewWithTag("service_presets");
+    if (!(found instanceof android.widget.HorizontalScrollView))
+      return;
+    LinearLayout pills = new LinearLayout(this);
+    pills.setOrientation(LinearLayout.HORIZONTAL);
+    for (String preset : CAR_SERVICE_PRESETS)
+    {
+      final String label = MotoI18n.t(preset);
+      TextView pill = text(label, 13, true, mColors.text);
+      pill.setSingleLine(true);
+      pill.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      pill.setGravity(Gravity.CENTER);
+      pill.setMinHeight(dp(44));
+      pill.setPadding(dp(14), 0, dp(14), 0);
+      pill.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(20)));
+      pill.setOnClickListener(v -> {
+        title.setText(label);
+        title.setSelection(label.length());
+      });
+      LinearLayout.LayoutParams plp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      plp.rightMargin = dp(6);
+      pills.addView(pill, plp);
+    }
+    ((android.widget.HorizontalScrollView) found).addView(pills);
+  }
+
+  @NonNull
+  private View volumeStepper(@NonNull double[] value, @NonNull TextView display, double delta)
+  {
     LinearLayout row = new LinearLayout(this);
     row.setGravity(Gravity.CENTER_VERTICAL);
     TextView minus = stepButton("−");
     minus.setOnClickListener(v -> {
-      value[0] = Math.max(0.1, Math.round((value[0] - 0.1) * 10) / 10.0);
+      value[0] = Math.max(0.1, Math.round((value[0] - delta) * 10) / 10.0);
       display.setText(volFmt(value[0]));
     });
     row.addView(minus, new LinearLayout.LayoutParams(dp(52), dp(48)));
@@ -929,7 +991,7 @@ public final class MotoMaintenanceActivity extends AppCompatActivity
     row.addView(display, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     TextView plus = stepButton("+");
     plus.setOnClickListener(v -> {
-      value[0] = Math.min(100.0, Math.round((value[0] + 0.1) * 10) / 10.0);
+      value[0] = Math.min(100.0, Math.round((value[0] + delta) * 10) / 10.0);
       display.setText(volFmt(value[0]));
     });
     row.addView(plus, new LinearLayout.LayoutParams(dp(52), dp(48)));

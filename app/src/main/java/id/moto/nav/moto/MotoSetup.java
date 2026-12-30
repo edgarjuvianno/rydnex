@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import java.util.ArrayList;
+import id.moto.nav.BuildConfig;
 import java.util.List;
 
 public final class MotoSetup
@@ -92,6 +93,8 @@ public final class MotoSetup
   /// The rider's choice. Installs from before the switches keep what they had already allowed.
   public static boolean wanted(@NonNull Context c, @NonNull Feature f)
   {
+    if (BuildConfig.MOTO_CAR && f == Feature.INTERCOM)
+      return false;
     SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     if (!p.contains(f.key))
       return granted(c, f);
@@ -105,17 +108,34 @@ public final class MotoSetup
 
   public static boolean isOn(@NonNull Context c, @NonNull Feature f)
   {
+    if (BuildConfig.MOTO_CAR && f == Feature.INTERCOM)
+      return false;
     return wanted(c, f) && granted(c, f);
+  }
+
+  /// Features offered in Settings; the car build has no call redirection, so no intercom button.
+  @NonNull
+  public static List<Feature> availableFeatures()
+  {
+    List<Feature> out = new ArrayList<>();
+    for (Feature f : Feature.values())
+      if (!(BuildConfig.MOTO_CAR && f == Feature.INTERCOM))
+        out.add(f);
+    return out;
   }
 
   /// Turned on, but its permission was taken away in Android settings.
   public static boolean wasRemoved(@NonNull Context c, @NonNull Feature f)
   {
+    if (BuildConfig.MOTO_CAR && f == Feature.INTERCOM)
+      return false;
     return wanted(c, f) && !granted(c, f);
   }
 
   public static boolean granted(@NonNull Context c, @NonNull Feature f)
   {
+    if (BuildConfig.MOTO_CAR && f == Feature.INTERCOM)
+      return false;
     switch (f)
     {
     case VOICE_COMMANDS: return granted(c, Manifest.permission.RECORD_AUDIO);

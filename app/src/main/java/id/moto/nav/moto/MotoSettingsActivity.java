@@ -70,9 +70,16 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   private static final int PAGE_MAPS = 5;
   private static final int PAGE_STORAGE = 6;
   private static final int PAGE_ABOUT = 7;
+  static final String KEY_DISABLE_SEARCH_MOVING = "disable_search_while_riding";
   private static final String KEY_RESTORE_PROMPT_SHOWN = "restore_prompt_shown";
   private static final String TAG = "MotoSettingsActivity";
   private static final String KEY_PAGE = "page";
+
+  public static boolean isSearchDisabledWhileRiding(@NonNull Context c)
+  {
+    return c.getSharedPreferences("moto", MODE_PRIVATE)
+        .getBoolean(KEY_DISABLE_SEARCH_MOVING, !BuildConfig.MOTO_CAR);
+  }
   private final View[] mPages = new View[PAGE_COUNT];
   private final TextView[] mRailItems = new TextView[PAGE_COUNT];
 
@@ -340,8 +347,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
         dot.setMargins(0, dp(8), dp(6), 0);
         slot.addView(mSetupDot, dot);
       }
-      if (!BuildConfig.MOTO_ROOTED && i == PAGE_RIDE)
-        slot.setVisibility(View.GONE);
       LinearLayout.LayoutParams lp =
           new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
       lp.bottomMargin = dp(1);
@@ -424,8 +429,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
 
   private void showPage(int index)
   {
-    if (!BuildConfig.MOTO_ROOTED && index == PAGE_RIDE)
-      index = PAGE_SETUP;
     mPage = index;
     for (int i = 0; i < PAGE_COUNT; i++)
     {
@@ -632,7 +635,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     return page;
   }
 
-  /// Ride page: ignition card left, road card right (rooted builds only).
+  /// Ride/Drive page: ignition card left (rooted) + road card right (all flavors).
   @NonNull
   private View ridePage()
   {
@@ -640,9 +643,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
     row.setPadding(0, dp(4), 0, dp(10));
-    LinearLayout l = column();
     if (isRootedVersion)
     {
+      LinearLayout l = column();
       l.addView(ignitionCard());
       /// info if actions is disabled because root is not granted
       TextView notGrantedInfo = text(MotoI18n.t("Root access required. Grant permission to enable disabled features."),
@@ -655,9 +658,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
         if (!isFinishing() && !isDestroyed())
           notGrantedInfo.setVisibility(granted ? View.GONE : View.VISIBLE);
       });
+      row.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     }
 
-    row.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     LinearLayout r = column();
     r.addView(roadCard());
     row.addView(r, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -837,7 +840,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       mAsrList.addView(
           text(MotoI18n.t("No voice input on this device. Voice commands stay off."), 15, false, mColors.bad));
     listRow(mAsrList, MotoI18n.t("Language"), MotoI18n.t("You speak"), languageToggle(), false);
-    if (Build.VERSION.SDK_INT >= 29)
+    if (Build.VERSION.SDK_INT >= 29 && !BuildConfig.MOTO_CAR)
       addFeatureRow(mAsrList, MotoSetup.Feature.INTERCOM, MotoI18n.t("Intercom redial starts voice"),
                     MotoI18n.t("Redial listens instead of calling"));
     listRow(mAsrList, MotoI18n.t("Try it"), MotoI18n.t("Say \u201Cgo to home\u201D or \u201Copen Spotify\u201D"),
@@ -1034,12 +1037,19 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   {
     boolean isRootedApp = BuildConfig.MOTO_ROOTED;
     LinearLayout card = bareCard();
+    SharedPreferences prefs = getSharedPreferences("moto", MODE_PRIVATE);
 
     card.addView(caption(MotoI18n.t("On the road")));
+    addSwitchRow(card, MotoI18n.t("Disable search while riding"),
+                 MotoI18n.t("Use voice input instead of typing while moving"),
+                 isSearchDisabledWhileRiding(this), on -> {
+                   prefs.edit().putBoolean(KEY_DISABLE_SEARCH_MOVING, on).apply();
+                   MotoBar.refreshSearchLock();
+                 });
+
     if (isRootedApp)
     {
       // System pop-ups cover the map; RYDNEX shows the same notifications in its own banner. Needs root.
-      SharedPreferences prefs = getSharedPreferences("moto", MODE_PRIVATE);
       View popups =
           addSwitchRow(card, MotoI18n.t("Hide system pop-ups"), MotoI18n.t("Keeps Android pop-ups off the map"),
                        prefs.getBoolean("hide_popups", false), on -> {
@@ -1232,7 +1242,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
 
     mBackupRows = column();
     mBackupCard.addView(mBackupRows);
-    mBackupCard.setVisibility(View.GONE);
+    mBackupTotal.setText("…");
+    mClearBackup.setVisibility(View.GONE);
+    mBackupCard.setVisibility(View.VISIBLE);
     return mBackupCard;
   }
 
@@ -1302,13 +1314,11 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     setSegWeight(mSegTripsMaint, segWeight(tripsMaint, sum, false));
     setSegWeight(mSegCache, segWeight(s.cache, sum, false));
 
-    mBackupCard.setVisibility(s.backupVisible ? View.VISIBLE : View.GONE);
-    if (!s.backupVisible)
-      return;
+    mBackupCard.setVisibility(View.VISIBLE);
     mBackupRows.removeAllViews();
     if (s.backupEntries.isEmpty())
     {
-      mBackupTotal.setText("");
+      mBackupTotal.setText(MotoStorage.format(0));
       mBackupRows.addView(text(MotoI18n.t("No backup data"), 14, false, mColors.textDim));
       mClearBackup.setVisibility(View.GONE);
       return;
@@ -1585,7 +1595,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   private View updateCard()
   {
     LinearLayout card = bareCard();
-    card.addView(caption("RYDNEX"));
+    card.addView(caption(id.moto.nav.BuildConfig.MOTO_CAR ? "RYDNEX CAR" : "RYDNEX"));
     TextView version = text(MotoUpdater.currentVersion(), 32, true, mColors.text);
     version.setPadding(0, dp(4), 0, 0);
     card.addView(version);
@@ -1604,7 +1614,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
         text(MotoI18n.t("Free, not for sale. Only official builds get updates."), 14, false, mColors.textDim),
         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     freeRow.addView(
-        infoButton("RYDNEX " + MotoUpdater.currentVersion(),
+        infoButton((id.moto.nav.BuildConfig.MOTO_CAR ? "RYDNEX CAR " : "RYDNEX ") + MotoUpdater.currentVersion(),
                    MotoI18n.t("RYDNEX is free and not for sale. If you paid for it, ask for a refund and get the ")
                        + "official build from github.com/edgarjuvianno/rydnex. Only official builds "
                        + "receive updates.\n\nAndroid " + Build.VERSION.RELEASE + " · " + Build.MODEL),
@@ -2139,11 +2149,11 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
 
     mFeaturesCard.removeAllViews();
     int on = 0;
-    for (MotoSetup.Feature f : MotoSetup.Feature.values())
+    for (MotoSetup.Feature f : MotoSetup.availableFeatures())
       if (MotoSetup.isOn(this, f))
         on++;
     mFeaturesCard.addView(caption(MotoI18n.t("Features · ") + (on == 0 ? MotoI18n.t("off") : on + MotoI18n.t(" on"))));
-    for (MotoSetup.Feature f : MotoSetup.Feature.values())
+    for (MotoSetup.Feature f : MotoSetup.availableFeatures())
       addFeatureRow(mFeaturesCard, f, f.title, f.needs);
     renderVoiceCommands();
   }
