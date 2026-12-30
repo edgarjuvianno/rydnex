@@ -39,7 +39,7 @@ Version **3.3.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 </p>
 
 <details>
-<summary><b>View All Menus, Telemetry, Companion &amp; Settings Screenshots (21 More Screens)</b></summary>
+<summary><b>View All Menus, Telemetry, Companion &amp; Settings Screenshots (22 More Screens)</b></summary>
 <br />
 
 <h4 align="center">Search, Bookmarks, Trip Planner, Ride History &amp; Maintenance</h4>
@@ -73,6 +73,7 @@ Version **3.3.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
   <img src="docs/screenshots/settings_storage.jpg" width="49%" alt="Settings — Storage &amp; Data Folder Locations" />
 </p>
 <p align="center">
+  <img src="docs/screenshots/settings_storage_actions.jpg" width="49%" alt="Settings — Data Folder Contents &amp; Move Folder Modal" />
   <img src="docs/screenshots/settings_about.jpg" width="49%" alt="Settings — About &amp; Device Telemetry" />
 </p>
 

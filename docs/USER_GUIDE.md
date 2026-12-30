@@ -230,7 +230,8 @@ Receive wrist vibrations for upcoming turns on any smartwatch or smartband witho
   <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Storage &amp; Data Folder Locations" />
 </p>
 <p align="center">
-  <img src="screenshots/settings_about.jpg" width="75%" alt="Settings — About &amp; Device Telemetry" />
+  <img src="screenshots/settings_storage_actions.jpg" width="49%" alt="Settings — Data Folder Contents &amp; Move Folder Modal" />
+  <img src="screenshots/settings_about.jpg" width="49%" alt="Settings — About &amp; Device Telemetry" />
 </p>
 
 - **Maps (`Settings → Maps`):** Download, update, or remove any of the 9 Indonesian regional packs. When Wi-Fi is connected and you are not riding, RYDNEX can auto-update changed regions safely in the background.

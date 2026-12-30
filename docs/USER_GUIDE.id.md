@@ -230,7 +230,8 @@ Terima getaran arah belokan langsung di pergelangan tangan pada smartwatch atau 
   <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Penyimpanan &amp; Folder Lokasi Data" />
 </p>
 <p align="center">
-  <img src="screenshots/settings_about.jpg" width="75%" alt="Settings — About &amp; Telemetri Perangkat" />
+  <img src="screenshots/settings_storage_actions.jpg" width="49%" alt="Settings — Modal Isi Folder &amp; Pindah Folder Data" />
+  <img src="screenshots/settings_about.jpg" width="49%" alt="Settings — About &amp; Telemetri Perangkat" />
 </p>
 
 - **Maps (`Settings → Maps`):** Unduh, perbarui, atau hapus 9 paket regional Indonesia. Saat tersambung Wi-Fi dan tidak sedang berkendara, RYDNEX dapat memperbarui region yang berubah secara otomatis di latar belakang.
