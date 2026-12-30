@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.2.0` & RYDNEX LINK `v2.1.0`)
+# RYDNEX User Guide (`v3.3.0` & RYDNEX LINK `v2.1.0`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -12,13 +12,13 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.2.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
-| **`rooted-RYDNEX-v3.2.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
-| **`RYDNEX-CAR-v3.2.0-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
+| **`RYDNEX-v3.3.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
+| **`rooted-RYDNEX-v3.3.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
+| **`RYDNEX-CAR-v3.3.0-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
 | **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
-- **`RYDNEX CAR` (`id.moto.nav.car`):** Can be installed **side-by-side** with motorcycle `RYDNEX` (`id.moto.nav`), uses the same `.rydnex.pack` regional map catalog (`maps-latest`, downloaded separately into its own app storage), uses Valhalla `"auto"` routing with **`[Via Toll | No Toll | Scenic]`** presets, adds **`Rest Area`** &amp; **`Car Repair`** POI chips, defaults oil reminders to **`10,000 km / 6 months`**, isolates backups in **`Documents/RydnexCarPersistent`**, and works seamlessly with **`RYDNEX LINK`**.
+- **`RYDNEX CAR` (`id.moto.nav.car`):** Can be installed **side-by-side** with motorcycle `RYDNEX` (`id.moto.nav`), uses Valhalla `"auto"` routing with **`[Via Toll | No Toll | Scenic]`** presets, adds **`Rest Area`** &amp; **`Car Repair`** POI chips, defaults oil reminders to **`10,000 km / 6 months`**, shares custom **`Maps`** &amp; **`Voices`** folders seamlessly while isolating `car_` backup files, and works seamlessly with **`RYDNEX LINK`**.
 - All official APKs are signed with the RYDNEX release key (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
 
 ---
@@ -42,19 +42,18 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
 - **Opt-In Permissions (all optional features start `OFF`):**
   - **Notification Access:** Used by `RYDNEX` for `MediaSession` Music Controls, and by `RYDNEX LINK` to forward **only the specific apps you manually switch ON** (every app—including banking & email—starts **OFF** by default).
   - **Location & Bluetooth:** Offline GPS navigation/speedometer, coarse local weather area (`RYDNEX LINK`), and encrypted BLE pairing.
-  - **Optional Head-Unit Extras (`RYDNEX` only, off until enabled):** Microphone (only while tapping `🎤 Mic`), Call Log (only if *Intercom redial starts voice* is enabled), and All-Files Access (only if *Persistent Data* across reinstalls is enabled).
+  - **Optional Head-Unit Extras (`RYDNEX` only, off until enabled):** Microphone (only while tapping `🎤 Mic`), Call Log (only if *Intercom redial starts voice* is enabled), and All-Files Access (off by default; used only if granted in **Settings → Storage** to move data folders outside the app or to an SD card).
 
 ### Initial Setup on the Head Unit
 
 - **Motorcycle Head Unit / Spare Phone (`RYDNEX`):**
-  1. Set **RYDNEX** as your default Home app (launcher).
-  2. Open **Apps (grid) → Settings → Setup** and grant Location (Always), Microphone (for voice commands), and Notification access (for Music Controls).
-  3. Open **Settings → Maps** and tap **Download** on the Indonesian regions you ride in (1-click `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` download with resume support).
-  4. Open **Settings → Voice** and download an offline Piper voice for turn-by-turn guidance.
+  1. Open **Apps (grid) → Settings → Setup** and grant Location (Always), Microphone (for voice commands), and Notification access (for Music Controls). Setting **Home screen** (default launcher) is **optional** (recommended only on dedicated motorcycle mounts).
+  2. Open **Settings → Maps** and tap **Download** on the Indonesian regions you ride in (1-click `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` download with resume support).
+  3. Open **Settings → Voice** and download an offline Piper voice for turn-by-turn guidance.
 
 ### Installing `RYDNEX CAR` on Android Car Head Units
 
-1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.2.0-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.2.0-armeabi-v7a.apk`**.
+1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.3.0-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.3.0-armeabi-v7a.apk`**.
 2. **Install via USB Flash Drive or Wi-Fi:** Copy the `.apk` onto a FAT32 USB flash drive, plug it into the head unit's USB port, and install via the built-in **File Manager / APK Installer** (or download directly in the head unit's browser via phone hotspot).
 3. **Bind to the Head Unit `NAVI` Setting:** Open **Car Settings → Navigation → Navigation App** and choose **`RYDNEX CAR`** to bind your physical/on-screen **`NAVI`** button (and optional *"Auto-start Navi on boot"*), then download your offline map packs in **Settings → Maps** and a Piper voice in **Settings → Voice**.
 
@@ -101,9 +100,9 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.2.0-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.3.0-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.2.0-*.apk`):**
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.3.0-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
 - **Typing Search While Moving (`Settings → Ride / Drive → On the road`):**
   Use **Disable search while riding / driving** to switch between voice-only search while moving (default **ON** on Motorcycle) and allowing full keyboard search while moving (default **OFF** on `RYDNEX CAR`).
@@ -228,12 +227,16 @@ Receive wrist vibrations for upcoming turns on any smartwatch or smartband witho
 
 <p align="center">
   <img src="screenshots/settings.jpg" width="49%" alt="Settings — Offline Indonesia Maps" />
-  <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Storage &amp; Backup" />
+  <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Storage &amp; Data Folder Locations" />
 </p>
 <p align="center">
   <img src="screenshots/settings_about.jpg" width="75%" alt="Settings — About &amp; Device Telemetry" />
 </p>
 
 - **Maps (`Settings → Maps`):** Download, update, or remove any of the 9 Indonesian regional packs. When Wi-Fi is connected and you are not riding, RYDNEX can auto-update changed regions safely in the background.
-- **Storage (`Settings → Storage`):** Inspect space used by Maps, Voices, Trips & logs, Temp cache, and Backup, with 1-tap `Clear cache`, `Clear log`, and `Clear backup`.
+- **Storage &amp; Data Folder Locations (`Settings → Storage`):**
+  - **1-Column Summary Card:** Inspect space used by `Maps`, `Voices`, `Trips & logs`, and `Temp cache`, plus available device storage (`free` pill) and a 1-tap `Clear temp cache` pill.
+  - **`Data folder locations` Manager:** Lists 6 independent categories (`Maps`, `Voices`, `Trips`, `Places`, `Trip plans`, `Maintenance`) with status badges (`INTERNAL`, `CUSTOM`, `SD UNMOUNTED`) and an `Actions` dialog (`Folder contents`, `Delete data`, and `Move folder` via Android's native folder picker).
+  - **Explicit User Ownership (Zero Auto-Created Folders):** Granting `Allow storage access` never creates external folders or moves files automatically; every category remains in `Internal app storage` until you explicitly move it. After uninstall → reinstall, the app starts clean in internal storage and adopts/imports existing data when you point a category back to your custom folder. Bundled `world-base.pmtiles` always stays inside internal app storage.
+  - **Cross-App Sharing (`RYDNEX` + `RYDNEX CAR`) &amp; SD Card Safety:** Pointing `Maps` or `Voices` in both apps to the same custom folder shares offline maps/voices immediately (`0 MB` re-download), while `Trips`, `Places`, `Trip plans`, and `Maintenance` isolate `RYDNEX CAR` backups with a `car_` filename prefix so logs never mix. Removable SD cards automatically disable SQLite `mmap` (`PRAGMA mmap_size=0`) against `SIGBUS` crashes and fall back safely to internal storage if unmounted.
 - **App Updates (`Settings → About → Check again`):** Checks GitHub Releases for newer official `v3.x` builds. Rooted builds install silently; non-rooted builds open Android's package installer.

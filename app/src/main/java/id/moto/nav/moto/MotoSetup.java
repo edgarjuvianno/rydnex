@@ -20,7 +20,7 @@ public final class MotoSetup
 {
   public enum Item
   {
-    HOME(MotoI18n.t("Home screen"), MotoI18n.t("Opens RYDNEX on wake"), true),
+    HOME(MotoI18n.t("Home screen"), MotoI18n.t("Opens RYDNEX on wake"), false),
     LOCATION(MotoI18n.t("Location"), MotoI18n.t("Map, speed, navigation"), true),
     VOICE(MotoI18n.t("Guidance voice"), MotoI18n.t("63 MB · works offline"), true),
     NOTIFICATIONS(MotoI18n.t("Notifications"), MotoI18n.t("Map download progress"), false);
@@ -119,7 +119,7 @@ public final class MotoSetup
   {
     List<Feature> out = new ArrayList<>();
     for (Feature f : Feature.values())
-      if (!(BuildConfig.MOTO_CAR && f == Feature.INTERCOM))
+      if (!(BuildConfig.MOTO_CAR && f == Feature.INTERCOM) && f != Feature.PERSISTENT_DATA)
         out.add(f);
     return out;
   }

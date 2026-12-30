@@ -46,7 +46,6 @@ import id.moto.nav.moto.MotoIncidents;
 import id.moto.nav.moto.MotoLocationState;
 import id.moto.nav.moto.MotoMapObject;
 import id.moto.nav.moto.MotoNameMatcher;
-import id.moto.nav.moto.MotoPersistentData;
 import id.moto.nav.moto.MotoPlaces;
 import id.moto.nav.moto.MotoRoutingController;
 import id.moto.nav.moto.MotoSearchEngine;
@@ -99,7 +98,6 @@ public final class MotoMainActivity extends AppCompatActivity
     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2)
       getSplashScreen().setOnExitAnimationListener(android.window.SplashScreenView::remove);
     super.onCreate(savedInstanceState);
-    MotoPersistentData.awaitPendingRestore();
     MotoConfig.init(this);
     MotoSearchEngine.init(this);
     MotoTtsPlayer.init(this);
@@ -687,24 +685,7 @@ public final class MotoMainActivity extends AppCompatActivity
 
   private void ensureWorldBaseExtracted(@NonNull File packsDir)
   {
-    File dest = new File(packsDir, "world-base.pmtiles");
-    if (dest.isFile() && dest.length() > 0)
-      return;
-    File tmp = new File(packsDir, "world-base.pmtiles.tmp");
-    try (InputStream in = getAssets().open("world-base.pmtiles");
-         OutputStream out = new FileOutputStream(tmp))
-    {
-      id.moto.nav.engine.util.IoCompat.copy(in, out);
-      out.flush();
-      id.moto.nav.engine.util.IoCompat.moveReplace(tmp, dest, true);
-      Log.i(TAG, "Extracted bundled world-base.pmtiles (" + dest.length() + " bytes)");
-    }
-    catch (Exception e)
-    {
-      //noinspection ResultOfMethodCallIgnored
-      tmp.delete();
-      Log.w(TAG, "Cannot extract world-base.pmtiles asset", e);
-    }
+    id.moto.nav.engine.packs.IslandPackManager.ensureWorldBase(this);
   }
 
   @Nullable

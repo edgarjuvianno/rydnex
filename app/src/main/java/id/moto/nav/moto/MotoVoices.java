@@ -90,10 +90,24 @@ public final class MotoVoices
     sListener = listener;
   }
 
+  /// Root folder holding every voice: user-chosen (live direct storage) or internal files/voices.
+  @NonNull
+  static File voicesRoot(@NonNull Context context)
+  {
+    return MotoDataFolders.dir(context, MotoDataFolders.Category.VOICES);
+  }
+
   @NonNull
   static File dir(@NonNull Context context, @NonNull Voice v)
   {
-    return new File(context.getFilesDir(), "voices/" + v.id);
+    return new File(voicesRoot(context), v.id);
+  }
+
+  /// Called after the voices folder moved: reloads the selected voice and refreshes the lists.
+  static void reload()
+  {
+    MotoTtsService.reset();
+    notifyChanged();
   }
 
   @Nullable

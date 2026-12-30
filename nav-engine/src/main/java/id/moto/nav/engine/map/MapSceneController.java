@@ -444,7 +444,9 @@ public final class MapSceneController
     {
       server = LocalPmtilesServer.forDirectory(packsDir, appCtx);
       glyphsUrl = server.getGlyphsUrlTemplate();
-      File worldBase = new File(packsDir, "world-base.pmtiles");
+      File worldBase = id.moto.nav.engine.packs.IslandPackManager.worldBaseFile(appCtx);
+      if (!worldBase.isFile())
+        worldBase = new File(packsDir, "world-base.pmtiles");
       if (worldBase.isFile())
         worldBaseUrl = "pmtiles://" + server.getUrlFor(worldBase.getName());
       File[] found = packsDir.listFiles((d, n) -> n.endsWith(".pmtiles") && !n.equals("world-base.pmtiles"));
@@ -477,21 +479,7 @@ public final class MapSceneController
 
   private static void ensureWorldBaseExtracted(@NonNull Context context, @NonNull File packsDir)
   {
-    File dest = new File(packsDir, "world-base.pmtiles");
-    if (dest.isFile() && dest.length() > 0)
-      return;
-    try (InputStream in = context.getAssets().open("world-base.pmtiles");
-         java.io.OutputStream out = new java.io.FileOutputStream(dest))
-    {
-      byte[] buf = new byte[16 * 1024];
-      int n;
-      while ((n = in.read(buf)) > 0)
-        out.write(buf, 0, n);
-    }
-    catch (Exception e)
-    {
-      Log.w(TAG, "Cannot extract world-base.pmtiles asset", e);
-    }
+    id.moto.nav.engine.packs.IslandPackManager.ensureWorldBase(context);
   }
 
   public void setVisiblePadding(int left, int top, int right, int bottom)

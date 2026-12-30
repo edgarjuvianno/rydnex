@@ -29,6 +29,7 @@ import java.util.concurrent.Executors;
 public final class LocalPmtilesServer implements AutoCloseable
 {
   private final File mDir;
+  @Nullable private volatile File mInternalFilesDir;
   @Nullable private volatile AssetManager mAssets;
   private final ServerSocket mSocket;
   private final ExecutorService mPool = Executors.newCachedThreadPool();
@@ -51,14 +52,22 @@ public final class LocalPmtilesServer implements AutoCloseable
     if (sInstance != null && path.equals(sInstancePath) && sInstance.isHealthy())
     {
       if (context != null)
-        sInstance.mAssets = context.getApplicationContext().getAssets();
+      {
+        Context app = context.getApplicationContext();
+        sInstance.mAssets = app.getAssets();
+        sInstance.mInternalFilesDir = app.getFilesDir();
+      }
       return sInstance;
     }
     if (sInstance != null)
       sInstance.close();
     sInstance = new LocalPmtilesServer(dir);
     if (context != null)
-      sInstance.mAssets = context.getApplicationContext().getAssets();
+    {
+      Context app = context.getApplicationContext();
+      sInstance.mAssets = app.getAssets();
+      sInstance.mInternalFilesDir = app.getFilesDir();
+    }
     sInstancePath = path;
     android.util.Log.i("PmtilesServer", "singleton (re)bound for " + path);
     return sInstance;
@@ -203,6 +212,12 @@ public final class LocalPmtilesServer implements AutoCloseable
       name = name.substring(0, query);
     if (name.isEmpty() || name.contains("..") || name.contains("/"))
       return null;
+    if ("world-base.pmtiles".equals(name) && mInternalFilesDir != null)
+    {
+      File wb = new File(mInternalFilesDir, name);
+      if (wb.isFile())
+        return wb;
+    }
     File file = new File(mDir, name);
     return file.isFile() ? file : null;
   }

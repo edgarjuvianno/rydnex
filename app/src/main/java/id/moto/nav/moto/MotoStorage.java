@@ -17,8 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Disk usage shown on the Maps settings page: where the app's own data goes,
- * plus a per-folder breakdown of the persistent backup in public Documents.
+ * Disk usage shown on the Maps settings page: where the app's own data goes.
  */
 public final class MotoStorage
 {
@@ -34,17 +33,24 @@ public final class MotoStorage
     public long maintenance;
     public long voices;
     public long cache;
-    public boolean backupVisible;
-    // Raw backup entry name -> bytes, in display order.
-    public final Map<String, Long> backupEntries = new LinkedHashMap<>();
-    public long backupTotal;
     public long total;
+    public long freeBytes;
+    /// Per category: size, active folder and whether its card is out (shown as a warning on that row).
+    public final Map<MotoDataFolders.Category, CategoryInfo> categories = new LinkedHashMap<>();
+  }
+
+  public static final class CategoryInfo
+  {
+    public long size;
+    public File path;
+    /// Label to show: real path with file access, "Internal app storage (maps)" without.
+    public String displayPath = "";
+    public boolean unmounted;
+    public boolean custom;
   }
 
   private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
   private static final long THROTTLE_MS = 3000;
-  private static final String[] BACKUP_ORDER = {"bookmarks",   "places",      "plans",  "trips",
-                                                "trips_files", "maintenance", "voices", "maps"};
 
   private static final Object LOCK = new Object();
   private static boolean sBusy;
@@ -123,18 +129,8 @@ public final class MotoStorage
     });
   }
 
-  public static void clearBackup(@NonNull Context context, @NonNull Runnable done)
-  {
-    Handler main = new Handler(Looper.getMainLooper());
-    EXECUTOR.execute(() -> {
-      for (File root : MotoPersistentData.backupRoots(context))
-        deleteChildren(root);
-      invalidate();
-      main.post(done);
-    });
-  }
-
-  private static void invalidate()
+  /// Forces the next request() to measure again (a folder moved or was cleared).
+  public static void invalidate()
   {
     synchronized (LOCK)
     {
@@ -160,33 +156,29 @@ public final class MotoStorage
     s.trips = dirSize(tripsDir);
     s.maintenance =
         dirSize(new File(new File(context.getApplicationInfo().dataDir, "shared_prefs"), "moto_maintenance.xml"));
-    s.voices = dirSize(new File(context.getFilesDir(), "voices"));
+    s.voices = dirSize(MotoDataFolders.dir(context, MotoDataFolders.Category.VOICES));
     s.cache = dirSize(context.getCacheDir());
 
-    Map<String, Long> entries = new LinkedHashMap<>();
-    s.backupVisible = true;
-    for (File root : MotoPersistentData.backupRoots(context))
+    s.total = s.maps + s.trips + s.maintenance + s.voices + s.cache;
+    try
     {
-      File[] children = root.listFiles();
-      if (children == null)
-        continue;
-      for (File child : children)
-        entries.merge(child.getName(), dirSize(child), Long::sum);
+      s.freeBytes = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath()).getAvailableBytes();
     }
-    for (String name : BACKUP_ORDER)
+    catch (Exception ignored)
     {
-      Long size = entries.remove(name);
-      if (size != null)
-        s.backupEntries.put(name, size);
     }
-    List<String> rest = new ArrayList<>(entries.keySet());
-    rest.sort(String::compareTo);
-    for (String name : rest)
-      s.backupEntries.put(name, entries.get(name));
-    for (long size : s.backupEntries.values())
-      s.backupTotal += size;
-
-    s.total = s.maps + s.trips + s.maintenance + s.voices + s.cache + s.backupTotal;
+    for (MotoDataFolders.Category cat : MotoDataFolders.Category.values())
+    {
+      CategoryInfo info = new CategoryInfo();
+      info.path = MotoDataFolders.dir(context, cat);
+      info.displayPath = MotoDataFolders.displayPath(context, cat);
+      info.unmounted = MotoDataFolders.isUnmounted(context, cat);
+      info.custom = MotoDataFolders.isCustom(context, cat);
+      info.size = cat == MotoDataFolders.Category.MAPS ? s.maps
+                : cat == MotoDataFolders.Category.VOICES ? s.voices
+                : MotoDataFolders.sizeOfCategory(context, cat);
+      s.categories.put(cat, info);
+    }
     return s;
   }
 
@@ -209,7 +201,13 @@ public final class MotoStorage
         if (child.isDirectory() && !id.moto.nav.engine.util.IoCompat.isSymlink(child))
           stack.push(child);
         else
+        {
+          String n = child.getName();
+          if (n.equals(".rydnex-owners.json") || n.startsWith("world-base")
+              || (n.equals(".installed.json") && child.length() <= 4L))
+            continue;
           total += child.length();
+        }
       }
     }
     return total;

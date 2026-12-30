@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.3.0 / 2026-12-30]
+### Added
+- **1-Column `Settings → Storage` & `Data folder locations` (`Desain A`):** Redesigned Storage with a compact top summary card (`Maps`, `Voices`, `Trips & logs`, `Temp cache`, free device space pill, and `Clear temp cache` pill) above the `Data folder locations` (`FOLDER LOKASI DATA`) manager with 6 independent categories (`Maps`, `Voices`, `Trips`, `Places`, `Trip plans`, `Maintenance`), status badges (`INTERNAL`, `CUSTOM` / `KUSTOM`, `SD UNMOUNTED` / `SD LEPAS`), and `Actions` (`Aksi`) modal (`Folder contents`, `Delete data`, and `Move folder` via Android's native folder picker).
+- **Explicit User Ownership & Cross-App Sharing (`RYDNEX` + `RYDNEX CAR`):** Granting `Allow storage access` never auto-creates external folders or moves data behind the user's back; after uninstall → reinstall, pointing a category back to a custom folder adopts/imports existing data. Pointing `Maps` or `Voices` in both `RYDNEX` and `RYDNEX CAR` to the same folder shares offline packs/voices (`0 MB` re-download), while `Trips`, `Places`, `Trip plans`, and `Maintenance` isolate `RYDNEX CAR` backups with a `car_` prefix.
+- **Internal-Only `world-base.pmtiles` & SD Card `SIGBUS` Guard:** Kept bundled `world-base.pmtiles` strictly in app-internal storage (`filesDir`), fixed recursive Valhalla tile byte accounting (excluding `.rydnex-owners.json` and empty stubs), disabled SQLite `mmap` (`PRAGMA mmap_size=0`) on removable SD cards with safe fallback to internal storage when unmounted, and made setting **Home screen** in `Settings → Setup` optional.
+
 ## [3.2.0 / 2026-12-30]
 ### Added
 - **`RYDNEX CAR` Edition (`car` Product Flavor, `id.moto.nav.car`):** Added dedicated car head-unit & dashboard-phone flavor installable side-by-side with `RYDNEX` (`id.moto.nav`), complete with Option A car launcher icon, the same `.rydnex.pack` regional map catalog (downloaded per app when installed side-by-side), and full `RYDNEX LINK` BLE compatibility.

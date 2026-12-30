@@ -5,7 +5,7 @@ plugins {
 }
 
 rootProject.ext {
-    versionCode = 30200000
-    versionName = '3.2.0'
+    versionCode = 30300000
+    versionName = '3.3.0'
     appId = 'id.moto.nav'
 }

@@ -71,7 +71,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   private static final int PAGE_STORAGE = 6;
   private static final int PAGE_ABOUT = 7;
   static final String KEY_DISABLE_SEARCH_MOVING = "disable_search_while_riding";
-  private static final String KEY_RESTORE_PROMPT_SHOWN = "restore_prompt_shown";
   private static final String TAG = "MotoSettingsActivity";
   private static final String KEY_PAGE = "page";
 
@@ -101,7 +100,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   // Music controls sent the rider to Android's notification access page.
   private boolean mAwaitingMusic;
   private boolean mAwaitingPersistentData;
-  private boolean mAwaitingRestore;
   private Boolean mRootGranted;
   private final ActivityResultLauncher<String[]> mSetupPermissions =
       registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
@@ -179,14 +177,11 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   private TextView mStorageVoices;
   private TextView mStorageCache;
   private TextView mStorageTotal;
+  private TextView mStorageFree;
   private View mSegMaps;
   private View mSegVoices;
   private View mSegTripsMaint;
   private View mSegCache;
-  private LinearLayout mBackupCard;
-  private LinearLayout mBackupRows;
-  private TextView mBackupTotal;
-  private TextView mClearBackup;
   @Nullable
   private final IslandPackManager.Listener mPackListener = this::renderMapsSoon;
   private MotoTtsController mTestTts;
@@ -228,6 +223,8 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   protected void onDestroy()
   {
     super.onDestroy();
+    if (mFolderDialog != null)
+      mFolderDialog.dismiss();
     if (mTestTts != null)
       mTestTts.shutdown();
   }
@@ -237,7 +234,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   {
     super.onCreate(savedInstanceState);
 
-    MotoPersistentData.awaitPendingRestore();
 
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     mColors = MotoColors.of(this);
@@ -458,41 +454,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       });
     }
 
-    if (index == PAGE_SETUP)
-      maybePromptRestore();
-  }
-
-  private void maybePromptRestore()
-  {
-    SharedPreferences prefs = getSharedPreferences("moto", MODE_PRIVATE);
-    if (prefs.getBoolean(KEY_RESTORE_PROMPT_SHOWN, false) || mAwaitingPersistentData)
-      return;
-    if (MotoSetup.isOn(this, MotoSetup.Feature.PERSISTENT_DATA))
-      return;
-    if (!MotoPersistentData.hasBackup(this))
-      return;
-
-    prefs.edit().putBoolean(KEY_RESTORE_PROMPT_SHOWN, true).apply();
-
-    sheet(MotoI18n.t("Backup detected"), MotoI18n.t("Backup data detected in RydnexPersistent. Want to restore now?"),
-          new String[0], MotoI18n.t("Yes, restore now"), () -> {
-            mAwaitingRestore = true;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager())
-            {
-              mAwaitingPersistentData = true;
-              Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                         android.net.Uri.parse("package:" + getPackageName()));
-              startActivity(intent);
-            }
-            else
-            {
-              MotoSetup.setWanted(this, MotoSetup.Feature.PERSISTENT_DATA, true);
-              mAwaitingRestore = false;
-              MotoPersistentData.restoreForced(this);
-              Toast.makeText(this, MotoI18n.t("Data restored. Restarting app…"), Toast.LENGTH_SHORT).show();
-              restartApp();
-            }
-          });
   }
 
   @Override
@@ -526,20 +487,8 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       if (MotoSetup.granted(this, MotoSetup.Feature.PERSISTENT_DATA))
       {
         MotoSetup.setWanted(this, MotoSetup.Feature.PERSISTENT_DATA, true);
-        if (mAwaitingRestore)
-        {
-          mAwaitingRestore = false;
-          MotoPersistentData.restoreForced(this);
-          Toast.makeText(this, MotoI18n.t("Data restored. Restarting app…"), Toast.LENGTH_SHORT).show();
-          restartApp();
-          return;
-        }
-      }
-      else
-      {
-        mAwaitingRestore = false;
-        // User tapped "restore now" but denied the permission: ask again next visit.
-        getSharedPreferences("moto", MODE_PRIVATE).edit().putBoolean(KEY_RESTORE_PROMPT_SHOWN, false).apply();
+        // Granting access changes nothing by itself: every category stays internal until the rider picks a folder.
+        onStorageAccessChanged();
       }
     }
     renderSetup();
@@ -1153,9 +1102,24 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   @NonNull
   private View storagePage()
   {
-    View page = page(storageCard(), backupCard());
+    ScrollView scroll = new ScrollView(this);
+    scroll.setVerticalScrollBarEnabled(false);
+    scroll.setFillViewport(true);
+    scroll.setLayoutParams(new android.widget.FrameLayout.LayoutParams(MATCH, MATCH));
+    LinearLayout col = column();
+    col.setPadding(0, dp(4), 0, dp(12));
+    col.addView(storageCard());
+    mFoldersCard = bareCard();
+    col.addView(mFoldersCard);
+    renderFolders();
     refreshStorage();
-    return page;
+    scroll.addView(col, new ViewGroup.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT));
+    return scroll;
+  }
+
+  private int tileBg()
+  {
+    return mColors.dark ? 0xFF171E2B : 0xFFEFF2F6;
   }
 
   @NonNull
@@ -1166,11 +1130,43 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     LinearLayout head = new LinearLayout(this);
     head.setOrientation(LinearLayout.HORIZONTAL);
     head.setGravity(Gravity.CENTER_VERTICAL);
+
+    LinearLayout headLeft = new LinearLayout(this);
+    headLeft.setOrientation(LinearLayout.HORIZONTAL);
+    headLeft.setGravity(Gravity.CENTER_VERTICAL);
     TextView cap = caption(MotoI18n.t("Storage"));
-    cap.setPadding(0, 0, 0, 0);
-    head.addView(cap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    cap.setPadding(0, 0, dp(10), 0);
+    headLeft.addView(cap);
     mStorageTotal = text("…", 18, true, mColors.text);
-    head.addView(mStorageTotal);
+    headLeft.addView(mStorageTotal);
+    mStorageFree = text("", 12, true, mColors.textDim);
+    mStorageFree.setSingleLine(true);
+    mStorageFree.setPadding(dp(10), dp(4), dp(10), dp(4));
+    mStorageFree.setBackground(MotoColors.rounded(tileBg(), dp(12)));
+    mStorageFree.setVisibility(View.GONE);
+    LinearLayout.LayoutParams freeLp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    freeLp.leftMargin = dp(8);
+    headLeft.addView(mStorageFree, freeLp);
+    head.addView(headLeft, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    LinearLayout clearPill = new LinearLayout(this);
+    clearPill.setOrientation(LinearLayout.HORIZONTAL);
+    clearPill.setGravity(Gravity.CENTER_VERTICAL);
+    clearPill.setMinimumHeight(dp(48));
+    clearPill.setPadding(dp(18), 0, dp(20), 0);
+    clearPill.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(24)));
+    ImageView trash = new ImageView(this);
+    trash.setImageResource(id.moto.nav.R.drawable.ic_delete);
+    trash.setColorFilter(mColors.text);
+    LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+    trLp.rightMargin = dp(6);
+    clearPill.addView(trash, trLp);
+    TextView clearLbl = text(MotoI18n.t("Clear temp cache"), 14, true, mColors.text);
+    clearLbl.setSingleLine(true);
+    clearPill.addView(clearLbl);
+    clearPill.setOnClickListener(v -> confirmClearCache());
+    head.addView(clearPill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
     card.addView(head);
 
     LinearLayout bar = new LinearLayout(this);
@@ -1189,63 +1185,14 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     bar.addView(mSegCache, new LinearLayout.LayoutParams(0, MATCH, 0f));
     card.addView(bar, barLp);
 
-    LinearLayout row1 = new LinearLayout(this);
-    row1.setOrientation(LinearLayout.HORIZONTAL);
-    mStorageMaps = metricTile(row1, MotoI18n.t("Maps"), mColors.accent, false);
-    mStorageVoices = metricTile(row1, MotoI18n.t("Voices"), 0xFF3DDC84, true);
-    card.addView(row1);
-
-    LinearLayout row2 = new LinearLayout(this);
-    row2.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
-    r2Lp.topMargin = dp(8);
-    mStorageTripsMaint = metricTile(row2, MotoI18n.t("Trips & logs"), mColors.warn, false);
-    mStorageCache = metricTile(row2, MotoI18n.t("Temp cache"), 0xFF64748B, true);
-    card.addView(row2, r2Lp);
-
-    LinearLayout actions = new LinearLayout(this);
-    actions.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
-    actLp.topMargin = dp(10);
-    TextView clear = button(MotoI18n.t("Clear cache"), false, v -> confirmClearCache());
-    TextView clearLog = button(MotoI18n.t("Clear log"), false, v -> confirmClearMaintenance());
-    LinearLayout.LayoutParams b1Lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
-    b1Lp.rightMargin = dp(4);
-    LinearLayout.LayoutParams b2Lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
-    b2Lp.leftMargin = dp(4);
-    actions.addView(clear, b1Lp);
-    actions.addView(clearLog, b2Lp);
-    card.addView(actions, actLp);
+    LinearLayout metricsRow = new LinearLayout(this);
+    metricsRow.setOrientation(LinearLayout.HORIZONTAL);
+    mStorageMaps = metricTile(metricsRow, MotoI18n.t("Maps"), mColors.accent, 0);
+    mStorageVoices = metricTile(metricsRow, MotoI18n.t("Voices"), 0xFF3DDC84, 1);
+    mStorageTripsMaint = metricTile(metricsRow, MotoI18n.t("Trips & logs"), mColors.warn, 2);
+    mStorageCache = metricTile(metricsRow, MotoI18n.t("Temp cache"), 0xFF64748B, 3);
+    card.addView(metricsRow);
     return card;
-  }
-
-  @NonNull
-  private LinearLayout backupCard()
-  {
-    mBackupCard = bareCard();
-    LinearLayout head = new LinearLayout(this);
-    head.setOrientation(LinearLayout.HORIZONTAL);
-    head.setGravity(Gravity.CENTER_VERTICAL);
-    TextView cap = caption(MotoI18n.t("Backup"));
-    cap.setPadding(0, 0, 0, 0);
-    head.addView(cap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    mBackupTotal = text("", 14, true, mColors.text);
-    mBackupTotal.setPadding(0, 0, dp(8), 0);
-    head.addView(mBackupTotal);
-    mClearBackup = button(MotoI18n.t("Clear backup"), false, v -> confirmClearBackup());
-    mClearBackup.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(this, 13));
-    mClearBackup.setPadding(dp(12), 0, dp(12), 0);
-    head.addView(mClearBackup, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
-    LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
-    headLp.bottomMargin = dp(10);
-    mBackupCard.addView(head, headLp);
-
-    mBackupRows = column();
-    mBackupCard.addView(mBackupRows);
-    mBackupTotal.setText("…");
-    mClearBackup.setVisibility(View.GONE);
-    mBackupCard.setVisibility(View.VISIBLE);
-    return mBackupCard;
   }
 
   @NonNull
@@ -1257,12 +1204,12 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   }
 
   @NonNull
-  private TextView metricTile(@NonNull LinearLayout row, @NonNull String label, int dotColor, boolean rightCol)
+  private TextView metricTile(@NonNull LinearLayout row, @NonNull String label, int dotColor, int index)
   {
     LinearLayout tile = new LinearLayout(this);
     tile.setOrientation(LinearLayout.VERTICAL);
-    tile.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(10)));
-    tile.setPadding(dp(10), dp(7), dp(10), dp(7));
+    tile.setBackground(MotoColors.rounded(tileBg(), dp(12)));
+    tile.setPadding(dp(10), dp(8), dp(10), dp(8));
 
     LinearLayout top = new LinearLayout(this);
     top.setOrientation(LinearLayout.HORIZONTAL);
@@ -1272,8 +1219,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(8), dp(8));
     dotLp.rightMargin = dp(6);
     top.addView(dot, dotLp);
-    TextView lbl = text(label, 11, false, mColors.textDim);
-    lbl.setSingleLine(true);
+    TextView lbl = text(label, 12, false, mColors.textDim);
+    lbl.setSingleLine(false);
+    lbl.setMaxLines(2);
     lbl.setEllipsize(TextUtils.TruncateAt.END);
     top.addView(lbl);
     tile.addView(top);
@@ -1284,10 +1232,8 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     tile.addView(val);
 
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    if (rightCol)
-      lp.leftMargin = dp(4);
-    else
-      lp.rightMargin = dp(4);
+    if (index > 0)
+      lp.leftMargin = dp(8);
     row.addView(tile, lp);
     return val;
   }
@@ -1301,55 +1247,32 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   {
     if (isFinishing() || isDestroyed() || mStorageMaps == null)
       return;
+    mSnapshot = s;
+    renderFolders();
     long tripsMaint = s.trips + s.maintenance;
     mStorageMaps.setText(MotoStorage.format(s.maps));
     mStorageVoices.setText(MotoStorage.format(s.voices));
     mStorageTripsMaint.setText(MotoStorage.format(tripsMaint));
     mStorageCache.setText(MotoStorage.format(s.cache));
     mStorageTotal.setText(MotoStorage.format(s.total));
+    if (mStorageFree != null)
+    {
+      if (s.freeBytes > 0)
+      {
+        mStorageFree.setText(String.format(Locale.ENGLISH, "%.1f GB", s.freeBytes / 1e9) + MotoI18n.t(" free"));
+        mStorageFree.setVisibility(View.VISIBLE);
+      }
+      else
+      {
+        mStorageFree.setVisibility(View.GONE);
+      }
+    }
 
     long sum = s.maps + s.voices + tripsMaint + s.cache;
     setSegWeight(mSegMaps, segWeight(s.maps, sum, true));
     setSegWeight(mSegVoices, segWeight(s.voices, sum, false));
     setSegWeight(mSegTripsMaint, segWeight(tripsMaint, sum, false));
     setSegWeight(mSegCache, segWeight(s.cache, sum, false));
-
-    mBackupCard.setVisibility(View.VISIBLE);
-    mBackupRows.removeAllViews();
-    if (s.backupEntries.isEmpty())
-    {
-      mBackupTotal.setText(MotoStorage.format(0));
-      mBackupRows.addView(text(MotoI18n.t("No backup data"), 14, false, mColors.textDim));
-      mClearBackup.setVisibility(View.GONE);
-      return;
-    }
-    mBackupTotal.setText(MotoStorage.format(s.backupTotal));
-    LinearLayout pair = null;
-    for (Map.Entry<String, Long> e : s.backupEntries.entrySet())
-    {
-      if (pair == null)
-      {
-        pair = new LinearLayout(this);
-        pair.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (mBackupRows.getChildCount() > 0)
-          rLp.topMargin = dp(6);
-        mBackupRows.addView(pair, rLp);
-        addBackupCell(pair, backupLabel(e.getKey()), MotoStorage.format(e.getValue()), false);
-      }
-      else
-      {
-        addBackupCell(pair, backupLabel(e.getKey()), MotoStorage.format(e.getValue()), true);
-        pair = null;
-      }
-    }
-    if (pair != null)
-    {
-      LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(0, 1, 1f);
-      spLp.leftMargin = dp(4);
-      pair.addView(new View(this), spLp);
-    }
-    mClearBackup.setVisibility(View.VISIBLE);
   }
 
   private static float segWeight(long bytes, long sum, boolean fallback)
@@ -1368,42 +1291,514 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     seg.setLayoutParams(lp);
   }
 
-  private void addBackupCell(@NonNull LinearLayout row, @NonNull String label, @NonNull String value, boolean rightCol)
+  // ------------------------------------------------------- data folders
+
+  @Nullable private LinearLayout mFoldersCard;
+  @Nullable private MotoStorage.Snapshot mSnapshot;
+  private final java.util.EnumMap<MotoDataFolders.Category, Integer> mMigrating =
+      new java.util.EnumMap<>(MotoDataFolders.Category.class);
+  @Nullable private MotoDataFolders.Category mPickingFolderCategory;
+  @Nullable private android.app.Dialog mFolderDialog;
+  private final ActivityResultLauncher<android.net.Uri> mFolderPicker =
+      registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::onFolderPicked);
+
+  @NonNull
+  private String folderLabel(@NonNull MotoDataFolders.Category cat)
   {
-    LinearLayout cell = new LinearLayout(this);
-    cell.setOrientation(LinearLayout.VERTICAL);
-    cell.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(10)));
-    cell.setPadding(dp(10), dp(6), dp(10), dp(6));
-    TextView lbl = text(label, 12, false, mColors.textDim);
-    lbl.setSingleLine(true);
-    lbl.setEllipsize(TextUtils.TruncateAt.END);
-    cell.addView(lbl);
-    TextView val = text(value, 14, true, mColors.text);
-    val.setSingleLine(true);
-    cell.addView(val);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    if (rightCol)
-      lp.leftMargin = dp(4);
+    switch (cat)
+    {
+    case MAPS: return MotoI18n.t("Maps");
+    case VOICES: return MotoI18n.t("Voices");
+    case TRIPS: return MotoI18n.t("Trips");
+    case PLACES: return MotoI18n.t("Places");
+    case PLANS: return MotoI18n.t("Trip plans");
+    default: return MotoI18n.t("Maintenance");
+    }
+  }
+
+  private void requestStorageAccess()
+  {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !android.os.Environment.isExternalStorageManager())
+    {
+      mAwaitingPersistentData = true;
+      Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                 android.net.Uri.parse("package:" + getPackageName()));
+      try
+      {
+        startActivity(intent);
+      }
+      catch (android.content.ActivityNotFoundException e)
+      {
+        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+      }
+      return;
+    }
+    // Before Android 11 the storage permission is granted at install; just refresh.
+    onStorageAccessChanged();
+  }
+
+  private void onStorageAccessChanged()
+  {
+    MotoStorage.invalidate();
+    refreshStorage();
+    renderFolders();
+  }
+
+  /// The right-hand card: header with the access button/chip and one row per data category.
+  private void renderFolders()
+  {
+    LinearLayout card = mFoldersCard;
+    if (card == null)
+      return;
+    card.removeAllViews();
+    boolean enabled = MotoDataFolders.enabled(this);
+
+    LinearLayout head = new LinearLayout(this);
+    head.setOrientation(LinearLayout.HORIZONTAL);
+    head.setGravity(Gravity.CENTER_VERTICAL);
+    head.setMinimumHeight(dp(44));
+    LinearLayout headLeft = column();
+    headLeft.setPadding(0, 0, dp(8), 0);
+    TextView cap = caption(MotoI18n.t("Data folder locations"));
+    cap.setPadding(0, 0, 0, 0);
+    cap.setSingleLine(false);
+    cap.setMaxLines(2);
+    headLeft.addView(cap);
+    TextView sub = text(MotoI18n.t("Files stay in internal app storage until you move a category."), 12, false,
+                        mColors.textDim);
+    sub.setEllipsize(null);
+    sub.setPadding(0, dp(2), 0, 0);
+    headLeft.addView(sub);
+    head.addView(headLeft, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    if (enabled)
+    {
+      TextView chip = text("\u25CF " + MotoI18n.t("Storage access active"), 12, true,
+                           mColors.dark ? 0xFF4ADE80 : 0xFF166534);
+      chip.setSingleLine(true);
+      chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+      chip.setBackground(MotoColors.rounded(mColors.dark ? 0xFF0F291E : 0xFFDCFCE7, dp(20)));
+      head.addView(chip);
+    }
     else
-      lp.rightMargin = dp(4);
-    row.addView(cell, lp);
+    {
+      TextView allow = button(MotoI18n.t("Allow storage access"), true, v -> requestStorageAccess());
+      head.addView(allow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+    }
+    card.addView(head);
+    if (!enabled)
+    {
+      LinearLayout callout = new LinearLayout(this);
+      callout.setOrientation(LinearLayout.HORIZONTAL);
+      callout.setGravity(Gravity.CENTER_VERTICAL);
+      callout.setBackground(MotoColors.rounded(tileBg(), dp(12)));
+      callout.setPadding(dp(12), dp(8), dp(12), dp(8));
+      ImageView infoIc = new ImageView(this);
+      infoIc.setImageResource(id.moto.nav.R.drawable.ic_moto_info);
+      infoIc.setColorFilter(mColors.textDim);
+      LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+      icLp.rightMargin = dp(8);
+      callout.addView(infoIc, icLp);
+      TextView hint =
+          text(MotoI18n.t("Allow storage access above to move data folders outside the app or to an SD card."), 12,
+               false, mColors.textDim);
+      hint.setEllipsize(null);
+      callout.addView(hint, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
+      cLp.topMargin = dp(8);
+      cLp.bottomMargin = dp(4);
+      card.addView(callout, cLp);
+    }
+
+    MotoStorage.Snapshot snap = mSnapshot;
+    if (snap == null)
+    {
+      card.addView(text("\u2026", 15, false, mColors.textDim));
+      return;
+    }
+    for (MotoDataFolders.Category cat : MotoDataFolders.Category.values())
+    {
+      MotoStorage.CategoryInfo info = snap.categories.get(cat);
+      if (info == null)
+        continue;
+      View div = new View(this);
+      div.setBackgroundColor(mColors.surfaceHigh);
+      card.addView(div, new LinearLayout.LayoutParams(MATCH, Math.max(1, dp(1))));
+      card.addView(folderRow(cat, info));
+    }
+  }
+
+  private int folderIconRes(@NonNull MotoDataFolders.Category cat)
+  {
+    switch (cat)
+    {
+    case MAPS: return id.moto.nav.R.drawable.ic_moto_navigate;
+    case VOICES: return id.moto.nav.R.drawable.ic_moto_volume;
+    case TRIPS: return id.moto.nav.R.drawable.ic_moto_route;
+    case PLACES: return id.moto.nav.R.drawable.ic_moto_star;
+    case PLANS: return id.moto.nav.R.drawable.ic_moto_flag;
+    default: return id.moto.nav.R.drawable.ic_moto_wrench;
+    }
+  }
+
+  private int folderIconTint(@NonNull MotoDataFolders.Category cat)
+  {
+    switch (cat)
+    {
+    case MAPS: return mColors.accent;
+    case VOICES: return 0xFF10B981;
+    case TRIPS: return 0xFFF59E0B;
+    case PLACES: return 0xFF3B82F6;
+    case PLANS: return 0xFF8B5CF6;
+    default: return 0xFFEC4899;
+    }
   }
 
   @NonNull
-  private static String backupLabel(@NonNull String entry)
+  private ImageView folderIconView(@NonNull MotoDataFolders.Category cat)
   {
-    switch (entry)
+    ImageView ic = new ImageView(this);
+    ic.setImageResource(folderIconRes(cat));
+    ic.setColorFilter(folderIconTint(cat));
+    ic.setPadding(dp(9), dp(9), dp(9), dp(9));
+    ic.setBackground(MotoColors.rounded(mColors.dark ? 0x14FFFFFF : tileBg(), dp(12)));
+    return ic;
+  }
+
+  @NonNull
+  private TextView folderBadge(@NonNull MotoStorage.CategoryInfo info)
+  {
+    String label;
+    int bg;
+    int fg;
+    if (info.unmounted)
     {
-    case "bookmarks": return MotoI18n.t("Bookmarks");
-    case "places": return MotoI18n.t("Places");
-    case "plans": return MotoI18n.t("Trip plans");
-    case "trips": return MotoI18n.t("Trips data");
-    case "trips_files": return MotoI18n.t("Trips files");
-    case "maintenance": return MotoI18n.t("Maintenance");
-    case "voices": return MotoI18n.t("Voices");
-    case "maps": return MotoI18n.t("Maps");
-    default: return entry;
+      label = MotoI18n.t("SD UNMOUNTED");
+      bg = mColors.dark ? 0x26FF5252 : 0xFFFEE2E2;
+      fg = mColors.bad;
     }
+    else if (info.custom)
+    {
+      label = MotoI18n.t("CUSTOM");
+      bg = mColors.dark ? 0x2E3B82F6 : 0xFFE0E7FF;
+      fg = mColors.dark ? 0xFF93C5FD : 0xFF1E40AF;
+    }
+    else
+    {
+      label = MotoI18n.t("INTERNAL");
+      bg = mColors.dark ? 0xFF1F252D : 0xFFE2E8F0;
+      fg = mColors.dark ? 0xFF94A3B8 : 0xFF475569;
+    }
+    TextView b = text(label, 11, true, fg);
+    b.setSingleLine(true);
+    b.setPadding(dp(7), dp(2), dp(7), dp(2));
+    b.setBackground(MotoColors.rounded(bg, dp(6)));
+    return b;
+  }
+
+  @NonNull
+  private View folderRow(@NonNull MotoDataFolders.Category cat, @NonNull MotoStorage.CategoryInfo info)
+  {
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(56));
+    row.setPadding(0, dp(8), 0, dp(8));
+
+    LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+    icLp.rightMargin = dp(12);
+    row.addView(folderIconView(cat), icLp);
+
+    LinearLayout left = column();
+    LinearLayout titleRow = new LinearLayout(this);
+    titleRow.setOrientation(LinearLayout.HORIZONTAL);
+    titleRow.setGravity(Gravity.CENTER_VERTICAL);
+    TextView t1 = text(folderLabel(cat), 15, true, mColors.text);
+    t1.setSingleLine(true);
+    titleRow.addView(t1);
+    LinearLayout.LayoutParams bLp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    bLp.leftMargin = dp(8);
+    titleRow.addView(folderBadge(info), bLp);
+    left.addView(titleRow);
+
+    TextView t2 = text(info.displayPath, 12, false, info.unmounted ? mColors.bad : mColors.textDim);
+    t2.setTypeface(Typeface.MONOSPACE);
+    t2.setSingleLine(false);
+    t2.setMaxLines(2);
+    t2.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+    t2.setPadding(0, dp(2), 0, 0);
+    left.addView(t2);
+
+    Integer progress = mMigrating.get(cat);
+    if (progress != null)
+    {
+      TextView st = text(MotoI18n.t("Moving folder\u2026") + " " + progress + "%", 12, true, mColors.accent);
+      st.setPadding(0, dp(3), 0, 0);
+      left.addView(st);
+      android.widget.ProgressBar bar =
+          new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+      bar.setMax(100);
+      bar.setProgress(progress);
+      left.addView(bar, new LinearLayout.LayoutParams(MATCH, dp(8)));
+    }
+    else if (info.unmounted)
+    {
+      TextView st = text("\u26A0 " + MotoI18n.t("SD card folder unreadable \u2014 temporarily using internal app storage"),
+                         12, false, mColors.warn);
+      st.setEllipsize(null);
+      st.setPadding(0, dp(3), 0, 0);
+      left.addView(st);
+    }
+    row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+    TextView sizeLbl = text(info.unmounted ? "\u2014" : MotoStorage.format(info.size), 14, true,
+                            (!info.unmounted && info.size > 0) ? mColors.text : mColors.textDim);
+    sizeLbl.setSingleLine(true);
+    LinearLayout.LayoutParams sLp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    sLp.leftMargin = dp(8);
+    sLp.rightMargin = dp(10);
+    row.addView(sizeLbl, sLp);
+
+    TextView act = button(MotoI18n.t("Actions"), false, v -> showDataFolderActionDialog(cat, info));
+    act.setPadding(dp(22), 0, dp(22), 0);
+    act.setMinWidth(dp(92));
+    act.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(24)));
+    act.setEnabled(progress == null);
+    act.setAlpha(progress == null ? 1f : 0.4f);
+    row.addView(act, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+    if (progress == null)
+      row.setOnClickListener(v -> showDataFolderActionDialog(cat, info));
+    return row;
+  }
+
+  private void showDataFolderActionDialog(@NonNull MotoDataFolders.Category cat, @NonNull MotoStorage.CategoryInfo info)
+  {
+    if (mFolderDialog != null)
+      mFolderDialog.dismiss();
+    android.app.Dialog dialog = new android.app.Dialog(this);
+    mFolderDialog = dialog;
+    LinearLayout box = column();
+    box.setPadding(dp(22), dp(18), dp(22), dp(20));
+    box.setBackground(MotoColors.rounded(mColors.card, dp(26)));
+
+    LinearLayout head = new LinearLayout(this);
+    head.setGravity(Gravity.CENTER_VERTICAL);
+    LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+    icLp.rightMargin = dp(12);
+    head.addView(folderIconView(cat), icLp);
+    LinearLayout titleCol = new LinearLayout(this);
+    titleCol.setOrientation(LinearLayout.HORIZONTAL);
+    titleCol.setGravity(Gravity.CENTER_VERTICAL);
+    TextView title = text(folderLabel(cat), 20, true, mColors.text);
+    title.setSingleLine(true);
+    titleCol.addView(title);
+    LinearLayout.LayoutParams tbLp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    tbLp.leftMargin = dp(8);
+    titleCol.addView(folderBadge(info), tbLp);
+    head.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    String badgeText = info.unmounted ? MotoI18n.t("SD Card Unmounted") : MotoStorage.format(info.size);
+    TextView badge = text(badgeText, 12, true, info.unmounted ? mColors.bad : mColors.text);
+    badge.setSingleLine(true);
+    badge.setPadding(dp(10), dp(4), dp(10), dp(4));
+    badge.setBackground(MotoColors.rounded(mColors.surfaceHigh, dp(12)));
+    LinearLayout.LayoutParams blp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    blp.leftMargin = dp(8);
+    head.addView(badge, blp);
+    TextView x = text("\u2715", 18, true, mColors.textDim);
+    x.setGravity(Gravity.CENTER);
+    x.setContentDescription(MotoI18n.t("Close"));
+    x.setOnClickListener(v -> dialog.dismiss());
+    head.addView(x, new LinearLayout.LayoutParams(dp(44), dp(44)));
+    box.addView(head);
+
+    TextView path = text(info.displayPath, 12, false, info.unmounted ? mColors.bad : mColors.textDim);
+    path.setTypeface(Typeface.MONOSPACE);
+    path.setMaxLines(3);
+    path.setPadding(dp(12), dp(8), dp(12), dp(8));
+    path.setBackground(MotoColors.rounded(tileBg(), dp(12)));
+    LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
+    pLp.topMargin = dp(8);
+    pLp.bottomMargin = dp(10);
+    box.addView(path, pLp);
+
+    box.addView(caption(MotoI18n.t("Folder contents")));
+    LinearLayout list = column();
+    list.setPadding(dp(12), dp(6), dp(12), dp(6));
+    list.setBackground(MotoColors.rounded(tileBg(), dp(12)));
+    list.addView(text("\u2026", 14, false, mColors.textDim));
+    LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT);
+    listLp.topMargin = dp(4);
+    box.addView(list, listLp);
+
+    LinearLayout acts = new LinearLayout(this);
+    acts.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+    acts.setPadding(0, dp(10), 0, 0);
+    TextView delete = button(MotoI18n.t("Delete data"), false, v -> confirmDeleteFolderData(cat, dialog));
+    delete.setTextColor(mColors.bad);
+    delete.setBackground(MotoColors.rounded(mColors.dark ? 0x26FF5252 : 0xFFFEE2E2, dp(24)));
+    delete.setVisibility(View.GONE);
+    acts.addView(delete, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+    boolean enabled = MotoDataFolders.enabled(this);
+    if (enabled)
+    {
+      TextView move = button(MotoI18n.t("Move folder"), true, v -> {
+        if (cat == MotoDataFolders.Category.MAPS && IslandPackManager.get(this).anyBusy())
+        {
+          Toast.makeText(this, MotoI18n.t("Wait for map download to finish"), Toast.LENGTH_SHORT).show();
+          return;
+        }
+        mPickingFolderCategory = cat;
+        mFolderPicker.launch(null);
+      });
+      LinearLayout.LayoutParams mlp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+      mlp.leftMargin = dp(8);
+      acts.addView(move, mlp);
+    }
+    TextView close = button(MotoI18n.t("Close"), false, v -> dialog.dismiss());
+    LinearLayout.LayoutParams clp =
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+    clp.leftMargin = dp(8);
+    acts.addView(close, clp);
+    box.addView(acts);
+    if (!enabled)
+    {
+      TextView note = text(MotoI18n.t("Allow storage access to move this folder."), 12, false, mColors.textDim);
+      note.setEllipsize(null);
+      note.setPadding(0, dp(6), 0, 0);
+      box.addView(note);
+    }
+
+    // The whole card scrolls on short screens, so every button stays reachable.
+    ScrollView scroll = new ScrollView(this);
+    scroll.setVerticalScrollBarEnabled(false);
+    scroll.addView(box);
+    dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+    dialog.setContentView(scroll);
+    android.view.Window w = dialog.getWindow();
+    if (w != null)
+    {
+      w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+      w.setLayout(dp(520), ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+    dialog.setOnDismissListener(d -> {
+      if (mFolderDialog == dialog)
+        mFolderDialog = null;
+    });
+    dialog.show();
+
+    if (info.unmounted)
+    {
+      list.removeAllViews();
+      TextView msg = text(MotoI18n.t("SD card folder unreadable \u2014 temporarily using internal app storage"), 14,
+                          false, mColors.warn);
+      msg.setEllipsize(null);
+      list.addView(msg);
+      return;
+    }
+    new Thread(() -> {
+      java.util.List<MotoDataFolders.Item> items = MotoDataFolders.describeContents(this, cat);
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed() || !dialog.isShowing())
+          return;
+        list.removeAllViews();
+        if (items.isEmpty())
+        {
+          list.addView(text(MotoI18n.t("No data stored in this folder yet."), 14, false, mColors.textDim));
+        }
+        else
+        {
+          for (int idx = 0; idx < items.size(); idx++)
+          {
+            MotoDataFolders.Item it = items.get(idx);
+            if (idx > 0)
+            {
+              View div = new View(this);
+              div.setBackgroundColor(mColors.surfaceHigh);
+              list.addView(div, new LinearLayout.LayoutParams(MATCH, Math.max(1, dp(1))));
+            }
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, dp(6), 0, dp(6));
+            TextView n = text(it.name, 14, true, mColors.text);
+            n.setSingleLine(true);
+            r.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView m = text(it.meta, 13, false, mColors.textDim);
+            m.setSingleLine(true);
+            LinearLayout.LayoutParams mlp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mlp.leftMargin = dp(8);
+            r.addView(m, mlp);
+            list.addView(r);
+          }
+        }
+        if (info.size > 0 && !items.isEmpty())
+          delete.setVisibility(View.VISIBLE);
+      });
+    }, "folder-contents").start();
+  }
+
+  private void confirmDeleteFolderData(@NonNull MotoDataFolders.Category cat, @NonNull android.app.Dialog parent)
+  {
+    if (cat == MotoDataFolders.Category.MAPS && IslandPackManager.get(this).anyBusy())
+    {
+      Toast.makeText(this, MotoI18n.t("Wait for map download to finish"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    boolean shared = cat.isLive() && MotoDataFolders.isSharedWithOtherApp(this, cat, MotoDataFolders.dir(this, cat));
+    sheet(MotoI18n.t("Delete data"),
+          shared ? MotoI18n.t("Shared with another RYDNEX app \u2014 unlinks this app without deleting shared files.")
+                 : MotoI18n.t("All data in this folder will be deleted. This can't be undone."),
+          new String[0],
+          MotoI18n.t("Delete data"), () -> {
+            parent.dismiss();
+            MotoDataFolders.clearCategoryAsync(this, cat, ok -> {
+              if (isFinishing() || isDestroyed())
+                return;
+              Toast.makeText(this, ok ? MotoI18n.t("Data deleted") : MotoI18n.t("Couldn't delete the data"),
+                             Toast.LENGTH_SHORT).show();
+              MotoStorage.invalidate();
+              refreshStorage();
+            });
+          });
+  }
+
+  private void onFolderPicked(@Nullable android.net.Uri uri)
+  {
+    MotoDataFolders.Category cat = mPickingFolderCategory;
+    mPickingFolderCategory = null;
+    if (uri == null || cat == null)
+      return;
+    java.io.File target = MotoDataFolders.resolveTreeUri(this, uri);
+    if (target == null || !(target.isDirectory() || target.mkdirs()) || !target.canWrite())
+    {
+      Toast.makeText(this, MotoI18n.t("Can't use that folder. Pick one on internal storage or an SD card."),
+                     Toast.LENGTH_LONG).show();
+      return;
+    }
+    if (mFolderDialog != null)
+      mFolderDialog.dismiss();
+    mMigrating.put(cat, 0);
+    renderFolders();
+    MotoDataFolders.moveFolderAsync(this, cat, target, percent -> {
+      Integer last = mMigrating.get(cat);
+      if (isFinishing() || isDestroyed() || (last != null && last == percent))
+        return;
+      mMigrating.put(cat, percent);
+      renderFolders();
+    }, ok -> {
+      mMigrating.remove(cat);
+      if (isFinishing() || isDestroyed())
+        return;
+      Toast.makeText(this, ok ? MotoI18n.t("Folder moved") : MotoI18n.t("Couldn't move the folder"),
+                     Toast.LENGTH_SHORT).show();
+      MotoStorage.invalidate();
+      refreshStorage();
+      renderFolders();
+    });
   }
 
   private void confirmClearCache()
@@ -1424,18 +1819,6 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
             Toast.makeText(this, MotoI18n.t("Maintenance log cleared"), Toast.LENGTH_SHORT).show();
             refreshStorage();
           }));
-  }
-
-  private void confirmClearBackup()
-  {
-    sheet(
-        MotoI18n.t("Clear backup"),
-        MotoI18n.t(
-            "The restore point in Documents/RydnexPersistent will be deleted. New backups are made on the next save."),
-        new String[0], MotoI18n.t("Clear backup"), () -> MotoStorage.clearBackup(this, () -> {
-          Toast.makeText(this, MotoI18n.t("Backup cleared"), Toast.LENGTH_SHORT).show();
-          refreshStorage();
-        }));
   }
 
   static final String KEY_MAPS_AUTO_UPDATE = "maps_auto_update";
@@ -1478,7 +1861,9 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     mMapsCaption.setText(MotoI18n.t("Indonesia maps").toUpperCase(Locale.ROOT));
     mMapsList.removeAllViews();
 
-    File world = new File(packs.mapsDir(), "world-base.pmtiles");
+    File world = IslandPackManager.worldBaseFile(this);
+    if (!world.isFile())
+      IslandPackManager.ensureWorldBase(this);
     ImageView lock = new ImageView(this);
     lock.setImageResource(id.moto.nav.R.drawable.ic_moto_lock);
     lock.setColorFilter(mColors.textDim);
@@ -1561,7 +1946,35 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
 
   private long installedBytes(@NonNull IslandPackManager packs, @NonNull PackManifest.Region r)
   {
-    long total = new File(packs.mapsDir(), r.id + ".pmtiles").length() + new File(packs.mapsDir(), r.id + ".poi.db").length();
+    File dir = packs.mapsDir();
+    File mf = new File(dir, r.id + ".manifest");
+    long total = new File(dir, r.id + ".pmtiles").length()
+                 + new File(dir, r.id + ".poi.db").length()
+                 + mf.length();
+    if (mf.isFile())
+    {
+      File tilesDir = new File(dir, "valhalla_tiles");
+      try (java.io.BufferedReader br = new java.io.BufferedReader(
+               new java.io.InputStreamReader(new java.io.FileInputStream(mf),
+                                             java.nio.charset.StandardCharsets.UTF_8)))
+      {
+        String line;
+        while ((line = br.readLine()) != null)
+        {
+          String rel = line.trim();
+          if (!rel.isEmpty())
+          {
+            File tf = new File(tilesDir, rel);
+            if (tf.isFile())
+              total += tf.length();
+          }
+        }
+        return total;
+      }
+      catch (IOException ignored)
+      {
+      }
+    }
     PackManifest.Asset v = r.asset(PackManifest.KIND_VALHALLA);
     return total + (v == null ? 0 : v.unpackedSize);
   }

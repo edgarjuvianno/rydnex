@@ -95,7 +95,7 @@ public final class SqlitePoiSearch
       {
         if (!f.isFile() || f.length() == 0)
           continue;
-        long h = nativeOpen(f.getAbsolutePath());
+        long h = nativeOpen(f.getAbsolutePath(), isRemovable(f));
         if (h != 0)
           mHandles.add(new PackHandle(f, h));
         else
@@ -214,7 +214,20 @@ public final class SqlitePoiSearch
     });
   }
 
-  private static native long nativeOpen(@NonNull String path);
+  private static native long nativeOpen(@NonNull String path, boolean disableMmap);
+
+  /// mmap over a removable SD card can SIGBUS when the card is pulled, so those packs are read with plain I/O.
+  private static boolean isRemovable(@NonNull File f)
+  {
+    try
+    {
+      return android.os.Environment.isExternalStorageRemovable(f);
+    }
+    catch (RuntimeException e)
+    {
+      return false;
+    }
+  }
 
   private static native void nativeClose(long handle);
 

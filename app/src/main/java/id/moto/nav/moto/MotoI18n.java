@@ -668,8 +668,6 @@ public final class MotoI18n
     ID.put("✓ All file access: Android asks to let RYDNEX access all files",
            "✓ Akses ke semua file: Android meminta izin agar RYDNEX dapat mengakses semua file");
     ID.put("Backup detected", "Cadangan terdeteksi");
-    ID.put("Backup data detected in RydnexPersistent. Want to restore now?",
-           "Data backup terdeteksi di RydnexPersistent. Mau restore sekarang?");
     ID.put("Yes, restore now", "Ya, pulihkan sekarang");
     ID.put("Data restored. Restarting app…", "Data dipulihkan. Memulai ulang aplikasi…");
     ID.put("Cache", "Cache");
@@ -687,8 +685,6 @@ public final class MotoI18n
     ID.put("Voices", "Suara");
     ID.put("Preview tiles and temporary files will be downloaded again if needed.",
            "Tile pratinjau dan file sementara akan diunduh lagi bila diperlukan.");
-    ID.put("The restore point in Documents/RydnexPersistent will be deleted. New backups are made on the next save.",
-           "Titik restore di Documents/RydnexPersistent akan dihapus. Backup baru dibuat pada penyimpanan berikutnya.");
     // Batch 2: mini-features & dashboard polish.
     ID.put("Mute voice guidance", "Bisukan suara navigasi");
     ID.put("Unmute voice guidance", "Nyalakan suara navigasi");
@@ -768,6 +764,11 @@ public final class MotoI18n
     ID.put("Disable search while driving", "Nonaktifkan pencarian saat mengemudi");
     ID.put("Use voice input instead of typing while moving", "Gunakan perintah suara ganti ketik saat jalan");
     ID.put("Driving · tap to say a destination", "Mengemudi · ketuk untuk sebut tujuan");
+    ID.put("Files stay in internal app storage until you move a category.",
+           "Semua kategori tetap di penyimpanan internal aplikasi sampai dipindahkan.");
+    ID.put("INTERNAL", "INTERNAL");
+    ID.put("CUSTOM", "KUSTOM");
+    ID.put("SD UNMOUNTED", "SD LEPAS");
     ID.put("Via Toll", "Via Tol");
     ID.put("TOLL", "TOL");
     ID.put("NO TOLL", "NON-TOL");
@@ -799,6 +800,38 @@ public final class MotoI18n
     ID.put("Radiator coolant", "Air radiator");
     ID.put("12V Battery", "Aki 12V");
     ID.put("Quick presets", "Pilihan cepat");
+    ID.put("Data folder locations", "Folder lokasi data");
+    ID.put("Allow storage access", "Izinkan akses penyimpanan");
+    ID.put("Storage access active", "Akses penyimpanan aktif");
+    ID.put("Allow storage access above to move data folders outside the app or to an SD card.",
+           "Izinkan akses penyimpanan di atas untuk memindahkan folder data ke luar aplikasi atau ke kartu SD.");
+    ID.put("Allow storage access to move this folder.", "Izinkan akses penyimpanan untuk memindahkan folder ini.");
+    ID.put("Internal app storage", "Penyimpanan internal aplikasi");
+    ID.put("Actions", "Aksi");
+    ID.put("Folder contents", "Daftar isi folder");
+    ID.put("Move folder", "Pindah folder");
+    ID.put("Delete data", "Hapus data");
+    ID.put("Clear temp cache", "Hapus cache sementara");
+    ID.put("SD Card Unmounted", "Kartu SD Lepas");
+    ID.put("SD card folder unreadable \u2014 temporarily using internal app storage",
+           "Folder kartu SD tidak terbaca \u2014 sementara memakai penyimpanan internal aplikasi");
+    ID.put("No data stored in this folder yet.", "Belum ada data di folder ini.");
+    ID.put("Moving folder\u2026", "Memindahkan folder\u2026");
+    ID.put("All data in this folder will be deleted. This can't be undone.",
+           "Semua data di folder ini akan dihapus. Tindakan ini tidak bisa dibatalkan.");
+    ID.put("Data deleted", "Data dihapus");
+    ID.put("Couldn't delete the data", "Gagal menghapus data");
+    ID.put("Can't use that folder. Pick one on internal storage or an SD card.",
+           "Folder itu tidak bisa dipakai. Pilih folder di penyimpanan internal atau kartu SD.");
+    ID.put("Folder moved", "Folder dipindahkan");
+    ID.put("Couldn't move the folder", "Gagal memindahkan folder");
+    ID.put("World base map", "Peta dasar dunia");
+    ID.put("Wait for map download to finish", "Tunggu unduhan peta selesai");
+    ID.put("Shared with another RYDNEX app \u2014 unlinks this app without deleting shared files.",
+           "Dipakai bersama aplikasi RYDNEX lain \u2014 melepas tautan di aplikasi ini tanpa menghapus file bersama.");
+    ID.put(" trip", " perjalanan");
+    ID.put(" trips", " perjalanan");
+    ID.put("Refuel", "Isi BBM");
   }
 
   @NonNull
@@ -808,8 +841,6 @@ public final class MotoI18n
     String r = sIndonesian ? ID.get(key) : null;
     if (r == null)
       r = key;
-    if (r.contains("RydnexPersistent"))
-      r = r.replace("RydnexPersistent", MotoPersistentData.rootDirName());
     return r;
   }
 }

@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import org.json.JSONObject;
 
 /// One-click regional map packs. Owns the canonical maps directory ({@code filesDir/maps}: pmtiles, poi.db and
@@ -79,7 +80,7 @@ public final class IslandPackManager
   private static IslandPackManager sInstance;
 
   private final Context mContext;
-  private final File mMapsDir;
+  private volatile File mMapsDir;
   private final Handler mMain = new Handler(Looper.getMainLooper());
   private final ExecutorService mExec = Executors.newSingleThreadExecutor(r -> new Thread(r, "island-packs"));
   private final List<Listener> mListeners = Collections.synchronizedList(new ArrayList<>());
@@ -105,7 +106,10 @@ public final class IslandPackManager
       Log.e(TAG, "cannot read bundled catalog", e);
       mManifest = null;
     }
-    mExec.execute(this::purgeLegacyOrganicMapsIfNeeded);
+    mExec.execute(() -> {
+      ensureWorldBase(mContext);
+      purgeLegacyOrganicMapsIfNeeded();
+    });
   }
 
   private static final Set<String> LEGACY_OM_RESOURCES = new HashSet<>(Arrays.asList(
@@ -227,10 +231,84 @@ public final class IslandPackManager
   }
 
   /// Canonical maps directory shared by routing, POI search, the map style, storage accounting and backup.
+  /// Defaults to internal files/maps; the app can plug in a user-chosen folder (see setMapsDirProvider).
   @NonNull
   public static File mapsDir(@NonNull Context context)
   {
+    Function<Context, File> provider = sMapsDirProvider;
+    if (provider != null)
+    {
+      try
+      {
+        File f = provider.apply(context.getApplicationContext());
+        if (f != null)
+          return f;
+      }
+      catch (RuntimeException e)
+      {
+        Log.w(TAG, "maps dir provider failed, using internal", e);
+      }
+    }
     return new File(context.getApplicationContext().getFilesDir(), "maps");
+  }
+
+  private static volatile Function<Context, File> sMapsDirProvider;
+
+  public static void setMapsDirProvider(@Nullable Function<Context, File> provider)
+  {
+    sMapsDirProvider = provider;
+  }
+
+  @NonNull
+  public static File worldBaseFile(@NonNull Context context)
+  {
+    return new File(context.getApplicationContext().getFilesDir(), "world-base.pmtiles");
+  }
+
+  /// Ensures bundled world-base.pmtiles lives strictly inside app-internal filesDir (never inside mapsDir),
+  /// and cleans up any legacy copy left inside mapsDir.
+  public static synchronized void ensureWorldBase(@NonNull Context context)
+  {
+    Context app = context.getApplicationContext();
+    File mDir = mapsDir(app);
+    //noinspection ResultOfMethodCallIgnored
+    new File(mDir, "world-base.pmtiles").delete();
+    //noinspection ResultOfMethodCallIgnored
+    new File(mDir, "world-base.pmtiles.tmp").delete();
+
+    File dest = worldBaseFile(app);
+    if (dest.isFile() && dest.length() > 0)
+      return;
+    File tmp = new File(dest.getParentFile(), "world-base.pmtiles.tmp");
+    try (InputStream in = app.getAssets().open("world-base.pmtiles");
+         java.io.OutputStream out = new java.io.FileOutputStream(tmp))
+    {
+      IoCompat.copy(in, out);
+      out.flush();
+      IoCompat.moveReplace(tmp, dest, true);
+    }
+    catch (Exception e)
+    {
+      Log.w(TAG, "Cannot extract world-base.pmtiles asset", e);
+      //noinspection ResultOfMethodCallIgnored
+      tmp.delete();
+    }
+  }
+
+  /// Re-reads the maps dir from the provider and moves every native handle onto it. Call from a background
+  /// thread, after the files were moved/adopted. Closes the POI DBs and Valhalla first so nothing keeps the
+  /// old folder open, then ensures world-base.pmtiles is ready in app-internal storage.
+  public void reloadMapsDir()
+  {
+    SqlitePoiSearch.get().closeAll();
+    ValhallaEngine.close();
+    File dir = mapsDir(mContext);
+    mMapsDir = dir;
+    //noinspection ResultOfMethodCallIgnored
+    dir.mkdirs();
+    ensureWorldBase(mContext);
+    reloadNative();
+    notifyChanged();
   }
 
   @NonNull

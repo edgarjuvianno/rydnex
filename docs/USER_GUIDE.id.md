@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.2.0` & RYDNEX LINK `v2.1.0`)
+# Panduan Pengguna RYDNEX (`v3.3.0` & RYDNEX LINK `v2.1.0`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -12,13 +12,13 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.2.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
-| **`rooted-RYDNEX-v3.2.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
-| **`RYDNEX-CAR-v3.2.0-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
+| **`RYDNEX-v3.3.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
+| **`rooted-RYDNEX-v3.3.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-CAR-v3.3.0-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
 | **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
-- **`RYDNEX CAR` (`id.moto.nav.car`):** Dapat dipasang **berdampingan** dengan `RYDNEX` motor (`id.moto.nav`), menggunakan katalog peta regional `.rydnex.pack` yang sama (`maps-latest`, diunduh terpisah ke penyimpanan aplikasinya masing-masing), memakai routing Valhalla `"auto"` dengan preset **`[Via Tol | Non-Tol | Santai]`**, menyediakan chip POI **`Rest Area`** &amp; **`Bengkel Mobil`**, default pengingat oli **`10.000 km / 6 bulan`**, memisahkan backup di **`Documents/RydnexCarPersistent`**, serta kompatibel penuh dengan **`RYDNEX LINK`**.
+- **`RYDNEX CAR` (`id.moto.nav.car`):** Dapat dipasang **berdampingan** dengan `RYDNEX` motor (`id.moto.nav`), memakai routing Valhalla `"auto"` dengan preset **`[Via Tol | Non-Tol | Santai]`**, menyediakan chip POI **`Rest Area`** &amp; **`Bengkel Mobil`**, default pengingat oli **`10.000 km / 6 bulan`**, berbagi folder **`Maps`** &amp; **`Voices`** kustom secara instan sambil memisahkan file backup `car_`, serta kompatibel penuh dengan **`RYDNEX LINK`**.
 - Semua APK resmi ditandatangani dengan release key RYDNEX (`SHA-256: 07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D`).
 
 ---
@@ -42,19 +42,18 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
 - **Izin Opt-In (semua fitur opsional berawal `OFF`):**
   - **Akses Notifikasi:** Digunakan `RYDNEX` untuk kontrol musik `MediaSession`, dan oleh `RYDNEX LINK` untuk meneruskan **hanya aplikasi yang Anda aktifkan secara manual** (semua aplikasi—termasuk perbankan & email—secara default **OFF**).
   - **Lokasi & Bluetooth:** Navigasi GPS/speedometer offline, area cuaca lokal kasar (`RYDNEX LINK`), dan pairing BLE terenkripsi.
-  - **Ekstra Head Unit Opsional (khusus `RYDNEX`, nonaktif hingga diaktifkan):** Mikrofon (hanya saat mengetuk `🎤 Mic`), Riwayat Panggilan (hanya jika *Intercom redial starts voice* diaktifkan), dan Akses Semua File (hanya jika *Persistent Data* lintas instalasi ulang diaktifkan).
+  - **Ekstra Head Unit Opsional (khusus `RYDNEX`, nonaktif hingga diaktifkan):** Mikrofon (hanya saat mengetuk `🎤 Mic`), Riwayat Panggilan (hanya jika *Intercom redial starts voice* diaktifkan), dan Akses Semua File (nonaktif secara default; hanya dipakai jika diizinkan di **Settings → Storage** untuk memindahkan folder data ke luar aplikasi atau ke kartu SD).
 
 ### Pengaturan Awal di Head Unit
 
 - **Head Unit Motor / HP Cadangan (`RYDNEX`):**
-  1. Jadikan **RYDNEX** sebagai aplikasi Home (launcher) bawaan.
-  2. Buka **Apps (grid) → Settings → Setup**, lalu berikan izin Lokasi (Selalu izinkan), Mikrofon (perintah suara), dan Akses Notifikasi (kontrol musik).
-  3. Buka **Settings → Maps** dan ketuk **Download** pada region Indonesia yang Anda lewati (unduhan 1-klik `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` dengan dukungan resume).
-  4. Buka **Settings → Voice** dan unduh suara Piper TTS offline untuk panduan navigasi.
+  1. Buka **Apps (grid) → Settings → Setup**, lalu berikan izin Lokasi (Selalu izinkan), Mikrofon (perintah suara), dan Akses Notifikasi (kontrol musik). Menjadikan **Home screen** (launcher bawaan) bersifat **opsional** (disarankan hanya untuk HP khusus di motor).
+  2. Buka **Settings → Maps** dan ketuk **Download** pada region Indonesia yang Anda lewati (unduhan 1-klik `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` dengan dukungan resume).
+  3. Buka **Settings → Voice** dan unduh suara Piper TTS offline untuk panduan navigasi.
 
 ### Instalasi `RYDNEX CAR` di Head Unit Android Mobil
 
-1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.2.0-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.2.0-armeabi-v7a.apk`**.
+1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.3.0-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.3.0-armeabi-v7a.apk`**.
 2. **Pasang lewat Flashdisk USB atau Wi-Fi:** Salin file `.apk` ke flashdisk USB FAT32, colok ke port USB head unit, lalu pasang melalui **File Manager / APK Installer** bawaan (atau unduh langsung lewat browser dengan hotspot HP).
 3. **Atur sebagai Aplikasi Navigasi (`NAVI`):** Buka **Car Settings → Navigation → Navigation App** (*Aplikasi Navigasi*) dan pilih **`RYDNEX CAR`** agar tombol fisik/layar **`NAVI`** (serta opsi *"Auto-start Navi on boot"* bila tersedia) membuka `RYDNEX CAR` secara langsung, lalu unduh peta di **Settings → Maps** dan suara Piper di **Settings → Voice**.
 
@@ -101,9 +100,9 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.2.0-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.3.0-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.2.0-*.apk`):**
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.3.0-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
 - **Pencarian Ketik Saat Jalan (`Settings → Ride / Drive → Di jalan`):**
   Gunakan toggle **Nonaktifkan pencarian saat berkendara / mengemudi** untuk memilih pencarian suara saja saat melaju (default **ON** di Motor) atau tetap izinkan pencarian ketik saat jalan (default **OFF** di `RYDNEX CAR`).
@@ -228,12 +227,16 @@ Terima getaran arah belokan langsung di pergelangan tangan pada smartwatch atau 
 
 <p align="center">
   <img src="screenshots/settings.jpg" width="49%" alt="Settings — Peta Offline Indonesia" />
-  <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Penyimpanan &amp; Backup" />
+  <img src="screenshots/settings_storage.jpg" width="49%" alt="Settings — Penyimpanan &amp; Folder Lokasi Data" />
 </p>
 <p align="center">
   <img src="screenshots/settings_about.jpg" width="75%" alt="Settings — About &amp; Telemetri Perangkat" />
 </p>
 
 - **Maps (`Settings → Maps`):** Unduh, perbarui, atau hapus 9 paket regional Indonesia. Saat tersambung Wi-Fi dan tidak sedang berkendara, RYDNEX dapat memperbarui region yang berubah secara otomatis di latar belakang.
-- **Storage (`Settings → Storage`):** Pantau pemakaian ruang Maps, Voices, Trips & logs, Temp cache, dan Backup dengan tombol `Clear cache`, `Clear log`, dan `Clear backup`.
+- **Storage &amp; `FOLDER LOKASI DATA` (`Settings → Storage`):**
+  - **Kartu Ringkasan 1-Kolom:** Pantau pemakaian ruang `Maps`, `Voices`, `Trips & logs`, dan `Temp cache`, lengkap dengan pill sisa penyimpanan perangkat (`bebas`) dan tombol pill `Clear temp cache`.
+  - **Manajer `FOLDER LOKASI DATA`:** Menampilkan 6 kategori terpisah (`Maps`, `Voices`, `Trips`, `Places`, `Trip plans`, `Maintenance`) dengan badge status (`INTERNAL`, `KUSTOM`, `SD LEPAS`) serta dialog `Aksi` (`Isi folder`, `Hapus data`, dan `Pindahkan folder` lewat pemilih folder sistem Android).
+  - **Kepemilikan Eksplisit User (Tanpa Folder Otomatis):** Memberi izin `Allow storage access` tidak pernah membuat folder eksternal atau memindahkan file diam-diam; semua kategori tetap di penyimpanan internal aplikasi sampai Anda memindahkannya. Setelah uninstall → install ulang, aplikasi mulai bersih di penyimpanan internal dan mengadopsi/mengimpor data lama saat kategori diarahkan kembali ke folder kustom Anda. `world-base.pmtiles` bawaan selalu tersimpan di internal aplikasi.
+  - **Berbagi Lintas Aplikasi (`RYDNEX` + `RYDNEX CAR`) &amp; Keamanan Kartu SD:** Mengarahkan `Maps` atau `Voices` di kedua aplikasi ke folder kustom yang sama langsung berbagi peta/suara (`0 MB` unduh ulang), sementara `Trips`, `Places`, `Trip plans`, dan `Maintenance` memisahkan backup `RYDNEX CAR` dengan prefiks `car_` agar log motor dan mobil tidak bercampur. Kartu SD eksternal menonaktifkan `mmap` SQLite (`PRAGMA mmap_size=0`) untuk mencegah crash `SIGBUS` dan kembali aman ke penyimpanan internal bila kartu SD terlepas.
 - **Update Aplikasi (`Settings → About → Check again`):** Mengecek rilis resmi `v3.x` terbaru di GitHub Releases. Versi rooted memasang update otomatis; versi non-rooted membuka installer Android.

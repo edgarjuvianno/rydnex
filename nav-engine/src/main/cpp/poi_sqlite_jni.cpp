@@ -110,7 +110,7 @@ jobjectArray marshalRows(JNIEnv* env, const std::vector<PoiRow>& rows, size_t co
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_id_moto_nav_engine_search_SqlitePoiSearch_nativeOpen(JNIEnv* env, jclass, jstring path) {
+Java_id_moto_nav_engine_search_SqlitePoiSearch_nativeOpen(JNIEnv* env, jclass, jstring path, jboolean disableMmap) {
   ensurePoiJni(env);
   std::string p = toStdString(env, path);
   if (p.empty()) return 0;
@@ -121,7 +121,9 @@ Java_id_moto_nav_engine_search_SqlitePoiSearch_nativeOpen(JNIEnv* env, jclass, j
     if (db) sqlite3_close_v2(db);
     return 0;
   }
-  const char* pragmas = sizeof(void*) == 4
+  const char* pragmas = disableMmap
+      ? "PRAGMA mmap_size=0; PRAGMA cache_size=-4000; PRAGMA temp_store=MEMORY;"
+      : sizeof(void*) == 4
       ? "PRAGMA mmap_size=16777216; PRAGMA cache_size=-2000; PRAGMA temp_store=MEMORY;"
       : "PRAGMA mmap_size=67108864; PRAGMA cache_size=-8000; PRAGMA temp_store=MEMORY;";
   sqlite3_exec(db, pragmas, nullptr, nullptr, nullptr);

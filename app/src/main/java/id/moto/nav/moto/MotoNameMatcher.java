@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import id.moto.nav.engine.search.PoiResult;
+import id.moto.nav.engine.packs.IslandPackManager;
 import id.moto.nav.engine.search.SqlitePoiSearch;
 import java.io.File;
 import java.util.List;
@@ -64,8 +65,8 @@ public final class MotoNameMatcher
     EXECUTOR.execute(() -> {
       if (cancelled.get())
         return;
-      File mapsDir = app.getExternalFilesDir("maps");
-      if (mapsDir != null && mapsDir.isDirectory())
+      File mapsDir = IslandPackManager.mapsDir(app);
+      if (mapsDir.isDirectory())
         SqlitePoiSearch.get().ensureLoaded(mapsDir);
 
       double lat = -6.9175;
