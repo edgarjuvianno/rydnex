@@ -157,9 +157,20 @@ Tap a direct `.apk` link below to download immediately from the **`v3.2.0`** rel
 
 > *Not sure whether your phone is 64-bit or 32-bit? Nearly all phones from 2018 onwards use **`arm64-v8a`**. You can also browse all versions and checksums on the **[GitHub Releases page](https://github.com/edgarjuvianno/rydnex/releases/latest)**.*
 
-1. Install the chosen `RYDNEX` APK on your head unit / spare phone and set **RYDNEX** as the default Home app (launcher).
+1. Install the chosen `RYDNEX` APK: on a **Motorcycle Head Unit / Spare Phone**, set **RYDNEX** as the default Home app (launcher). *(On a built-in **Android Car Head Unit**, keep the stock Car Launcher—see below!)*
 2. In **Settings → Maps**, download your regional offline map packs (`.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst`), and in **Settings → Voice**, download a Piper TTS voice.
 3. On your main phone, install `RYDNEX-LINK-v2.1.0-<abi>.apk` and pair over Bluetooth (see the [User Guide](docs/USER_GUIDE.md)).
+
+### Installing `RYDNEX CAR` on Android Car Head Units
+
+1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`arm64-v8a`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run 32-bit Android even on 64-bit chips—if `arm64-v8a` shows *"App not installed"*, install **`RYDNEX-CAR-v3.2.0-armeabi-v7a.apk`**.
+2. **Sideload via USB Flash Drive or Wi-Fi:** Copy the `.apk` to a FAT32 USB flash drive, plug it into the head unit's USB port, and install via the built-in **File Manager / APK Installer** (or download directly via browser over a Wi-Fi hotspot).
+3. **Bind to the `NAVI` Button (Recommended):** Open your head unit's **Car Settings → Navigation → Navigation App** (*Aplikasi Navigasi*) and select **`RYDNEX CAR`** so the physical/on-screen **`NAVI`** button (and optional *"Auto-start Navi on boot"*) launches `RYDNEX CAR` directly.
+
+> [!CAUTION]
+> **NEVER set `RYDNEX CAR` as the Default Home Launcher on a built-in or aftermarket Android Car Head Unit!**
+> Keep your **Car Launcher** selected if Android prompts *"Select a Home app"* (Home Launcher mode is **only** for standalone spare phones/tablets mounted on a dashboard).
+> **Why:** Factory Car Head Unit launchers initialize and bridge the vehicle's hardware **MCU controller** (FM/AM Radio, DSP/amplifier audio routing, Steering Wheel Controls / SWC, CANBUS AC/door overlays, 360°/reverse camera UI hooks, and factory Car Settings). Replacing the factory launcher can break radio/audio/SWC or lock you out of factory head-unit settings.
 
 ### Google Play Protect First-Install Notice
 

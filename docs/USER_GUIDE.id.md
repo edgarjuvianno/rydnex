@@ -45,10 +45,23 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
   - **Ekstra Head Unit Opsional (khusus `RYDNEX`, nonaktif hingga diaktifkan):** Mikrofon (hanya saat mengetuk `🎤 Mic`), Riwayat Panggilan (hanya jika *Intercom redial starts voice* diaktifkan), dan Akses Semua File (hanya jika *Persistent Data* lintas instalasi ulang diaktifkan).
 
 ### Pengaturan Awal di Head Unit
-1. Jadikan **RYDNEX** sebagai aplikasi Home (launcher) bawaan.
-2. Buka **Apps (grid) → Settings → Setup**, lalu berikan izin Lokasi (Selalu izinkan), Mikrofon (perintah suara), dan Akses Notifikasi (kontrol musik).
-3. Buka **Settings → Maps** dan ketuk **Download** pada region Indonesia yang Anda lewati (unduhan 1-klik `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` dengan dukungan resume).
-4. Buka **Settings → Voice** dan unduh suara Piper TTS offline untuk panduan navigasi.
+
+- **Head Unit Motor / HP Cadangan (`RYDNEX`):**
+  1. Jadikan **RYDNEX** sebagai aplikasi Home (launcher) bawaan.
+  2. Buka **Apps (grid) → Settings → Setup**, lalu berikan izin Lokasi (Selalu izinkan), Mikrofon (perintah suara), dan Akses Notifikasi (kontrol musik).
+  3. Buka **Settings → Maps** dan ketuk **Download** pada region Indonesia yang Anda lewati (unduhan 1-klik `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` dengan dukungan resume).
+  4. Buka **Settings → Voice** dan unduh suara Piper TTS offline untuk panduan navigasi.
+
+### Instalasi `RYDNEX CAR` di Head Unit Android Mobil
+
+1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.2.0-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.2.0-armeabi-v7a.apk`**.
+2. **Pasang lewat Flashdisk USB atau Wi-Fi:** Salin file `.apk` ke flashdisk USB FAT32, colok ke port USB head unit, lalu pasang melalui **File Manager / APK Installer** bawaan (atau unduh langsung lewat browser dengan hotspot HP).
+3. **Atur sebagai Aplikasi Navigasi (`NAVI`):** Buka **Car Settings → Navigation → Navigation App** (*Aplikasi Navigasi*) dan pilih **`RYDNEX CAR`** agar tombol fisik/layar **`NAVI`** (serta opsi *"Auto-start Navi on boot"* bila tersedia) membuka `RYDNEX CAR` secara langsung, lalu unduh peta di **Settings → Maps** dan suara Piper di **Settings → Voice**.
+
+> [!CAUTION]
+> **JANGAN PERNAH menjadikan `RYDNEX CAR` sebagai Default Home Launcher di Head Unit Android Mobil!**
+> Jika Android memunculkan pilihan *"Select a Home app"*, selalu pilih kembali **Car Launcher** bawaan pabrik. (Mode Home Launcher **hanya** untuk HP/tablet cadangan mandiri yang dipasang di dashboard.)
+> **Alasannya:** Launcher bawaan head unit mobil menginisialisasi dan menjembatani **MCU controller** kendaraan (Radio FM/AM, routing audio DSP/amplifier, tombol setir / Steering Wheel Control, tampilan CANBUS AC/pintu, kamera mundur/360°, serta Car Settings pabrik). Mengganti launcher bawaan dapat membuat radio/audio/SWC tidak berfungsi atau mengunci akses ke pengaturan pabrik head unit.
 
 <p align="center">
   <img src="screenshots/settings_setup.jpg" width="49%" alt="Settings — Setup" />
@@ -88,7 +101,7 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.1.0-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.2.0-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
 - **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.2.0-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.

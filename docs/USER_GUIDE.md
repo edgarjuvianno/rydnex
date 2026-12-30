@@ -45,10 +45,23 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
   - **Optional Head-Unit Extras (`RYDNEX` only, off until enabled):** Microphone (only while tapping `🎤 Mic`), Call Log (only if *Intercom redial starts voice* is enabled), and All-Files Access (only if *Persistent Data* across reinstalls is enabled).
 
 ### Initial Setup on the Head Unit
-1. Set **RYDNEX** as your default Home app (launcher).
-2. Open **Apps (grid) → Settings → Setup** and grant Location (Always), Microphone (for voice commands), and Notification access (for Music Controls).
-3. Open **Settings → Maps** and tap **Download** on the Indonesian regions you ride in (1-click `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` download with resume support).
-4. Open **Settings → Voice** and download an offline Piper voice for turn-by-turn guidance.
+
+- **Motorcycle Head Unit / Spare Phone (`RYDNEX`):**
+  1. Set **RYDNEX** as your default Home app (launcher).
+  2. Open **Apps (grid) → Settings → Setup** and grant Location (Always), Microphone (for voice commands), and Notification access (for Music Controls).
+  3. Open **Settings → Maps** and tap **Download** on the Indonesian regions you ride in (1-click `.pmtiles` + `.valhalla.tar.zst` + `.poi.db.zst` download with resume support).
+  4. Open **Settings → Voice** and download an offline Piper voice for turn-by-turn guidance.
+
+### Installing `RYDNEX CAR` on Android Car Head Units
+
+1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.2.0-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.2.0-armeabi-v7a.apk`**.
+2. **Install via USB Flash Drive or Wi-Fi:** Copy the `.apk` onto a FAT32 USB flash drive, plug it into the head unit's USB port, and install via the built-in **File Manager / APK Installer** (or download directly in the head unit's browser via phone hotspot).
+3. **Bind to the Head Unit `NAVI` Setting:** Open **Car Settings → Navigation → Navigation App** and choose **`RYDNEX CAR`** to bind your physical/on-screen **`NAVI`** button (and optional *"Auto-start Navi on boot"*), then download your offline map packs in **Settings → Maps** and a Piper voice in **Settings → Voice**.
+
+> [!CAUTION]
+> **NEVER set `RYDNEX CAR` as the Default Home Launcher on an Android Car Head Unit!**
+> If Android asks *"Select a Home app"*, always keep your factory **Car Launcher** selected. (Home Launcher mode is **only** for standalone spare phones or tablets mounted on a dashboard.)
+> **Why:** Factory Car Head Unit launchers initialize and bridge the vehicle's hardware **MCU controller** (FM/AM Radio, DSP/amplifier audio routing, Steering Wheel Controls / SWC, CANBUS AC/door overlays, 360°/reverse camera UI hooks, and factory Car Settings). Replacing the factory launcher can break radio/audio/SWC or lock you out of factory head-unit settings.
 
 <p align="center">
   <img src="screenshots/settings_setup.jpg" width="49%" alt="Settings — Setup" />
@@ -88,7 +101,7 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.1.0-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.2.0-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
 - **On Rooted RYDNEX (`rooted-RYDNEX-v3.2.0-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
