@@ -305,7 +305,55 @@ public class MessagesTest
   public void placeAckRoundTrip() throws ProtocolException
   {
     assertEquals("p7", Messages.parsePlaceAck(Messages.placeAck("p7")));
+    Messages.Ack legacy = Messages.parsePlaceAckFull(Messages.placeAck("p7"));
+    assertEquals("p7", legacy.id);
+    assertTrue(legacy.ok);
+    assertEquals("", legacy.error);
+
+    Message okMsg = Messages.placeAck("p8", true, "");
+    assertEquals("{\"id\":\"p8\",\"ok\":true}", okMsg.text());
+    Messages.Ack okAck = Messages.parsePlaceAckFull(okMsg);
+    assertEquals("p8", okAck.id);
+    assertTrue(okAck.ok);
+    assertEquals("", okAck.error);
+    assertEquals("p8", Messages.parsePlaceAck(okMsg));
+
+    Message failMsg = Messages.placeAck("p9", false, "no_route");
+    assertEquals("{\"id\":\"p9\",\"ok\":false,\"err\":\"no_route\"}", failMsg.text());
+    Messages.Ack failAck = Messages.parsePlaceAckFull(failMsg);
+    assertEquals("p9", failAck.id);
+    assertFalse(failAck.ok);
+    assertEquals("no_route", failAck.error);
+    assertEquals("p9", Messages.parsePlaceAck(failMsg));
+
     assertThrows(ProtocolException.class, () -> Messages.parsePlaceAck(Message.json(Protocol.PLACE_ACK, "{}")));
+    assertThrows(ProtocolException.class, () -> Messages.parsePlaceAckFull(Message.json(Protocol.PLACE_ACK, "{}")));
+  }
+
+  @Test
+  public void tripAckRoundTrip() throws ProtocolException
+  {
+    assertEquals("t1", Messages.parseTripAck(Messages.tripAck("t1")));
+    Messages.Ack legacy = Messages.parseTripAckFull(Messages.tripAck("t1"));
+    assertEquals("t1", legacy.id);
+    assertTrue(legacy.ok);
+    assertEquals("", legacy.error);
+
+    Message okMsg = Messages.tripAck("t2", true, "");
+    assertEquals("{\"id\":\"t2\",\"ok\":true}", okMsg.text());
+    Messages.Ack okAck = Messages.parseTripAckFull(okMsg);
+    assertEquals("t2", okAck.id);
+    assertTrue(okAck.ok);
+    assertEquals("", okAck.error);
+
+    Message failMsg = Messages.tripAck("t3", false, "import_failed");
+    assertEquals("{\"id\":\"t3\",\"ok\":false,\"err\":\"import_failed\"}", failMsg.text());
+    Messages.Ack failAck = Messages.parseTripAckFull(failMsg);
+    assertEquals("t3", failAck.id);
+    assertFalse(failAck.ok);
+    assertEquals("import_failed", failAck.error);
+
+    assertThrows(ProtocolException.class, () -> Messages.parseTripAckFull(Message.json(Protocol.TRIP_ACK, "{}")));
   }
   @Test
   public void weatherRoundTrip() throws ProtocolException

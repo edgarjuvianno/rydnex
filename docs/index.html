@@ -1784,12 +1784,12 @@
           }
         }
         var tag = (rel && rel.tag_name) ? rel.tag_name : 'latest';
-        var ver = tag.indexOf('v') === 0 ? tag.slice(1) : '3.3.0';
+        var ver = tag.indexOf('v') === 0 ? tag.slice(1) : '3.3.1';
         var fallbackName = r === 'moto'
           ? (isRoot ? 'rooted-' : '') + 'RYDNEX-v' + ver + '-' + aAbi + '.apk'
           : r === 'car'
             ? 'RYDNEX-CAR-v' + ver + '-' + aAbi + '.apk'
-            : 'RYDNEX-LINK-v2.1.0-' + aAbi + '.apk';
+            : 'RYDNEX-LINK-v2.1.1-' + aAbi + '.apk';
         return {
           found: false,
           name: fallbackName,
@@ -1819,6 +1819,16 @@
         }
       }
 
+      function getLiveLinkVer(rel) {
+        if (rel && Array.isArray(rel.assets)) {
+          for (var i = 0; i < rel.assets.length; i++) {
+            var lm = rel.assets[i].name && rel.assets[i].name.match(/^RYDNEX-LINK-(v[\d.]+)-/i);
+            if (lm) return lm[1];
+          }
+        }
+        return 'v2.1.1';
+      }
+
       function render() {
         applyRootThemeAndLang();
         var id = state.lang === 'id';
@@ -1834,13 +1844,7 @@
 
         // Hero version pill (live tag if loaded)
         var rel = state.telemetry.release;
-        var linkVer = 'v2.1.0';
-        if (rel && Array.isArray(rel.assets)) {
-          for (var i = 0; i < rel.assets.length; i++) {
-            var lm = rel.assets[i].name && rel.assets[i].name.match(/^RYDNEX-LINK-(v[\d.]+)-/i);
-            if (lm) { linkVer = lm[1]; break; }
-          }
-        }
+        var linkVer = getLiveLinkVer(rel);
         var mainTag = (rel && rel.tag_name) ? rel.tag_name : 'Latest FOSS Release';
         document.getElementById('hero-ver').textContent = rel
           ? ('RYDNEX ' + mainTag + ' · RYDNEX CAR ' + mainTag + ' · LINK ' + linkVer)
@@ -1904,13 +1908,7 @@
 
         var badgeEl = document.getElementById('release-api-badge');
         var rel = state.telemetry.release;
-        var linkVer = 'v2.1.0';
-        if (rel && Array.isArray(rel.assets)) {
-          for (var i = 0; i < rel.assets.length; i++) {
-            var lm = rel.assets[i].name && rel.assets[i].name.match(/^RYDNEX-LINK-(v[\d.]+)-/i);
-            if (lm) { linkVer = lm[1]; break; }
-          }
-        }
+        var linkVer = getLiveLinkVer(rel);
         if (state.loading) {
           badgeEl.innerHTML = '<span class="status-badge status-neutral">⏳ '
             + esc(id ? 'Memuat rilis terbaru dari GitHub API…' : 'Fetching latest GitHub Release…') + '</span>';
@@ -2139,7 +2137,7 @@
             ]
           },
           link: {
-            h: id ? 'RYDNEX LINK v2.1.0 & Getar Belokan Smartwatch Tanpa Aplikasi Jam' : 'RYDNEX LINK v2.1.0 & Zero-App Smartwatch Turn-by-Turn Alerts',
+            h: id ? 'RYDNEX LINK ' + getLiveLinkVer(state.telemetry.release) + ' & Getar Belokan Smartwatch Tanpa Aplikasi Jam' : 'RYDNEX LINK ' + getLiveLinkVer(state.telemetry.release) + ' & Zero-App Smartwatch Turn-by-Turn Alerts',
             pts: id ? [
               'Terhubung hemat daya lewat Bluetooth Low Energy (BLE) terenkripsi dari HP utama di saku tanpa menguras hotspot Wi-Fi.',
               'Meneruskan prakiraan hujan 12 jam, arus kemacetan & insiden TomTom, kontrol musik, telepon, GPX, & Find My Bike.',

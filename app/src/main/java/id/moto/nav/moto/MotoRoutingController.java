@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -59,11 +60,23 @@ public final class MotoRoutingController
     }
   }
 
+  private static final class BuildWaiter
+  {
+    final Consumer<Boolean> callback;
+    int attachedGen;
+
+    BuildWaiter(@NonNull Consumer<Boolean> callback)
+    {
+      this.callback = callback;
+    }
+  }
+
   private static final MotoRoutingController INSTANCE = new MotoRoutingController();
 
   private final Handler mMain = new Handler(Looper.getMainLooper());
   private final ExecutorService mExec = Executors.newSingleThreadExecutor(r -> new Thread(r, "moto-routing"));
   private final AtomicInteger mBuildGen = new AtomicInteger();
+  private final List<BuildWaiter> mBuildWaiters = new ArrayList<>();
 
   @Nullable private Context mContext;
   @Nullable private MapSceneController mMapScene;
@@ -190,6 +203,70 @@ public final class MotoRoutingController
     return mBuildState == BuildState.BUILT && !mRouteOptions.isEmpty();
   }
 
+  public void awaitNextBuildResult(@NonNull Consumer<Boolean> cb)
+  {
+    if (Looper.myLooper() == Looper.getMainLooper())
+      mBuildWaiters.add(new BuildWaiter(cb));
+    else
+      mMain.post(() -> mBuildWaiters.add(new BuildWaiter(cb)));
+  }
+
+  private void bindOrSupersedeWaiters(int newGen)
+  {
+    if (mBuildWaiters.isEmpty())
+      return;
+    List<BuildWaiter> superseded = null;
+    for (int i = mBuildWaiters.size() - 1; i >= 0; i--)
+    {
+      BuildWaiter w = mBuildWaiters.get(i);
+      if (w.attachedGen > 0)
+      {
+        mBuildWaiters.remove(i);
+        if (superseded == null)
+          superseded = new ArrayList<>();
+        superseded.add(w);
+      }
+      else
+      {
+        w.attachedGen = newGen;
+      }
+    }
+    if (superseded != null)
+      for (int i = superseded.size() - 1; i >= 0; i--)
+        superseded.get(i).callback.accept(false);
+  }
+
+  private void notifyWaitersForGen(int gen, boolean ok)
+  {
+    if (mBuildWaiters.isEmpty())
+      return;
+    List<BuildWaiter> matched = null;
+    for (int i = mBuildWaiters.size() - 1; i >= 0; i--)
+    {
+      BuildWaiter w = mBuildWaiters.get(i);
+      if (w.attachedGen == gen)
+      {
+        mBuildWaiters.remove(i);
+        if (matched == null)
+          matched = new ArrayList<>();
+        matched.add(w);
+      }
+    }
+    if (matched != null)
+      for (int i = matched.size() - 1; i >= 0; i--)
+        matched.get(i).callback.accept(ok);
+  }
+
+  private void drainAllWaiters(boolean ok)
+  {
+    if (mBuildWaiters.isEmpty())
+      return;
+    List<BuildWaiter> all = new ArrayList<>(mBuildWaiters);
+    mBuildWaiters.clear();
+    for (BuildWaiter w : all)
+      w.callback.accept(ok);
+  }
+
   public void requestMotoAutoStart()
   {
     mMotoAutoStart = true;
@@ -263,11 +340,13 @@ public final class MotoRoutingController
     mCachedInfo = null;
     if (savedLine != null && savedLine.length >= 4 && start != null && !mMotoAutoStart)
     {
-      mBuildGen.incrementAndGet();
+      final int gen = mBuildGen.incrementAndGet();
+      bindOrSupersedeWaiters(gen);
       mBuildState = BuildState.NONE;
       if (mMapScene != null)
         mMapScene.showPreviewLine(savedLine, true);
       MotoBar.onRoutePlanChanged();
+      notifyWaitersForGen(gen, true);
       return;
     }
     checkAndBuildRoute();
@@ -311,6 +390,7 @@ public final class MotoRoutingController
       mRouteOptions = Collections.emptyList();
       mCachedInfo = null;
       MotoBar.onRoutePlanChanged();
+      drainAllWaiters(false);
       return;
     }
     mPlanning = true;
@@ -319,6 +399,7 @@ public final class MotoRoutingController
     mActiveRouteIndex = 0;
     mCachedInfo = null;
     final int gen = mBuildGen.incrementAndGet();
+    bindOrSupersedeWaiters(gen);
     final MotoCostingProfile profile = mProfile;
     final List<ValhallaOfflineRouter.LatLon> pts = new ArrayList<>(2 + mStops.size());
     pts.add(new ValhallaOfflineRouter.LatLon(start.getLat(), start.getLon()));
@@ -352,7 +433,10 @@ public final class MotoRoutingController
       Log.i(TAG, "Valhalla route built profile=" + profile + " count=" + options.size() + " ms=" + elapsed);
       mMain.post(() -> {
         if (gen != mBuildGen.get())
+        {
+          notifyWaitersForGen(gen, false);
           return;
+        }
         if (options.isEmpty())
         {
           mBuildState = BuildState.ERROR;
@@ -363,6 +447,7 @@ public final class MotoRoutingController
             mMapScene.clearRoutes();
           mMotoAutoStart = false;
           MotoBar.onRoutePlanChanged();
+          notifyWaitersForGen(gen, false);
           return;
         }
         mRouteOptions = options;
@@ -372,6 +457,7 @@ public final class MotoRoutingController
         if (mMapScene != null)
           mMapScene.showRoutes(options, 0, true);
         MotoBar.onRoutePlanChanged();
+        notifyWaitersForGen(gen, true);
         if (mMotoAutoStart)
         {
           mMotoAutoStart = false;
@@ -551,6 +637,7 @@ public final class MotoRoutingController
     }
     MotoBar.onRoutePlanChanged();
     MotoBar.onNavigationTick();
+    drainAllWaiters(false);
   }
 
   private void stopBridge()

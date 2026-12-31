@@ -41,7 +41,7 @@ public final class MotoTrafficOverlay
   private static final long UNLINKED_STALE_MS = 5 * 60_000L;
   private static final long MIN_REQUEST_INTERVAL_MS = 15_000L;
   private static final long OUTSIDE_TILE_MAX_MS = 30_000L;
-  private static final double MAX_VIEWPORT_SPAN_DEG = 2.0 * 360.0 / 4096.0;
+  private static final double MAX_VIEWPORT_SPAN_DEG = 4.0 * 360.0 / 4096.0;
   private static final double CORRIDOR_TOLERANCE_M = 200.0;
   private static final double CORRIDOR_CELL_DEG = 0.002;
   private static final long BACKOFF_INTERVAL_MS = 60_000L;
@@ -66,13 +66,23 @@ public final class MotoTrafficOverlay
     {
       if (!mSampling)
         return;
-      expireIfStale(SystemClock.elapsedRealtime());
+      long now = SystemClock.elapsedRealtime();
+      expireIfStale(now);
+      boolean linked = MotoLinkServer.get(mContext).isLinked();
+      if (linked && !mWasLinked)
+      {
+        mNextRetryMs = 0;
+        mLastRequestMs = 0;
+      }
+      mWasLinked = linked;
       checkViewport();
       mMainHandler.postDelayed(this, VIEWPORT_POLL_MS);
     }
   };
 
   @Nullable private ClosureListener mClosureListener;
+  private final NavSessionState.NavigationStateListener mNavListener =
+      navigating -> mMainHandler.post(this::renderCachedSegments);
   // While sampling is off nothing ticks, so this keeps ageing out the drawn flow.
   private final Runnable mOffTick = new Runnable() {
     @Override
@@ -86,6 +96,7 @@ public final class MotoTrafficOverlay
     }
   };
   private boolean mSampling;
+  private boolean mWasLinked;
   private volatile boolean mFetchInFlight;
   private volatile long mFetchedTile = NO_TILE;
   private long mPendingTile = NO_TILE;
@@ -97,6 +108,8 @@ public final class MotoTrafficOverlay
   private volatile long mNextRetryMs;
   private boolean mZoomCleared;
   private boolean mScreenCleared;
+  @NonNull private volatile List<ParsedSegment> mLastSegments = Collections.emptyList();
+  private boolean mLayerDrawn;
 
   public MotoTrafficOverlay(@NonNull Context context)
   {
@@ -116,6 +129,8 @@ public final class MotoTrafficOverlay
       // A new scene starts empty: whatever was cached for the old one is gone.
       mFetchedTile = NO_TILE;
       mLastSuccessMs = 0;
+      mLastSegments = Collections.emptyList();
+      mLayerDrawn = false;
     }
     mMapScene = mapScene;
   }
@@ -165,11 +180,13 @@ public final class MotoTrafficOverlay
 
   public void attach()
   {
+    NavSessionState.get().addNavigationStateListener(mNavListener);
     setSampling(true);
   }
 
   public void detach()
   {
+    NavSessionState.get().removeNavigationStateListener(mNavListener);
     setSampling(false);
   }
 
@@ -187,6 +204,8 @@ public final class MotoTrafficOverlay
     mStaleCleared = true;
     mLastSuccessMs = 0;
     mFetchedTile = NO_TILE;
+    mLastSegments = Collections.emptyList();
+    mLayerDrawn = false;
     Log.i(TAG, "Traffic data expired (linkOff=" + linkOff + "), clearing overlay");
     clear();
   }
@@ -207,11 +226,7 @@ public final class MotoTrafficOverlay
       }
       return;
     }
-    if (mScreenCleared)
-    {
-      mScreenCleared = false;
-      mFetchedTile = NO_TILE;
-    }
+    mScreenCleared = false;
 
     double[] center = viewportCenter();
     if (center == null)
@@ -236,18 +251,31 @@ public final class MotoTrafficOverlay
     mZoomCleared = false;
 
     long now = SystemClock.elapsedRealtime();
-    if (now < mNextRetryMs || now - mLastRequestMs < MIN_REQUEST_INTERVAL_MS)
-      return;
-
     long tile = tileKey(center[0], center[1]);
     if (tile == mFetchedTile)
     {
       mPendingTile = NO_TILE;
       mOutsideTileSinceMs = 0;
-      if (now - mLastSuccessMs >= REFRESH_INTERVAL_MS)
-        fetchTile(center, tile);
-      return;
+      if (!mLayerDrawn)
+      {
+        if (!mLastSegments.isEmpty() && now - mLastSuccessMs < REFRESH_INTERVAL_MS)
+        {
+          renderCachedSegments();
+          return;
+        }
+        mFetchedTile = NO_TILE;
+      }
+      else
+      {
+        if (now - mLastSuccessMs >= REFRESH_INTERVAL_MS && now >= mNextRetryMs
+            && now - mLastRequestMs >= MIN_REQUEST_INTERVAL_MS)
+          fetchTile(center, tile);
+        return;
+      }
     }
+
+    if (now < mNextRetryMs || now - mLastRequestMs < MIN_REQUEST_INTERVAL_MS)
+      return;
 
     if (mOutsideTileSinceMs == 0)
       mOutsideTileSinceMs = now;
@@ -348,109 +376,115 @@ public final class MotoTrafficOverlay
     if (!okStatus)
     {
       mNextRetryMs = SystemClock.elapsedRealtime() + BACKOFF_INTERVAL_MS;
+      return;
+    }
+    mFetchedTile = tile;
+    mLastSuccessMs = fetchStartedAt;
+    mStaleCleared = false;
+    mNextRetryMs = 0;
+    mLastSegments = collected.isEmpty() ? Collections.emptyList() : new ArrayList<>(collected);
+    mMainHandler.post(this::renderCachedSegments);
+  }
+
+  private void renderCachedSegments()
+  {
+    if (!mSampling)
+      return;
+    if (sMenuScreenOpen)
+    {
+      mScreenCleared = true;
+      clear();
+      return;
+    }
+    if (isZoomedFarOut())
+    {
+      mZoomCleared = true;
+      clear();
+      return;
+    }
+    List<ParsedSegment> segs = mLastSegments;
+    if (segs.isEmpty())
+    {
+      clear();
+      return;
+    }
+
+    boolean navigating = NavSessionState.get().isNavigating();
+    List<ParsedSegment> drawing;
+    double[] route = null;
+    if (navigating)
+    {
+      route = NavSessionState.get().getActiveRouteLine();
+      if (route == null || route.length < 4)
+      {
+        clear();
+        return;
+      }
+      drawing = filterNearRoute(segs, route);
     }
     else
     {
-      mFetchedTile = tile;
-      mLastSuccessMs = fetchStartedAt;
-      mStaleCleared = false;
-      mNextRetryMs = 0;
-    }
-    if (collected.isEmpty())
-    {
-      if (okStatus)
+      if (!DRAW_WHEN_IDLE)
+      {
         clear();
+        return;
+      }
+      drawing = segs;
+    }
+
+    if (drawing.isEmpty())
+    {
+      clear();
       return;
     }
-    mMainHandler.post(() -> {
-      if (!mSampling)
-        return;
-      if (sMenuScreenOpen)
-      {
-        mFetchedTile = NO_TILE;
-        mScreenCleared = true;
-        clear();
-        return;
-      }
-      if (isZoomedFarOut())
-      {
-        mFetchedTile = NO_TILE;
-        clear();
-        return;
-      }
 
-      boolean navigating = NavSessionState.get().isNavigating();
-      List<ParsedSegment> drawing;
-      double[] route = null;
-      if (navigating)
+    ClosureListener listener = mClosureListener;
+    if (listener != null && navigating)
+    {
+      double riderAt = Double.NaN;
+      double[] cumulative = null;
+      Location loc = MotoGpsLocation.get(mContext);
+      if (route != null && loc != null)
       {
-        route = NavSessionState.get().getActiveRouteLine();
-        if (route == null || route.length < 4)
-        {
-          mFetchedTile = NO_TILE;
-          return;
-        }
-        drawing = filterNearRoute(collected, route);
+        cumulative = cumulativeMeters(route);
+        int riderIdx = nearestRouteIndex(route, loc.getLatitude(), loc.getLongitude());
+        if (riderIdx >= 0)
+          riderAt = cumulative[riderIdx];
       }
-      else
-      {
-        if (!DRAW_WHEN_IDLE)
-        {
-          clear();
-          return;
-        }
-        drawing = collected;
-      }
-
-      if (drawing.isEmpty())
-      {
-        clear();
-        return;
-      }
-
-      ClosureListener listener = mClosureListener;
-      if (listener != null && navigating)
-      {
-        double riderAt = Double.NaN;
-        double[] cumulative = null;
-        Location loc = MotoGpsLocation.get(mContext);
-        if (route != null && loc != null)
-        {
-          cumulative = cumulativeMeters(route);
-          int riderIdx = nearestRouteIndex(route, loc.getLatitude(), loc.getLongitude());
-          if (riderIdx >= 0)
-            riderAt = cumulative[riderIdx];
-        }
-        for (ParsedSegment seg : drawing)
-        {
-          if (seg.level != LEVEL_CLOSED || seg.latLons.length < 2)
-            continue;
-          if (!Double.isNaN(riderAt) && cumulative != null && route != null)
-          {
-            int segIdx = nearestRouteIndex(route, seg.latLons[0], seg.latLons[1]);
-            if (segIdx >= 0 && cumulative[segIdx] < riderAt - 100.0)
-              continue;
-          }
-          listener.onRoadClosed(seg.id, seg.latLons[0], seg.latLons[1]);
-        }
-      }
-
-      List<TrafficLayerRenderer.FlowSegment> flowSegments = new ArrayList<>(drawing.size());
       for (ParsedSegment seg : drawing)
       {
-        if (seg.latLons.length >= 4)
-          flowSegments.add(new TrafficLayerRenderer.FlowSegment(seg.level, seg.latLons));
+        if (seg.level != LEVEL_CLOSED || seg.latLons.length < 2)
+          continue;
+        if (!Double.isNaN(riderAt) && cumulative != null && route != null)
+        {
+          int segIdx = nearestRouteIndex(route, seg.latLons[0], seg.latLons[1]);
+          if (segIdx >= 0 && cumulative[segIdx] < riderAt - 100.0)
+            continue;
+        }
+        listener.onRoadClosed(seg.id, seg.latLons[0], seg.latLons[1]);
       }
-      if (flowSegments.isEmpty())
-        return;
+    }
 
-      MapSceneController scene = mMapScene;
-      if (scene != null)
-      {
-        scene.getTrafficRenderer().setTrafficSegments(flowSegments);
-        mZoomCleared = false;
-      }
-    });
+    List<TrafficLayerRenderer.FlowSegment> flowSegments = new ArrayList<>(drawing.size());
+    for (ParsedSegment seg : drawing)
+    {
+      if (seg.latLons.length >= 4)
+        flowSegments.add(new TrafficLayerRenderer.FlowSegment(seg.level, seg.latLons));
+    }
+    if (flowSegments.isEmpty())
+    {
+      clear();
+      return;
+    }
+
+    MapSceneController scene = mMapScene;
+    if (scene != null)
+    {
+      scene.getTrafficRenderer().setTrafficSegments(flowSegments);
+      mLayerDrawn = true;
+      mZoomCleared = false;
+      mScreenCleared = false;
+    }
   }
 
   private static double[] cumulativeMeters(double[] route)
@@ -569,6 +603,7 @@ public final class MotoTrafficOverlay
   public void clear()
   {
     Runnable r = () -> {
+      mLayerDrawn = false;
       MapSceneController scene = mMapScene;
       if (scene != null)
         scene.getTrafficRenderer().clearTraffic();
@@ -582,6 +617,8 @@ public final class MotoTrafficOverlay
   public void shutdown()
   {
     detach();
+    mLastSegments = Collections.emptyList();
+    mLayerDrawn = false;
     mMainHandler.removeCallbacksAndMessages(null);
     clear();
     mParseExecutor.shutdownNow();

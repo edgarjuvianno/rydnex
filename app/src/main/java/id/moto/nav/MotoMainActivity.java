@@ -408,6 +408,7 @@ public final class MotoMainActivity extends AppCompatActivity
   {
     stopSim();
     MotoBar.closePanels();
+    mMapScene.clearSelectedPlace();
     mMotoPlanStops = null;
     mMotoPlanSymbols = null;
     Location loc = MotoGpsLocation.get(this);
@@ -434,7 +435,7 @@ public final class MotoMainActivity extends AppCompatActivity
                             @Nullable double[] savedLine)
   {
     stopSim();
-    MotoBar.closePanels();
+    mMapScene.clearSelectedPlace();
     cancelMotoPending();
     if (start == null && MotoGpsLocation.get(this) == null)
     {

@@ -854,6 +854,72 @@ final class I18n
            "Touring (400 m + 70 m)");
     ID.put("Compact (70 m only)",
            "Ringkas (70 m saja)");
+    ID.put("Showing on RYDNEX map…",
+           "Menampilkan di peta RYDNEX…");
+    ID.put("Calculating route on RYDNEX…",
+           "Menghitung rute di RYDNEX…");
+    ID.put("Saving place on RYDNEX…",
+           "Menyimpan tempat di RYDNEX…");
+    ID.put("Shown on RYDNEX map ✓",
+           "Ditampilkan di peta RYDNEX ✓");
+    ID.put("Route ready on RYDNEX ✓",
+           "Rute siap di RYDNEX ✓");
+    ID.put("Saved on RYDNEX ✓",
+           "Tersimpan di RYDNEX ✓");
+    ID.put("RYDNEX is waiting for a GPS fix",
+           "RYDNEX sedang menunggu sinyal GPS");
+    ID.put("RYDNEX couldn't calculate a route (check offline map)",
+           "RYDNEX gagal menghitung rute (cek peta offline)");
+    ID.put("Sending to ",
+           "Mengirim ke ");
+    ID.put("Waiting for RYDNEX to import and save the route…",
+           "Menunggu RYDNEX mengimpor dan menyimpan rute…");
+    ID.put("RYDNEX couldn't import this GPX route.",
+           "RYDNEX gagal mengimpor rute GPX ini.");
+    ID.put("1 paired head unit",
+           "1 head unit terhubung");
+    ID.put("Battery",
+           "Baterai");
+    ID.put("Charging",
+           "Mengisi daya");
+    ID.put("Couldn't reach GitHub",
+           "Tidak dapat menghubungi GitHub");
+    ID.put("No apps",
+           "Tidak ada aplikasi");
+    ID.put("Notification access needed",
+           "Perlu akses notifikasi");
+    ID.put("Pair your Head Unit",
+           "Hubungkan Head Unit Anda");
+    ID.put("Refresh",
+           "Muat ulang");
+    ID.put("Rides on RYDNEX",
+           "Perjalanan di RYDNEX");
+    ID.put("Tap Check to look for updates on GitHub",
+           "Ketuk Cek untuk memeriksa update di GitHub");
+    ID.put("Tap to open",
+           "Ketuk untuk buka");
+    ID.put("Tap to turn on",
+           "Ketuk untuk aktifkan");
+    ID.put("Traffic off",
+           "Traffic mati");
+    ID.put("Update available: ",
+           "Update tersedia: ");
+    ID.put("Weather off",
+           "Cuaca mati");
+    ID.put("d ago",
+           "h lalu");
+    ID.put("h ago",
+           "j lalu");
+    ID.put("min ago",
+           "mnt lalu");
+    ID.put("today",
+           "hari ini");
+    ID.put("yesterday",
+           "kemarin");
+    ID.put("Previous item continues sending in background",
+           "Item sebelumnya tetap dikirim di latar belakang");
+    ID.put("Trip continues sending in background",
+           "Rute tetap dikirim di latar belakang");
   }
 
   private I18n() {}

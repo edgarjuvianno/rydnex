@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.3.1 & RYDNEX LINK 2.1.1 / 2026-12-31]
+### Fixed & Improved
+- **Full Bahasa Indonesia Localization (`MotoI18n` & `I18n`):** Activated `MotoI18n.init(this)` at `MotoApp.onCreate()` before storage init, persisted `app_lang` (`"id"`/`"en"`) via `.commit()` + `AppCompatDelegate.setApplicationLocales(...)` across Android 7.1–16, completed 45 missing translations (`1,182` total strings across `RYDNEX` & `RYDNEX LINK`), and fixed the `"Bookmark · "` label typo.
+- **Real-Execution BLE Confirmations (`PLACE_ACK` `0x61` & `TRIP_ACK` `0x63`):** `RYDNEX LINK` now waits for real execution confirmation from `RYDNEX` with honest in-flight loading and error restoration, `mInFlightIds` BLE queue deduplication + `AtomicInteger` IDs, non-blocking Back/re-share background continuation, and auto-clearing `Show on map` drop-pins on 30s banner expiry or navigation start.
+- **Trip Planner & `My position` Polish:** Added in-panel Trip Planner row preview (`Delete` · `Edit` · `Ride` `44dp` pills + right-side map preview), single-CTA `Save trip` editor, `My position` `BUILDING` auto-start fix, and pure-rename GPX route preservation.
+- **Instant `0 ms` Cached Traffic Redraw:** Fixed `MotoTrafficOverlay` losing TomTom traffic after `Calculate route → Cancel` by caching `mLastSegments` + `mLayerDrawn`, widening `MAX_VIEWPORT_SPAN_DEG` to `~39 km`, wiring `NavSessionState` transitions, and resetting backoff on BLE link-up.
+- **Backup, Car Routing & Website Polish:** Fixed `MotoPersistentData` shared-start Trip Plan merge keys, switched `RYDNEX CAR` GPX map-matching to `CAR_TOLL`, kept `Delete data` isolated per flavor, cleaned up `WatchTurnNotifier` on disconnect, and launched the official GitHub Pages portal (`https://edgarjuvianno.github.io/rydnex/`).
+
 ## [3.3.0 / 2026-12-30]
 ### Added
 - **1-Column `Settings → Storage` & `Data folder locations` (`Desain A`):** Redesigned Storage with a compact top summary card (`Maps`, `Voices`, `Trips & logs`, `Temp cache`, free device space pill, and `Clear temp cache` pill) above the `Data folder locations` (`FOLDER LOKASI DATA`) manager with 6 independent categories (`Maps`, `Voices`, `Trips`, `Places`, `Trip plans`, `Maintenance`), status badges (`INTERNAL`, `CUSTOM` / `KUSTOM`, `SD UNMOUNTED` / `SD LEPAS`), and `Actions` (`Aksi`) modal (`Folder contents`, `Delete data`, and `Move folder` via Android's native folder picker).

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /// Trips sent to a head unit: a waiting one keeps its encoded message until that head unit acknowledges it; sent
 /// ones are kept, without the message, as a short history for the home screen. Main thread only.
@@ -91,6 +92,16 @@ final class TripQueue
     return out;
   }
 
+  /// Waiting trip entries for this head unit, oldest first.
+  List<Entry> pendingEntries(String address)
+  {
+    List<Entry> out = new ArrayList<>();
+    for (Entry e : entries())
+      if (!e.sent && e.address.equals(address) && !e.message.isEmpty())
+        out.add(0, e);
+    return out;
+  }
+
   void add(String id, String name, int stops, String address, Message message)
   {
     List<Entry> list = entries();
@@ -122,9 +133,11 @@ final class TripQueue
     save(list);
   }
 
+  private static final AtomicInteger NEXT_ID = new AtomicInteger();
+
   static String newId()
   {
-    return "t" + Long.toString(System.currentTimeMillis(), 36);
+    return "t" + Long.toString(System.currentTimeMillis(), 36) + "_" + NEXT_ID.incrementAndGet();
   }
 
   private void save(List<Entry> list)

@@ -222,6 +222,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   @Override
   protected void onDestroy()
   {
+    mHandler.removeCallbacksAndMessages(null);
     super.onDestroy();
     if (mFolderDialog != null)
       mFolderDialog.dismiss();
@@ -873,7 +874,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       t.setOnClickListener(v -> {
         if (on)
           return;
-        MotoI18n.setIndonesian(l[0].equals("id"));
+        MotoI18n.setIndonesian(this, l[0].equals("id"));
         restartApp();
       });
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1f);
@@ -2000,7 +2001,7 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   {
     sheet(MotoI18n.t("Delete ") + r.name + "?",
           MotoI18n.t("Removes the map, places and routing data (") + mb(installedBytes(packs, r))
-              + "). Places there won't show offline until you download it again.",
+              + MotoI18n.t("). Places there won't show offline until you download it again."),
           new String[0], MotoI18n.t("Delete"), () -> packs.delete(r.id));
   }
 

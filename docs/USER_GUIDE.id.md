@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.3.0` & RYDNEX LINK `v2.1.0`)
+# Panduan Pengguna RYDNEX (`v3.3.1` & RYDNEX LINK `v2.1.1`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -12,10 +12,10 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.3.0-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
-| **`rooted-RYDNEX-v3.3.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
-| **`RYDNEX-CAR-v3.3.0-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
-| **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
+| **`RYDNEX-v3.3.1-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
+| **`rooted-RYDNEX-v3.3.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-CAR-v3.3.1-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
+| **`RYDNEX-LINK-v2.1.1-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
 - **`RYDNEX CAR` (`id.moto.nav.car`):** Dapat dipasang **berdampingan** dengan `RYDNEX` motor (`id.moto.nav`), memakai routing Valhalla `"auto"` dengan preset **`[Via Tol | Non-Tol | Santai]`**, menyediakan chip POI **`Rest Area`** &amp; **`Bengkel Mobil`**, default pengingat oli **`10.000 km / 6 bulan`**, berbagi folder **`Maps`** &amp; **`Voices`** kustom secara instan sambil memisahkan file backup `car_`, serta kompatibel penuh dengan **`RYDNEX LINK`**.
@@ -53,7 +53,7 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
 
 ### Instalasi `RYDNEX CAR` di Head Unit Android Mobil
 
-1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.3.0-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.3.0-armeabi-v7a.apk`**.
+1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.3.1-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.3.1-armeabi-v7a.apk`**.
 2. **Pasang lewat Flashdisk USB atau Wi-Fi:** Salin file `.apk` ke flashdisk USB FAT32, colok ke port USB head unit, lalu pasang melalui **File Manager / APK Installer** bawaan (atau unduh langsung lewat browser dengan hotspot HP).
 3. **Atur sebagai Aplikasi Navigasi (`NAVI`):** Buka **Car Settings → Navigation → Navigation App** (*Aplikasi Navigasi*) dan pilih **`RYDNEX CAR`** agar tombol fisik/layar **`NAVI`** (serta opsi *"Auto-start Navi on boot"* bila tersedia) membuka `RYDNEX CAR` secara langsung, lalu unduh peta di **Settings → Maps** dan suara Piper di **Settings → Voice**.
 
@@ -100,9 +100,9 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.3.0-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.3.1-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.3.0-*.apk`):**
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.3.1-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
 - **Pencarian Ketik Saat Jalan (`Settings → Ride / Drive → Di jalan`):**
   Gunakan toggle **Nonaktifkan pencarian saat berkendara / mengemudi** untuk memilih pencarian suara saja saat melaju (default **ON** di Motor) atau tetap izinkan pencarian ketik saat jalan (default **OFF** di `RYDNEX CAR`).
@@ -131,7 +131,7 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 ### Navigasi 3D Aktif
 - **Ferrostar Core** menjalankan panduan *turn-by-turn* 3D, peringatan batas kecepatan, peringatan tikungan tajam (`100–320 m`, `>55°`), dan **auto-reroute offline 35 m** yang mempertimbangkan arah hadap motor.
 - **Panel Kiri:** Menampilkan manuver berikutnya, jarak, ETA, serta tombol **`[＋ Stop | Mute | ✕]`**.
-- **Tempat Tersimpan & Trip Planner:** Buka **Menu → Bookmarks** atau **Trip planner** untuk menampilkan panel mengambang **`★ Saved | Trips`** di atas peta, atau impor rute/track `.gpx` dari Kurviger, Calimoto, maupun `RYDNEX LINK` (`Valhalla trace_route`).
+- **Tempat Tersimpan & Trip Planner:** Buka **Menu → Bookmarks** atau **Trip planner** untuk menampilkan panel mengambang **`★ Saved | Trips`** di atas peta, atau impor rute/track `.gpx` dari Kurviger, Calimoto, maupun `RYDNEX LINK` (`Valhalla trace_route`). Mengetuk baris Trip Planner menampilkan pratinjau rute di peta dan membuka **`Hapus | Ubah | Riding`** (layar `Ubah` memakai satu tombol **`Save trip`**).
 
 <p align="center">
   <img src="screenshots/trip_planner.jpg" width="75%" alt="Trip Planner &amp; Impor GPX" />
@@ -175,11 +175,11 @@ Buka **Settings → Display**:
 
 ---
 
-## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.1.0`)
+## 8. Menghubungkan HP Utama (`RYDNEX LINK v2.1.1`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.1.0 — Tab Bike" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.1.1 — Tab Bike" />
 </p>
 <p align="center">
   <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Peta 2D Light Layar Penuh" />
@@ -188,12 +188,12 @@ Buka **Settings → Display**:
   <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Setelan &amp; Relay" />
 </p>
 
-1. Pasang `RYDNEX-LINK-v2.1.0-<abi>.apk` di HP utama (Android 8.0+).
+1. Pasang `RYDNEX-LINK-v2.1.1-<abi>.apk` di HP utama (Android 8.0+).
 2. Buka `RYDNEX LINK`, berikan izin Bluetooth/Nearby Devices, dan pasangkan dengan head unit.
 3. Gunakan tata letak 3 tab (**Bike**, **Rides**, dan **Settings & Relay**) dan aktifkan hanya fitur yang Anda butuhkan:
    - **Notifikasi & Panggilan:** Pencarian aplikasi satu baris dengan filter **`All | On (N)`**, ikon aplikasi, isi pesan, dan banner panggilan masuk/WhatsApp
    - **Cuaca & TomTom Traffic:** Prakiraan hujan 12 jam serta aliran macet & peringatan penutupan jalan/insiden langsung di peta head unit
-   - **Send Trip / Pull Rides:** Bagikan lokasi dari Google Maps atau kirim rute `.gpx` ke motor; tarik rekaman perjalanan ke HP dengan thumbnail Cockpit Radar Grid
+   - **Send Trip / Pull Rides:** Bagikan lokasi dari Google Maps atau kirim rute `.gpx` ke motor (`RYDNEX LINK` menunggu konfirmasi eksekusi nyata dari `RYDNEX` sebelum menampilkan sukses/gagal); tarik rekaman perjalanan ke HP dengan thumbnail Cockpit Radar Grid
    - **Peta Parkir Layar Penuh & Find Phone:** Buka peta 2D Light layar penuh untuk melihat lokasi parkir motor lengkap dengan catatan & foto opsional, atau bunyikan HP dari cockpit
 
 ### Turn-by-Turn di Smartwatch (Tanpa Aplikasi Jam · 0 Tracker)

@@ -80,7 +80,11 @@ final class MotoGpxImport
     }
     Gpx.Point s = points.get(0);
     MotoTripPlans.Waypoint start = new MotoTripPlans.Waypoint(title(s, namer, START_TITLE), s.lat, s.lon);
-    MotoTripPlans.SavedRoute route = namer == MAP ? matchToRoad(trip, MotoCostingProfile.TOURING) : null;
+    MotoTripPlans.SavedRoute route =
+        namer == MAP
+            ? matchToRoad(trip, id.moto.nav.BuildConfig.MOTO_CAR ? MotoCostingProfile.CAR_TOLL
+                                                                 : MotoCostingProfile.TOURING)
+            : null;
     if (route == null)
     {
       int seconds = (int) Math.round(trip.meters / (ESTIMATE_KMH / 3.6));

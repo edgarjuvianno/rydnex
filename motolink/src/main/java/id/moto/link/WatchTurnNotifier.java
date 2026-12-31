@@ -363,6 +363,7 @@ final class WatchTurnNotifier
 
   private static void cancelNow(@NonNull Context app)
   {
+    sAppContext = null;
     NotificationManager nm = app.getSystemService(NotificationManager.class);
     if (nm != null)
       nm.cancel(NOTIF_ID);

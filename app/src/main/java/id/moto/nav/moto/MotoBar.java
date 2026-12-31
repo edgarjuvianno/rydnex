@@ -237,6 +237,15 @@ public final class MotoBar extends LinearLayout
   // 2 overdue); reset when the state clears, so a logged oil change re-arms it.
   private int mOilBannerRank;
   private final Runnable mHideBanner = this::hideBanner;
+  @Nullable
+  private Runnable mBannerDismissRun;
+  private final Runnable mClearPhonePin = this::clearPhonePinIfIdle;
+
+  private void clearPhonePinIfIdle()
+  {
+    if (mPanels == null || mPanels.mode() != MotoPanels.Mode.PLACE)
+      mActivity.getMapScene().clearSelectedPlace();
+  }
 
   private boolean isBannerBusy()
   {
@@ -249,6 +258,10 @@ public final class MotoBar extends LinearLayout
     mBannerUntilMs = 0;
     mBannerIconHash = "";
     mBannerActionRun = null;
+    Runnable onDismiss = mBannerDismissRun;
+    mBannerDismissRun = null;
+    if (onDismiss != null)
+      onDismiss.run();
     mBannerCountdown.animate().cancel();
     mBannerCountdown.setVisibility(GONE);
     mBanner.animate()
@@ -4372,6 +4385,10 @@ public final class MotoBar extends LinearLayout
   private void showBanner(@NonNull String app, @NonNull String title, @NonNull String message, boolean call,
                           long durationMs, @Nullable String action, @Nullable Runnable onAction, @NonNull String icon)
   {
+    Runnable prevDismiss = mBannerDismissRun;
+    mBannerDismissRun = null;
+    if (prevDismiss != null)
+      prevDismiss.run();
     mBannerIconHash = icon;
     Drawable drawable = notifIcon(icon);
     mBannerIcon.setImageDrawable(drawable);
@@ -4576,7 +4593,7 @@ public final class MotoBar extends LinearLayout
   }
 
   @Override
-  public void onPhonePlace(@NonNull Messages.Place p)
+  public void onPhonePlace(@NonNull Messages.Place p, @NonNull MotoLinkServer.AckCallback ack)
   {
     MotoPlaces.Place target = new MotoPlaces.Place(p.name, p.name, p.lat, p.lon);
     StringBuilder msg = new StringBuilder(p.addr);
@@ -4593,37 +4610,73 @@ public final class MotoBar extends LinearLayout
     }
     if (!p.exact)
       msg.append(msg.length() > 0 ? " · " : "").append("approximate");
+    mHandler.removeCallbacks(mClearPhonePin);
     MotoRoutingController rc = MotoRoutingController.get();
     boolean routing = rc.isNavigating() || rc.isPlanning();
     String label = MotoI18n.t("Place from phone");
+    boolean pinnedOnMap = false;
+    boolean waitMapRender = false;
     switch (p.action)
     {
     case Messages.Place.NAVIGATE:
       // Starting right away is fine when idle; a route in progress is only replaced on Go.
       if (!routing)
       {
+        rc.awaitNextBuildResult(ok -> ack.done(ok, ok ? "" : "no_route"));
         navigateToPlace(target);
+        if (mActivity.getMotoPendingEnd() != null)
+        {
+          mHandler.postDelayed(() -> {
+            if (mActivity.getMotoPendingEnd() != null)
+              ack.done(false, "no_gps");
+          }, 10_000L);
+        }
         return;
       }
       break;
     case Messages.Place.SAVE:
-      MotoPlaces.add(mActivity, target);
+      if (!MotoLinkServer.get(mActivity).consumeAlreadySavedPlace(p.id))
+        MotoPlaces.add(mActivity, target);
       label = MotoI18n.t("Saved from phone");
       break;
-    default: showPin(p, !routing); break;
+    default:
+      showPin(p, !routing);
+      pinnedOnMap = !routing;
+      waitMapRender = true;
+      break;
     }
     if (mBannerCall)
     {
       toast(label + ": " + p.name);
+      if (pinnedOnMap)
+        mHandler.postDelayed(mClearPhonePin, 30000L);
+      ackPhonePlaceShown(waitMapRender, ack);
       return;
     }
     showBanner(label, p.name, msg.toString(), false, 30000L, "Go", () -> navigateToPlace(target));
+    if (pinnedOnMap)
+      mBannerDismissRun = mClearPhonePin;
     bannerGlyph(R.drawable.ic_moto_pin, mColors.accent);
+    ackPhonePlaceShown(waitMapRender, ack);
+  }
+
+  private void ackPhonePlaceShown(boolean waitMapRender, @NonNull MotoLinkServer.AckCallback ack)
+  {
+    if (waitMapRender)
+    {
+      mActivity.getMapScene().getMapView().getMapAsync(map -> mHandler.post(() -> ack.done(true, "")));
+      mHandler.postDelayed(() -> ack.done(true, ""), 1200L);
+    }
+    else
+    {
+      mHandler.post(() -> ack.done(true, ""));
+    }
   }
 
   /// Already saved with a New label by the link server, so nothing is lost when the banner goes; Open reviews it.
   @Override
-  public void onPhoneTrip(@NonNull id.moto.link.protocol.Gpx.Trip trip, @NonNull MotoTripPlans.Plan plan)
+  public void onPhoneTrip(@NonNull id.moto.link.protocol.Gpx.Trip trip, @NonNull MotoTripPlans.Plan plan,
+                          @NonNull MotoLinkServer.AckCallback ack)
   {
     int stops = plan.stopCount();
     String phone = MotoLinkServer.get(mActivity).getPhoneName();
@@ -4632,6 +4685,7 @@ public final class MotoBar extends LinearLayout
     if (mBannerCall)
     {
       toast(MotoI18n.t("Trip received: ") + plan.name);
+      mHandler.post(() -> ack.done(true, ""));
       return;
     }
     showBanner(MotoI18n.t("Trip received"), plan.name, msg, false, 30000L, MotoI18n.t("Open"), () -> {
@@ -4641,6 +4695,7 @@ public final class MotoBar extends LinearLayout
     // The trip is already saved, so Later just closes the banner; it stays New in the trip list.
     mBannerLater.setVisibility(VISIBLE);
     bannerGlyph(R.drawable.ic_moto_route, mColors.accent);
+    mHandler.post(() -> ack.done(true, ""));
   }
 
   /// Drops a named pin on the map through Organic Maps' map API (the same as an om://map link), and moves the map

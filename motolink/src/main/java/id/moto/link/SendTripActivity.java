@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -53,6 +54,17 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
   private boolean mResumed;
   private Boolean mSentNow;
   private String mSentTo;
+  private String mSendingTripId;
+  private final Runnable mTripSendTimeout = () -> {
+    if (isFinishing() || isDestroyed())
+      return;
+    if (mSendingTripId != null)
+    {
+      mSendingTripId = null;
+      mSentNow = false;
+      render();
+    }
+  };
 
   private int dp(int v)
   {
@@ -93,7 +105,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     top.setOrientation(LinearLayout.HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
     top.setPadding(dp(2), dp(8), 0, dp(12));
-    mBack = mTheme.backButton(this, () -> LinkTheme.navigateBack(this));
+    mBack = mTheme.backButton(this, this::handleBack);
     top.addView(mBack, new LinearLayout.LayoutParams(dp(42), dp(42)));
     TextView title = text(I18n.t("Send trip"), 26, true, mText);
     title.setTypeface(Fonts.condensedBold(this));
@@ -115,11 +127,22 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     startActivityForResult(pick, PICK);
   }
 
+  private void handleBack()
+  {
+    if (mSendingTripId != null)
+    {
+      mHandler.removeCallbacks(mTripSendTimeout);
+      mSendingTripId = null;
+      Toast.makeText(this, I18n.t("Trip continues sending in background"), Toast.LENGTH_SHORT).show();
+    }
+    LinkTheme.navigateBack(this);
+  }
+
   @Override
   @SuppressWarnings("deprecation")
   public void onBackPressed()
   {
-    LinkTheme.navigateBack(this);
+    handleBack();
   }
 
   @Override
@@ -180,6 +203,8 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
       Gpx.Trip parsed = trip;
       String failed = error;
       mHandler.post(() -> {
+        if (isFinishing() || isDestroyed())
+          return;
         mLoading = false;
         mTrip = parsed;
         mError = failed;
@@ -209,6 +234,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     if (mPreviewMap != null)
       mPreviewMap.onResume();
     mState.addListener(this);
+    checkSendingTrip();
     render();
   }
 
@@ -241,6 +267,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
   @Override
   protected void onDestroy()
   {
+    mHandler.removeCallbacksAndMessages(null);
     destroyPreviewMap();
     super.onDestroy();
   }
@@ -259,7 +286,35 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
   @Override
   public void onLinkStateChanged()
   {
+    if (isFinishing() || isDestroyed())
+      return;
+    checkSendingTrip();
     render();
+  }
+
+  private void checkSendingTrip()
+  {
+    if (mSendingTripId == null)
+      return;
+    Messages.Ack ack = mState.lastTripAck(mSendingTripId);
+    if (ack != null && ack.ok)
+    {
+      mHandler.removeCallbacks(mTripSendTimeout);
+      mSendingTripId = null;
+      mSentNow = true;
+    }
+    else if (ack != null)
+    {
+      mHandler.removeCallbacks(mTripSendTimeout);
+      mSendingTripId = null;
+      mError = I18n.t("RYDNEX couldn't import this GPX route.");
+    }
+    else if (!linked())
+    {
+      mHandler.removeCallbacks(mTripSendTimeout);
+      mSendingTripId = null;
+      mSentNow = false;
+    }
   }
 
   private boolean linked()
@@ -276,6 +331,7 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
       renderDone();
       return;
     }
+    mBack.setVisibility(View.VISIBLE);
     if (mLoading)
     {
       mBody.addView(text(I18n.t("Reading the file…"), 16, false, mDim));
@@ -347,6 +403,33 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     if (mTrip.routeCount > 1)
       card.addView(note(I18n.t("Only the first of ") + mTrip.routeCount + I18n.t(" routes is sent."), mDim));
     mBody.addView(card);
+
+    if (mSendingTripId != null)
+    {
+      LinearLayout sending = card();
+      LinearLayout row = new LinearLayout(this);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      row.setGravity(Gravity.CENTER_VERTICAL);
+
+      android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+      spinner.setIndeterminate(true);
+      spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(mAccent));
+      LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(dp(26), dp(26));
+      spLp.rightMargin = dp(14);
+      row.addView(spinner, spLp);
+
+      LinearLayout col = new LinearLayout(this);
+      col.setOrientation(LinearLayout.VERTICAL);
+      String toName = mSentTo == null || mSentTo.isEmpty() ? I18n.t("RYDNEX") : mSentTo;
+      col.addView(text(I18n.t("Sending to ") + toName + "…", 17, true, mText));
+      TextView sub = text(I18n.t("Waiting for RYDNEX to import and save the route…"), 14, false, mDim);
+      sub.setPadding(0, dp(3), 0, 0);
+      col.addView(sub);
+      row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      sending.addView(row);
+      mBody.addView(sending);
+      return;
+    }
 
     String address = target();
     LinkState.HeadUnit unit = mState.unit(address);
@@ -425,7 +508,18 @@ public final class SendTripActivity extends Activity implements LinkState.Listen
     Messages.Trip trip = new Messages.Trip(TripQueue.newId(), mTrip.name, mTrip.points, mTrip.line, mTrip.meters);
     LinkState.HeadUnit unit = mState.unit(address);
     mSentTo = unit == null ? I18n.t("RYDNEX") : unit.name;
-    mSentNow = LinkService.sendTrip(this, trip, namedStops(), address);
+    mHandler.removeCallbacks(mTripSendTimeout);
+    if (LinkService.sendTrip(this, trip, namedStops(), address))
+    {
+      mSendingTripId = trip.id;
+      mSentNow = null;
+      mHandler.postDelayed(mTripSendTimeout, 20_000L);
+    }
+    else
+    {
+      mSendingTripId = null;
+      mSentNow = false;
+    }
     render();
   }
 

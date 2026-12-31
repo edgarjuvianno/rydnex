@@ -79,6 +79,7 @@ public final class LinkService extends Service implements GattClient.Callback
 
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   private final ExecutorService mOnlineExecutor = Executors.newSingleThreadExecutor();
+  private final java.util.Set<String> mInFlightIds = new java.util.HashSet<>();
   private LinkState mState;
   private GattClient mClient;
   private long mBackoffMs = BACKOFF_MIN_MS;
@@ -207,8 +208,21 @@ public final class LinkService extends Service implements GattClient.Callback
   {
     new PlaceQueue(context).add(place);
     LinkState.get(context).notifyChanged();
-    if (!forward(Messages.place(place)))
-      start(context, "place");
+    LinkService s = sLinked;
+    if (s != null)
+    {
+      synchronized (s.mInFlightIds)
+      {
+        s.mInFlightIds.add(place.id);
+      }
+      if (s.mClient.send(Messages.place(place)))
+        return;
+      synchronized (s.mInFlightIds)
+      {
+        s.mInFlightIds.remove(place.id);
+      }
+    }
+    start(context, "place");
   }
 
   static boolean sendTrip(Context context, Messages.Trip trip, int stops, String address)
@@ -218,8 +232,20 @@ public final class LinkService extends Service implements GattClient.Callback
     LinkState state = LinkState.get(context);
     state.notifyChanged();
     LinkState.HeadUnit unit = state.unit(address);
-    if (address.equals(state.address()) && unit != null && Protocol.supportsTrips(unit.minor) && forward(m))
-      return true;
+    LinkService s = sLinked;
+    if (address.equals(state.address()) && unit != null && Protocol.supportsTrips(unit.minor) && s != null)
+    {
+      synchronized (s.mInFlightIds)
+      {
+        s.mInFlightIds.add(trip.id);
+      }
+      if (s.mClient.send(m))
+        return true;
+      synchronized (s.mInFlightIds)
+      {
+        s.mInFlightIds.remove(trip.id);
+      }
+    }
     if (address.equals(state.address()))
       start(context, "trip");
     return false;
@@ -447,6 +473,11 @@ public final class LinkService extends Service implements GattClient.Callback
       }
       if (m.type == Protocol.PAIR_REFUSED && !mHelloReceived)
       {
+        WatchTurnNotifier.onBleDisconnected(this);
+        synchronized (mInFlightIds)
+        {
+          mInFlightIds.clear();
+        }
         if (mState.pairingPin().isEmpty())
         {
           Log.w(TAG, "RYDNEX doesn't know this phone");
@@ -466,6 +497,11 @@ public final class LinkService extends Service implements GattClient.Callback
       if (m.type == Protocol.FORGOTTEN)
       {
         Log.w(TAG, "RYDNEX forgot this phone");
+        WatchTurnNotifier.onBleDisconnected(this);
+        synchronized (mInFlightIds)
+        {
+          mInFlightIds.clear();
+        }
         mClient.close();
         mState.setForgotten(mState.address());
         refused();
@@ -491,13 +527,38 @@ public final class LinkService extends Service implements GattClient.Callback
         break;
       case Protocol.NOTIF_CLEAR: NotifListener.clear(Messages.parseNotifClear(m)); break;
       case Protocol.PLACE_ACK:
-        if (new PlaceQueue(this).markSent(Messages.parsePlaceAck(m)))
-          mState.notifyChanged();
+      {
+        Messages.Ack ack = Messages.parsePlaceAckFull(m);
+        synchronized (mInFlightIds)
+        {
+          mInFlightIds.remove(ack.id);
+        }
+        PlaceQueue q = new PlaceQueue(this);
+        if (ack.ok)
+          q.markSent(ack.id);
+        else
+          q.cancel(ack.id);
+        mState.onPlaceAck(ack);
         break;
+      }
       case Protocol.TRIP_ACK:
-        if (new TripQueue(this).markSent(Messages.parseTripAck(m)))
-          mState.notifyChanged();
+      {
+        Messages.Ack ack = Messages.parseTripAckFull(m);
+        synchronized (mInFlightIds)
+        {
+          mInFlightIds.remove(ack.id);
+        }
+        TripQueue q = new TripQueue(this);
+        if (ack.ok)
+          q.markSent(ack.id);
+        else
+          q.cancel(ack.id);
+        mState.onTripAck(ack);
+        if (!ack.ok)
+          mHandler.post(() -> android.widget.Toast.makeText(
+              this, I18n.t("RYDNEX couldn't import this GPX route."), android.widget.Toast.LENGTH_LONG).show());
         break;
+      }
       case Protocol.BIKE_POS:
       {
         Rides.BikePos bp = Rides.parseBikePos(m);
@@ -679,6 +740,11 @@ public final class LinkService extends Service implements GattClient.Callback
     if (!Protocol.isCompatible(hello.version))
     {
       sLinked = null;
+      WatchTurnNotifier.onBleDisconnected(this);
+      synchronized (mInFlightIds)
+      {
+        mInFlightIds.clear();
+      }
       mState.setStatus(LinkState.Status.UPDATE_NEEDED);
       updateNotification();
       return;
@@ -686,10 +752,26 @@ public final class LinkService extends Service implements GattClient.Callback
     mState.setStatus(LinkState.Status.CONNECTED);
     sLinked = this;
     for (Messages.Place p : new PlaceQueue(this).pending())
-      mClient.send(Messages.place(p));
+    {
+      boolean send;
+      synchronized (mInFlightIds)
+      {
+        send = mInFlightIds.add(p.id);
+      }
+      if (send)
+        mClient.send(Messages.place(p));
+    }
     if (Protocol.supportsTrips(hello.minor))
-      for (Message t : new TripQueue(this).pending(mState.address()))
-        mClient.send(t);
+      for (TripQueue.Entry te : new TripQueue(this).pendingEntries(mState.address()))
+      {
+        boolean send;
+        synchronized (mInFlightIds)
+        {
+          send = mInFlightIds.add(te.id);
+        }
+        if (send)
+          mClient.send(Message.json(Protocol.TRIP, te.message));
+      }
     Message weather = Features.isOn(this, Features.WEATHER) ? WeatherUpdater.stored(this) : null;
     if (weather != null)
       mClient.send(weather);
@@ -709,6 +791,10 @@ public final class LinkService extends Service implements GattClient.Callback
   public void onDisconnected(int status, boolean authError)
   {
     WatchTurnNotifier.onBleDisconnected(this);
+    synchronized (mInFlightIds)
+    {
+      mInFlightIds.clear();
+    }
     RidesRepo.get(this).onLinkLost();
     sLinked = null;
     mPeerMinor = 0;

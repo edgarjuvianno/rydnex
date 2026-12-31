@@ -11,6 +11,7 @@ public final class MotoApp extends Application
   public void onCreate()
   {
     super.onCreate();
+    MotoI18n.init(this);
     MotoDataFolders.install(this);
     registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
       @Override public void onActivityCreated(Activity a, Bundle b) {}

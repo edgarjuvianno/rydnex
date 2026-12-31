@@ -525,9 +525,47 @@ public final class Messages
                      Json.getBoolean(o, "exact", true), action);
   }
 
+  public static final class Ack
+  {
+    public final String id;
+    public final boolean ok;
+    public final String error;
+
+    public Ack(String id, boolean ok, String error)
+    {
+      this.id = id == null ? "" : id;
+      this.ok = ok;
+      this.error = error == null ? "" : error;
+    }
+  }
+
+  private static Message ackMessage(int type, String id, boolean ok, String error)
+  {
+    Map<String, Object> o = new LinkedHashMap<>();
+    o.put("id", id);
+    o.put("ok", ok);
+    if (error != null && !error.isEmpty())
+      o.put("err", error);
+    return Message.json(type, Json.write(o));
+  }
+
+  private static Ack parseAckFull(Message m, int type, String label) throws ProtocolException
+  {
+    Map<String, Object> o = object(m, type);
+    String id = Json.getString(o, "id", "");
+    if (id.isEmpty())
+      throw new ProtocolException(label + " without id");
+    return new Ack(id, Json.getBoolean(o, "ok", true), Json.getString(o, "err", ""));
+  }
+
   public static Message placeAck(String id)
   {
     return Message.json(Protocol.PLACE_ACK, Json.write(Collections.singletonMap("id", id)));
+  }
+
+  public static Message placeAck(String id, boolean ok, String error)
+  {
+    return ackMessage(Protocol.PLACE_ACK, id, ok, error);
   }
 
   public static String parsePlaceAck(Message m) throws ProtocolException
@@ -536,6 +574,11 @@ public final class Messages
     if (id.isEmpty())
       throw new ProtocolException("place_ack without id");
     return id;
+  }
+
+  public static Ack parsePlaceAckFull(Message m) throws ProtocolException
+  {
+    return parseAckFull(m, Protocol.PLACE_ACK, "place_ack");
   }
 
   public static Message weather(Weather w)
@@ -704,12 +747,22 @@ public final class Messages
     return Message.json(Protocol.TRIP_ACK, Json.write(Collections.singletonMap("id", id)));
   }
 
+  public static Message tripAck(String id, boolean ok, String error)
+  {
+    return ackMessage(Protocol.TRIP_ACK, id, ok, error);
+  }
+
   public static String parseTripAck(Message m) throws ProtocolException
   {
     String id = Json.getString(object(m, Protocol.TRIP_ACK), "id", "");
     if (id.isEmpty())
       throw new ProtocolException("trip_ack without id");
     return id;
+  }
+
+  public static Ack parseTripAckFull(Message m) throws ProtocolException
+  {
+    return parseAckFull(m, Protocol.TRIP_ACK, "trip_ack");
   }
 
   public static Message trafficReq(String id, double lat, double lon, int zoom)

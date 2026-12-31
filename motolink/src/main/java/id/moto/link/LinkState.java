@@ -2,6 +2,7 @@ package id.moto.link;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import id.moto.link.protocol.Messages;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -90,6 +91,8 @@ final class LinkState
   private int mHeadVersion;
   private long mSeenSaved;
   private String mSeenFor;
+  private Messages.Ack mLastPlaceAck;
+  private Messages.Ack mLastTripAck;
 
   private LinkState(Context context)
   {
@@ -404,6 +407,28 @@ final class LinkState
     mHeadBattery = level;
     mHeadCharging = charging;
     changed();
+  }
+
+  void onPlaceAck(Messages.Ack ack)
+  {
+    mLastPlaceAck = ack;
+    changed();
+  }
+
+  Messages.Ack lastPlaceAck(String id)
+  {
+    return mLastPlaceAck != null && id != null && id.equals(mLastPlaceAck.id) ? mLastPlaceAck : null;
+  }
+
+  void onTripAck(Messages.Ack ack)
+  {
+    mLastTripAck = ack;
+    changed();
+  }
+
+  Messages.Ack lastTripAck(String id)
+  {
+    return mLastTripAck != null && id != null && id.equals(mLastTripAck.id) ? mLastTripAck : null;
   }
 
   /// The last forecast sent to the head unit, as the weather message's JSON.

@@ -715,14 +715,36 @@ public final class MotoI18n
     ID.put("Coordinates", "Koordinat");
   }
 
+  private static final String PREFS = "moto";
+  private static final String KEY_APP_LANG = "app_lang";
+
   private MotoI18n() {}
 
-  /// Reads the language the app runs in (the system's per-app language), once at start.
+  /// Reads the language the app runs in: saved preference first, then per-app locale, then system configuration.
   public static void init(@NonNull Context context)
   {
+    String saved =
+        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_APP_LANG, null);
+    if ("id".equals(saved) || "in".equals(saved))
+    {
+      sIndonesian = true;
+      return;
+    }
+    if ("en".equals(saved))
+    {
+      sIndonesian = false;
+      return;
+    }
+    LocaleListCompat appLocales = AppCompatDelegate.getApplicationLocales();
+    if (!appLocales.isEmpty() && appLocales.get(0) != null)
+    {
+      String lang = appLocales.get(0).getLanguage();
+      sIndonesian = "in".equals(lang) || "id".equals(lang);
+      return;
+    }
     Locale l = context.getResources().getConfiguration().getLocales().get(0);
-    String lang = l.getLanguage();
-    sIndonesian = lang.equals("in") || lang.equals("id");
+    String lang = l == null ? "" : l.getLanguage();
+    sIndonesian = "in".equals(lang) || "id".equals(lang);
   }
 
   public static Locale locale()
@@ -735,10 +757,17 @@ public final class MotoI18n
     return sIndonesian;
   }
 
-  /// Sets the app language; the caller restarts the app so every text is rebuilt.
-  public static void setIndonesian(boolean indonesian)
+  /// Persists and applies the app language synchronously before the caller restarts the process.
+  public static void setIndonesian(@NonNull Context context, boolean indonesian)
   {
-    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(indonesian ? "id" : "en"));
+    String tag = indonesian ? "id" : "en";
+    context.getApplicationContext()
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_APP_LANG, tag)
+        .commit();
+    sIndonesian = indonesian;
+    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag));
   }
 
   /// RYDNEX CAR wording: the English source text is swapped first, then translated as usual.
@@ -832,6 +861,34 @@ public final class MotoI18n
     ID.put(" trip", " perjalanan");
     ID.put(" trips", " perjalanan");
     ID.put("Refuel", "Isi BBM");
+    ID.put("all file access", "akses semua file");
+    ID.put("Prevent auto-removal of your downloaded maps, trips, bookmarks, etc.",
+           "Mencegah penghapusan otomatis peta terunduh, perjalanan, penanda, dll.");
+    ID.put("You have arrived", "Anda telah tiba");
+    ID.put("+ Stop", "+ Singgah");
+    ID.put("Re-centre", "Pusatkan");
+    ID.put("Place", "Tempat");
+    ID.put("Phone not connected", "Ponsel belum terhubung");
+    ID.put("Touring", "Touring");
+    ID.put("ADV", "ADV");
+    ID.put("Coming soon", "Segera hadir");
+    ID.put("Verifying · ", "Memverifikasi · ");
+    ID.put("Installing after the ride · ", "Memasang setelah perjalanan · ");
+    ID.put("Installing · ", "Memasang · ");
+    ID.put("Failed · ", "Gagal · ");
+    ID.put("Use mobile data?", "Gunakan data seluler?");
+    ID.put("This download is ", "Unduhan ini berukuran ");
+    ID.put(" and you are not on Wi-Fi.", " dan Anda tidak terhubung ke Wi-Fi.");
+    ID.put("Removes the map, places and routing data (", "Menghapus peta, tempat, dan data rute (");
+    ID.put("). Places there won't show offline until you download it again.",
+           "). Tempat di wilayah itu tidak akan tampil offline sampai diunduh lagi.");
+    ID.put("Expand map", "Perbesar peta");
+    ID.put("Zoom in", "Perbesar");
+    ID.put("Zoom out", "Perkecil");
+    ID.put("Fit route", "Muat rute");
+    ID.put("months", "bulan");
+    ID.put(" km / ", " km / ");
+    ID.putIfAbsent("Delete ", "Hapus ");
   }
 
   @NonNull

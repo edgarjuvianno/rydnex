@@ -972,19 +972,13 @@ public final class MotoDataFolders
     addOwner(custom, me);
   }
 
-  /// Backup categories: the folder's files go only when no other RYDNEX app uses it; otherwise this app just
-  /// unlinks itself back to internal storage.
+  /// Backup categories: Moto and Car use distinct backup file names, so deleting this app's backup files never
+  /// touches the other app's backups in a shared folder.
   private static void wipeBackupFolder(@NonNull Context app, @NonNull Category cat)
   {
     File custom = configuredDir(app, cat);
     if (custom == null || isUnmounted(app, cat))
       return;
-    if (isSharedWithOtherApp(app, cat, custom))
-    {
-      removeOwner(custom, app.getPackageName());
-      prefs(app).edit().remove(cat.key).commit();
-      return;
-    }
     deleteBackupNames(custom, cat);
   }
 

@@ -11,6 +11,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -277,13 +278,12 @@ public final class MotoPersistentData
       String id = o.optString("id", "");
       if (!id.isEmpty())
         return "id:" + id;
+      if (o.has("n") && o.has("w"))
+        return "plan:" + o.optString("n", "").toLowerCase(Locale.ROOT);
+      if (o.has("n") && o.has("la") && o.has("lo"))
+        return "place:" + MotoNameMatcher.clean(o.optString("n", ""));
       if (o.has("s"))
         return "s:" + o.opt("s");
-      if (o.has("nickname") && o.has("lat") && o.has("lon"))
-        return "place:" + o.optString("nickname") + "|" + o.opt("lat") + "|" + o.opt("lon");
-      String name = o.optString("name", "");
-      if (!name.isEmpty())
-        return "name:" + name;
     }
     return String.valueOf(item);
   }

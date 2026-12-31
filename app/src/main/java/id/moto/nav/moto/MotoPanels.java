@@ -263,6 +263,8 @@ final class MotoPanels implements MotoSearchListener
   void openSaved(boolean trips)
   {
     mHandler.removeCallbacks(mCloseBehindMenu);
+    if (!trips && mSelectedTrip != null)
+      cancelTripPreview();
     mSavedTrips = trips;
     mFromMenu = true;
     mSelectedPlace = null;
@@ -292,6 +294,8 @@ final class MotoPanels implements MotoSearchListener
     for (MotoTripPlans.Plan plan : MotoTripPlans.load(mActivity))
       if (plan.name.equals(name))
       {
+        cancelTripPreview();
+        close();
         startPlan(plan);
         return;
       }
@@ -407,6 +411,8 @@ final class MotoPanels implements MotoSearchListener
   {
     if (!mFromMenu)
     {
+      if (mSavedTrips)
+        cancelTripPreview();
       closeExplicit();
       return;
     }
@@ -1498,7 +1504,7 @@ final class MotoPanels implements MotoSearchListener
   {
     MotoGpxImport.Join join = joinFor(plan);
     cancelTripPreview();
-    closeExplicit();
+    close();
     if (join == null)
     {
       startPlan(plan);
@@ -1799,15 +1805,30 @@ final class MotoPanels implements MotoSearchListener
     box.addView(row);
     if (selected)
       addRowActions(
-          box, iconButton(id.moto.nav.R.drawable.ic_edit, c.text, MotoI18n.t("Edit"), () -> openTripEdit(plan)),
-          iconButton(id.moto.nav.R.drawable.ic_delete, c.accent, MotoI18n.t("Delete"),
-                     () -> confirmDeleteTrip(plan)),
-          textButton(MotoI18n.t("Ride"), true, () -> {
+          box,
+          rowActionPill(MotoI18n.t("Delete"), c.accent, c.surfaceHigh, 12, () -> confirmDeleteTrip(plan)),
+          rowActionPill(MotoI18n.t("Edit"), c.text, c.surfaceHigh, 12, () -> openTripEdit(plan)),
+          rowActionPill(MotoI18n.t("Ride"), c.onAccent, c.accent, 15, () -> {
             MotoTripPlans.markSeen(mActivity, plan.name);
-            closeExplicit();
-            startNavigation();
+            if (MotoRoutingController.get().isBuilt() && joinFor(plan) == null)
+            {
+              closeExplicit();
+              startNavigation();
+            }
+            else
+            {
+              rideTrip(plan);
+            }
           }));
-    box.setOnClickListener(v -> selectTrip(plan));
+    box.setOnClickListener(v -> {
+      if (selected)
+      {
+        cancelTripPreview();
+        render();
+      }
+      else
+        selectTrip(plan);
+    });
     return box;
   }
 
@@ -1851,18 +1872,36 @@ final class MotoPanels implements MotoSearchListener
     LinearLayout actions = new LinearLayout(mActivity);
     actions.setOrientation(LinearLayout.HORIZONTAL);
     actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-    for (View v : views)
+    for (int i = 0; i < views.length; i++)
     {
+      View v = views[i];
+      if (views.length >= 3 && v instanceof TextView)
+        v.setPadding(dp(11), 0, dp(11), 0);
       LinearLayout.LayoutParams lp =
-          new LinearLayout.LayoutParams(v instanceof TextView ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(40), dp(40));
-      lp.leftMargin = dp(8);
+          new LinearLayout.LayoutParams(v instanceof TextView ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(44), dp(44));
+      if (i > 0)
+        lp.leftMargin = dp(6);
       actions.addView(v, lp);
     }
     LinearLayout.LayoutParams alp =
         new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     alp.topMargin = dp(8);
-    alp.rightMargin = dp(4);
+    alp.rightMargin = dp(2);
     box.addView(actions, alp);
+  }
+
+  @NonNull
+  private TextView rowActionPill(@NonNull String label, int textColor, int bgColor, int padDp, @NonNull Runnable onClick)
+  {
+    TextView b = text(14, true, textColor);
+    b.setText(label);
+    b.setSingleLine(true);
+    b.setEllipsize(TextUtils.TruncateAt.END);
+    b.setGravity(Gravity.CENTER);
+    b.setPadding(dp(padDp), 0, dp(padDp), 0);
+    b.setBackground(MotoColors.rounded(bgColor, dp(22)));
+    b.setOnClickListener(v -> onClick.run());
+    return b;
   }
 
   @NonNull
@@ -1871,9 +1910,11 @@ final class MotoPanels implements MotoSearchListener
     MotoColors c = mHost.colors();
     TextView b = text(15, true, primary ? c.onAccent : c.accent);
     b.setText(label);
+    b.setSingleLine(true);
+    b.setEllipsize(TextUtils.TruncateAt.END);
     b.setGravity(Gravity.CENTER);
-    b.setPadding(dp(18), 0, dp(18), 0);
-    b.setBackground(MotoColors.rounded(primary ? c.accent : c.surfaceHigh, dp(20)));
+    b.setPadding(dp(16), 0, dp(16), 0);
+    b.setBackground(MotoColors.rounded(primary ? c.accent : c.surfaceHigh, dp(22)));
     b.setOnClickListener(v -> onClick.run());
     return b;
   }
@@ -1886,7 +1927,7 @@ final class MotoPanels implements MotoSearchListener
     b.setImageDrawable(tinted(icon, tint));
     b.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
     b.setPadding(dp(9), dp(9), dp(9), dp(9));
-    b.setBackground(MotoColors.rounded(c.surfaceHigh, dp(20)));
+    b.setBackground(MotoColors.rounded(c.surfaceHigh, dp(22)));
     b.setContentDescription(label);
     b.setOnClickListener(v -> onClick.run());
     return b;
@@ -1906,6 +1947,7 @@ final class MotoPanels implements MotoSearchListener
   {
     mSelectedTrip = null;
     mPreview = null;
+    mActivity.cancelMotoPending();
     MotoRoutingController rc = MotoRoutingController.get();
     if (rc.isPlanning())
       rc.cancel();
@@ -1945,6 +1987,11 @@ final class MotoPanels implements MotoSearchListener
   private void openTripEdit(@NonNull MotoTripPlans.Plan plan)
   {
     MotoTripPlans.markSeen(mActivity, plan.name);
+    if (!plan.name.equals(mSelectedTrip) || (!MotoRoutingController.get().isPlanning() && mPreview == null))
+    {
+      mSelectedTrip = plan.name;
+      startPlan(plan);
+    }
     openEditor(EDIT_TRIP, plan.name, plan.start, plan.waypoints);
   }
 
@@ -2005,6 +2052,27 @@ final class MotoPanels implements MotoSearchListener
       render();
   }
 
+  private static boolean sameWaypoint(@Nullable MotoTripPlans.Waypoint a, @Nullable MotoTripPlans.Waypoint b)
+  {
+    if (a == b)
+      return true;
+    if (a == null || b == null)
+      return false;
+    return Double.compare(a.lat, b.lat) == 0 && Double.compare(a.lon, b.lon) == 0
+        && a.via == b.via && a.type == b.type && a.title.equals(b.title);
+  }
+
+  private static boolean sameWaypoints(@NonNull List<MotoTripPlans.Waypoint> a,
+                                       @NonNull List<MotoTripPlans.Waypoint> b)
+  {
+    if (a.size() != b.size())
+      return false;
+    for (int i = 0; i < a.size(); i++)
+      if (!sameWaypoint(a.get(i), b.get(i)))
+        return false;
+    return true;
+  }
+
   private void saveTripEdit()
   {
     String name = mTripName == null ? "" : mTripName.getText().toString().trim();
@@ -2015,7 +2083,21 @@ final class MotoPanels implements MotoSearchListener
     RouteMarkData[] points = rc.isPlanning() ? MotoFramework.nativeGetRoutePoints() : null;
     if (start == null && points != null)
       start = MotoTripPlans.startFrom(points, startTitle(points));
-    MotoTripPlans.Plan plan = new MotoTripPlans.Plan(name, start, mDraft, currentRoute());
+    MotoTripPlans.SavedRoute route = currentRoute();
+    if (route == null && mDraftOriginal != null)
+    {
+      for (MotoTripPlans.Plan orig : MotoTripPlans.load(mActivity))
+      {
+        if (orig.name.equals(mDraftOriginal))
+        {
+          if ((sameWaypoint(mDraftStart, orig.start) || sameWaypoint(start, orig.start))
+              && sameWaypoints(mDraft, orig.waypoints))
+            route = orig.route;
+          break;
+        }
+      }
+    }
+    MotoTripPlans.Plan plan = new MotoTripPlans.Plan(name, start, mDraft, route);
     if (mDraftOriginal != null && !mDraftOriginal.equalsIgnoreCase(name))
       MotoTripPlans.delete(mActivity, mDraftOriginal);
     MotoTripPlans.add(mActivity, plan);
@@ -2117,7 +2199,7 @@ final class MotoPanels implements MotoSearchListener
         continue;
       String dist = distanceTo(loc, p.lat, p.lon);
       mResults.addView(iconRow(id.moto.nav.R.drawable.ic_moto_star, 0xFFE8A400, p.nickname,
-                               dist.isEmpty() ? MotoI18n.t("Bookmark") : MotoI18n.t("MotoBookmark · ") + dist,
+                               dist.isEmpty() ? MotoI18n.t("Bookmark") : MotoI18n.t("Bookmark · ") + dist,
                                ()
                                    -> applyTripPick(new MotoTripPlans.Waypoint(p.nickname, p.lat, p.lon, false,
                                                                                MotoStopTypes.near(p.lat, p.lon)))),
@@ -2280,6 +2362,19 @@ final class MotoPanels implements MotoSearchListener
       scroll.addView(
           top, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
       col.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+      boolean canSave = !mDraft.isEmpty();
+      TextView saveBtn = button(MotoI18n.t("Save trip"), true);
+      saveBtn.setEnabled(canSave);
+      saveBtn.setAlpha(canSave ? 1f : 0.45f);
+      saveBtn.setOnClickListener(v -> {
+        if (!mDraft.isEmpty())
+          saveTripEdit();
+      });
+      LinearLayout.LayoutParams sblp =
+          new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(BUTTON_DP));
+      sblp.topMargin = dp(10);
+      col.addView(saveBtn, sblp);
       return col;
     }
     col.addView(top);
@@ -2473,18 +2568,6 @@ final class MotoPanels implements MotoSearchListener
       t.setEllipsize(TextUtils.TruncateAt.END);
       t.setGravity(Gravity.CENTER);
       head.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      if (editing)
-      {
-        TextView save = pill(MotoI18n.t("✓  Save"), true);
-        save.setTextSize(TypedValue.COMPLEX_UNIT_SP, MotoUiScale.sp(mActivity, 14));
-        save.setBackground(MotoColors.rounded(c.accent, dp(21)));
-        save.setAlpha(mDraft.isEmpty() ? 0.45f : 1f);
-        save.setOnClickListener(v -> {
-          if (!mDraft.isEmpty())
-            saveTripEdit();
-        });
-        head.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
-      }
       return head;
     }
     head.addView(backButton(this::backFromSaved, c.pill, c.text), new LinearLayout.LayoutParams(dp(42), dp(42)));
@@ -3717,8 +3800,21 @@ final class MotoPanels implements MotoSearchListener
     }
     if (start == null || start.isMyPosition())
     {
+      mPreview = null;
       mResumeNav = false;
-      rc.start();
+      if (rc.isBuilt())
+      {
+        rc.start();
+      }
+      else if (rc.isBuilding() || mActivity.getMotoPendingEnd() != null)
+      {
+        rc.requestMotoAutoStart();
+      }
+      else if (rc.isPlanning())
+      {
+        rc.requestMotoAutoStart();
+        rc.checkAndBuildRoute();
+      }
       return;
     }
     MotoMapObject me = MotoLocationHelper.get(mActivity).getMyPosition();

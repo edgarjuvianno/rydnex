@@ -171,6 +171,23 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   private int mShareSeq;
   private @androidx.annotation.Nullable Object mBackCallback;
   private boolean mBackRegistered;
+  private @androidx.annotation.Nullable String mSendingPlaceId;
+  private @androidx.annotation.Nullable String mSendingPlaceAction;
+  private @androidx.annotation.Nullable LinearLayout mShareActionsHost;
+  private @androidx.annotation.Nullable PlaceLink.Result mShareResult;
+  private @androidx.annotation.Nullable String mSharePlaceName;
+  private final Runnable mPlaceSendTimeout = () -> {
+    if (isFinishing() || isDestroyed())
+      return;
+    if (mSendingPlaceId != null)
+    {
+      mSendingPlaceId = null;
+      mSendingPlaceAction = null;
+      Toast.makeText(this, I18n.t("Sends when RYDNEX connects"), Toast.LENGTH_SHORT).show();
+      hideShare();
+      render();
+    }
+  };
 
   // Pairing & permissions
   private boolean mPairingFailed;
@@ -312,7 +329,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     mShareScrim = new FrameLayout(this);
     mShareScrim.setBackgroundColor(0x99000000);
     mShareScrim.setVisibility(View.GONE);
-    mShareScrim.setOnClickListener(v -> hideShare());
+    mShareScrim.setOnClickListener(v -> dismissShareSheet());
     mShare = new LinearLayout(this);
     mShare.setOrientation(LinearLayout.VERTICAL);
     mShare.setClickable(true);
@@ -797,6 +814,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     if (mShareMap != null)
       mShareMap.onResume();
     mState.addListener(this);
+    checkPendingPlaceSend();
     onBackFromSettings();
     WeatherUpdater.update(this);
     mHandler.post(mTick);
@@ -859,6 +877,9 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   @Override
   public void onLinkStateChanged()
   {
+    if (isFinishing() || isDestroyed())
+      return;
+    checkPendingPlaceSend();
     render();
   }
 
@@ -881,11 +902,28 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     handleShare(intent);
   }
 
+  private void clearInFlightPlaceWithToast()
+  {
+    if (mSendingPlaceId != null)
+    {
+      mHandler.removeCallbacks(mPlaceSendTimeout);
+      mSendingPlaceId = null;
+      mSendingPlaceAction = null;
+      Toast.makeText(this, I18n.t("Previous item continues sending in background"), Toast.LENGTH_SHORT).show();
+    }
+  }
+
+  private void dismissShareSheet()
+  {
+    clearInFlightPlaceWithToast();
+    hideShare();
+  }
+
   private boolean handleBack()
   {
     if (mShareScrim.getVisibility() == View.VISIBLE)
     {
-      hideShare();
+      dismissShareSheet();
       return true;
     }
     if (mTab != 0)
@@ -936,6 +974,7 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     String text = sharedText(intent);
     if (text == null)
       return;
+    clearInFlightPlaceWithToast();
     int seq = ++mShareSeq;
     startSheet();
     TextView finding = text(I18n.t("Finding the location…"), 18, true, mText);
@@ -1030,7 +1069,24 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     chipLp.bottomMargin = dp(14);
     mShare.addView(chip, chipLp);
 
-    mShare.addView(sheetButton(I18n.t("Navigate"), true, v -> sendShared(r, placeName, Messages.Place.NAVIGATE)), fill(0));
+    mShareResult = r;
+    mSharePlaceName = placeName;
+    LinearLayout actionsHost = new LinearLayout(this);
+    actionsHost.setOrientation(LinearLayout.VERTICAL);
+    mShareActionsHost = actionsHost;
+    mShare.addView(actionsHost, fill(0));
+    populateShareActionButtons();
+  }
+
+  private void populateShareActionButtons()
+  {
+    LinearLayout host = mShareActionsHost;
+    PlaceLink.Result r = mShareResult;
+    String placeName = mSharePlaceName;
+    if (host == null || r == null || placeName == null)
+      return;
+    host.removeAllViews();
+    host.addView(sheetButton(I18n.t("Navigate"), true, v -> sendShared(r, placeName, Messages.Place.NAVIGATE)), fill(0));
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
     LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -1038,7 +1094,84 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
     LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
     right.leftMargin = dp(12);
     row.addView(sheetButton(I18n.t("Save place"), false, v -> sendShared(r, placeName, Messages.Place.SAVE)), right);
-    mShare.addView(row, fill(dp(12)));
+    host.addView(row, fill(dp(12)));
+  }
+
+  private void showShareInFlight(String action)
+  {
+    LinearLayout host = mShareActionsHost;
+    if (host == null)
+      return;
+    host.removeAllViews();
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.HORIZONTAL);
+    box.setGravity(Gravity.CENTER_VERTICAL);
+    box.setMinimumHeight(dp(56));
+    box.setPadding(dp(16), dp(16), dp(16), dp(16));
+    box.setBackground(mTheme.recessedBg(this, 16));
+
+    android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+    spinner.setIndeterminate(true);
+    spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(mAccent));
+    LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(dp(24), dp(24));
+    spLp.rightMargin = dp(14);
+    box.addView(spinner, spLp);
+
+    String statusText;
+    if (Messages.Place.NAVIGATE.equals(action))
+      statusText = I18n.t("Calculating route on RYDNEX…");
+    else if (Messages.Place.SAVE.equals(action))
+      statusText = I18n.t("Saving place on RYDNEX…");
+    else
+      statusText = I18n.t("Showing on RYDNEX map…");
+
+    TextView status = text(statusText, 15, true, mText);
+    box.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    host.addView(box, fill(0));
+  }
+
+  private void checkPendingPlaceSend()
+  {
+    String sendingId = mSendingPlaceId;
+    if (sendingId == null)
+      return;
+    Messages.Ack ack = mState.lastPlaceAck(sendingId);
+    if (ack != null)
+    {
+      String action = mSendingPlaceAction;
+      mHandler.removeCallbacks(mPlaceSendTimeout);
+      mSendingPlaceId = null;
+      mSendingPlaceAction = null;
+      if (ack.ok)
+      {
+        String doneMsg;
+        if (Messages.Place.NAVIGATE.equals(action))
+          doneMsg = I18n.t("Route ready on RYDNEX ✓");
+        else if (Messages.Place.SAVE.equals(action))
+          doneMsg = I18n.t("Saved on RYDNEX ✓");
+        else
+          doneMsg = I18n.t("Shown on RYDNEX map ✓");
+        Toast.makeText(this, doneMsg, Toast.LENGTH_SHORT).show();
+        hideShare();
+      }
+      else
+      {
+        populateShareActionButtons();
+        String errMsg = "no_gps".equals(ack.error)
+            ? I18n.t("RYDNEX is waiting for a GPS fix")
+            : I18n.t("RYDNEX couldn't calculate a route (check offline map)");
+        Toast.makeText(this, errMsg, Toast.LENGTH_LONG).show();
+      }
+      return;
+    }
+    if (!LinkService.isLinked())
+    {
+      mHandler.removeCallbacks(mPlaceSendTimeout);
+      mSendingPlaceId = null;
+      mSendingPlaceAction = null;
+      Toast.makeText(this, I18n.t("Sends when RYDNEX connects"), Toast.LENGTH_SHORT).show();
+      hideShare();
+    }
   }
 
   private TextView sheetButton(String label, boolean primary, View.OnClickListener onClick)
@@ -1052,10 +1185,22 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
 
   private void sendShared(PlaceLink.Result r, String name, String action)
   {
-    LinkService.sendPlace(this, new Messages.Place(PlaceQueue.newId(), name, r.addr, r.lat, r.lon, r.exact, action));
-    Toast.makeText(this, LinkService.isLinked() ? I18n.t("Sent to RYDNEX") : I18n.t("Sends when RYDNEX connects"), Toast.LENGTH_SHORT)
-        .show();
-    hideShare();
+    String id = PlaceQueue.newId();
+    Messages.Place place = new Messages.Place(id, name, r.addr, r.lat, r.lon, r.exact, action);
+    if (!LinkService.isLinked())
+    {
+      LinkService.sendPlace(this, place);
+      Toast.makeText(this, I18n.t("Sends when RYDNEX connects"), Toast.LENGTH_SHORT).show();
+      hideShare();
+      render();
+      return;
+    }
+    mSendingPlaceId = id;
+    mSendingPlaceAction = action;
+    showShareInFlight(action);
+    mHandler.removeCallbacks(mPlaceSendTimeout);
+    mHandler.postDelayed(mPlaceSendTimeout, 15_000L);
+    LinkService.sendPlace(this, place);
     render();
   }
 
@@ -1086,6 +1231,10 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
 
   private void startSheet()
   {
+    mHandler.removeCallbacks(mPlaceSendTimeout);
+    mSendingPlaceId = null;
+    mSendingPlaceAction = null;
+    mShareActionsHost = null;
     destroyShareMap();
     mShare.removeAllViews();
     View grab = new View(this);
@@ -1103,7 +1252,13 @@ public final class MainActivity extends Activity implements LinkState.Listener, 
   private void hideShare()
   {
     ++mShareSeq;
+    mHandler.removeCallbacks(mPlaceSendTimeout);
+    mSendingPlaceId = null;
+    mSendingPlaceAction = null;
+    mShareActionsHost = null;
     mShareScrim.animate().alpha(0f).setDuration(150L).withEndAction(() -> {
+      if (isFinishing() || isDestroyed())
+        return;
       mShareScrim.setVisibility(View.GONE);
       destroyShareMap();
       syncBackCallback();

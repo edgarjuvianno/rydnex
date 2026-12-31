@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /// Places shared to RYDNEX: waiting ones go out when the link is up and stay until RYDNEX acknowledges them; sent
 /// ones are kept as a short history for the home screen. Main thread only.
@@ -122,9 +123,18 @@ final class PlaceQueue
     return false;
   }
 
+  void cancel(String id)
+  {
+    List<Entry> list = entries();
+    if (list.removeIf(e -> e.place.id.equals(id) && !e.sent))
+      save(list);
+  }
+
+  private static final AtomicInteger NEXT_ID = new AtomicInteger();
+
   static String newId()
   {
-    return "p" + Long.toString(System.currentTimeMillis(), 36);
+    return "p" + Long.toString(System.currentTimeMillis(), 36) + "_" + NEXT_ID.incrementAndGet();
   }
 
   private void save(List<Entry> list)

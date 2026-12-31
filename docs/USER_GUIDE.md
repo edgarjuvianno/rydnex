@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.3.0` & RYDNEX LINK `v2.1.0`)
+# RYDNEX User Guide (`v3.3.1` & RYDNEX LINK `v2.1.1`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -12,10 +12,10 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.3.0-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
-| **`rooted-RYDNEX-v3.3.0-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
-| **`RYDNEX-CAR-v3.3.0-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
-| **`RYDNEX-LINK-v2.1.0-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
+| **`RYDNEX-v3.3.1-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
+| **`rooted-RYDNEX-v3.3.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
+| **`RYDNEX-CAR-v3.3.1-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
+| **`RYDNEX-LINK-v2.1.1-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
 - **`RYDNEX CAR` (`id.moto.nav.car`):** Can be installed **side-by-side** with motorcycle `RYDNEX` (`id.moto.nav`), uses Valhalla `"auto"` routing with **`[Via Toll | No Toll | Scenic]`** presets, adds **`Rest Area`** &amp; **`Car Repair`** POI chips, defaults oil reminders to **`10,000 km / 6 months`**, shares custom **`Maps`** &amp; **`Voices`** folders seamlessly while isolating `car_` backup files, and works seamlessly with **`RYDNEX LINK`**.
@@ -53,7 +53,7 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
 
 ### Installing `RYDNEX CAR` on Android Car Head Units
 
-1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.3.0-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.3.0-armeabi-v7a.apk`**.
+1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.3.1-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.3.1-armeabi-v7a.apk`**.
 2. **Install via USB Flash Drive or Wi-Fi:** Copy the `.apk` onto a FAT32 USB flash drive, plug it into the head unit's USB port, and install via the built-in **File Manager / APK Installer** (or download directly in the head unit's browser via phone hotspot).
 3. **Bind to the Head Unit `NAVI` Setting:** Open **Car Settings → Navigation → Navigation App** and choose **`RYDNEX CAR`** to bind your physical/on-screen **`NAVI`** button (and optional *"Auto-start Navi on boot"*), then download your offline map packs in **Settings → Maps** and a Piper voice in **Settings → Voice**.
 
@@ -100,9 +100,9 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.3.0-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.3.1-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.3.0-*.apk`):**
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.3.1-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
 - **Typing Search While Moving (`Settings → Ride / Drive → On the road`):**
   Use **Disable search while riding / driving** to switch between voice-only search while moving (default **ON** on Motorcycle) and allowing full keyboard search while moving (default **OFF** on `RYDNEX CAR`).
@@ -131,7 +131,7 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 ### Active 3D Navigation
 - **Ferrostar Core** drives turn-by-turn guidance with 3D perspective, speed limit warnings, sharp-bend lookahead alerts (`100–320 m`, `>55°`), and automatic **35 m heading-aware offline rerouting** if you take a detour.
 - **Left Pod:** Displays next maneuver, distance, ETA, and **`[＋ Stop | Mute | ✕]`** controls.
-- **Saved Places & Trip Planner:** Open **Menu → Bookmarks** or **Trip planner** for the floating **`★ Saved | Trips`** panel over the map, or import `.gpx` routes/tracks from Kurviger, Calimoto, or `RYDNEX LINK` (`Valhalla trace_route` map-matching).
+- **Saved Places & Trip Planner:** Open **Menu → Bookmarks** or **Trip planner** for the floating **`★ Saved | Trips`** panel over the map, or import `.gpx` routes/tracks from Kurviger, Calimoto, or `RYDNEX LINK` (`Valhalla trace_route` map-matching). Tapping a Trip Planner row previews the route on the map and expands **`Delete | Edit | Ride`** (`Edit` uses a single **`Save trip`** button).
 
 <p align="center">
   <img src="screenshots/trip_planner.jpg" width="75%" alt="Trip Planner &amp; GPX Import" />
@@ -175,11 +175,11 @@ Open **Settings → Display**:
 
 ---
 
-## 8. Connecting Your Main Phone (`RYDNEX LINK v2.1.0`)
+## 8. Connecting Your Main Phone (`RYDNEX LINK v2.1.1`)
 
 <p align="center">
   <img src="screenshots/settings_phone_link.jpg" width="68%" alt="Settings — Phone Link" />
-  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.1.0 — Bike Tab" />
+  <img src="screenshots/link_home.jpg" width="29%" alt="RYDNEX LINK v2.1.1 — Bike Tab" />
 </p>
 <p align="center">
   <img src="screenshots/link_map.jpg" width="23%" alt="RYDNEX LINK — Fullscreen 2D Light Map" />
@@ -188,12 +188,12 @@ Open **Settings → Display**:
   <img src="screenshots/link_settings.jpg" width="23%" alt="RYDNEX LINK — Settings &amp; Relay" />
 </p>
 
-1. Install `RYDNEX-LINK-v2.1.0-<abi>.apk` on your main phone (Android 8.0+).
+1. Install `RYDNEX-LINK-v2.1.1-<abi>.apk` on your main phone (Android 8.0+).
 2. Open `RYDNEX LINK`, grant Bluetooth/Nearby Devices, and pair with your head unit.
 3. Navigate the 3-tab layout (**Bike**, **Rides**, and **Settings & Relay**) and toggle only the features you want:
    - **Notifications & Calls:** Single-row app search with **`All | On (N)`** filter, app icons, message previews, and incoming/WhatsApp call banners
    - **Weather & TomTom Traffic:** 12-hour rain forecast plus live traffic flow & road-closure/incident alerts rendered on the head unit map
-   - **Send Trip / Pull Rides:** Share places from Google Maps or send `.gpx` routes to the bike; pull recorded rides back to your phone with Cockpit Radar Grid thumbnails
+   - **Send Trip / Pull Rides:** Share places from Google Maps or send `.gpx` routes to the bike (`RYDNEX LINK` waits for real execution confirmation from `RYDNEX` before showing success or errors); pull recorded rides back to your phone with Cockpit Radar Grid thumbnails
    - **Fullscreen Parked-Bike Map & Find Phone:** Open the edge-to-edge 2D Light map to inspect or walk back to your parked motorcycle with optional notes & photos, or ring your phone from the cockpit
 
 ### Smartwatch Turn Alerts (Zero Watch App · 0 Trackers)

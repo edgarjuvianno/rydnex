@@ -74,6 +74,11 @@ public final class MotoLinkServer
     default void onSearchResult(@NonNull String id, @NonNull String status, @Nullable String data) {}
   }
 
+  public interface AckCallback
+  {
+    void done(boolean ok, @NonNull String error);
+  }
+
   /// What the phone forwards: notifications, calls, and icons as they arrive. Separate from {@link Listener} so the
   /// home screen and the Settings card can both listen.
   public interface PhoneListener extends Listener
@@ -87,11 +92,12 @@ public final class MotoLinkServer
     /// An icon requested by {@link #getIcon} arrived.
     void onPhoneIcon(@NonNull String hash);
 
-    /// A place shared on the phone; already acknowledged, so it arrives once.
-    void onPhonePlace(@NonNull Messages.Place place);
+    /// A place shared on the phone; invoke {@code ack.done(ok, err)} once execution finishes.
+    void onPhonePlace(@NonNull Messages.Place place, @NonNull AckCallback ack);
 
     /// A trip sent from RYDNEX LINK, once per trip id; already saved as {@code plan}.
-    void onPhoneTrip(@NonNull id.moto.link.protocol.Gpx.Trip trip, @NonNull MotoTripPlans.Plan plan);
+    void onPhoneTrip(@NonNull id.moto.link.protocol.Gpx.Trip trip, @NonNull MotoTripPlans.Plan plan,
+                     @NonNull AckCallback ack);
 
     /// A forecast for the phone's position.
     void onPhoneWeather(@NonNull Messages.Weather weather);
@@ -165,6 +171,10 @@ public final class MotoLinkServer
   private final MotoLinkIcons mIcons;
   @Nullable
   private Messages.Place mPendingPlace;
+  @Nullable
+  private AckCallback mPendingPlaceAck;
+  @Nullable
+  private String mAlreadySavedPlaceId;
   @Nullable
   private id.moto.link.protocol.Gpx.Trip mPendingTrip;
   @Nullable
@@ -690,8 +700,10 @@ public final class MotoLinkServer
     Messages.Place place = mPendingPlace;
     if (listener != null && place != null)
     {
+      AckCallback pendingAck = mPendingPlaceAck;
       mPendingPlace = null;
-      listener.onPhonePlace(place);
+      mPendingPlaceAck = null;
+      listener.onPhonePlace(place, pendingAck != null ? pendingAck : (ok, err) -> {});
     }
     id.moto.link.protocol.Gpx.Trip trip = mPendingTrip;
     MotoTripPlans.Plan plan = mPendingPlan;
@@ -699,7 +711,71 @@ public final class MotoLinkServer
     {
       mPendingTrip = null;
       mPendingPlan = null;
-      listener.onPhoneTrip(trip, plan);
+      listener.onPhoneTrip(trip, plan, (ok, err) -> {});
+    }
+  }
+
+  public boolean consumeAlreadySavedPlace(@NonNull String placeId)
+  {
+    if (placeId.equals(mAlreadySavedPlaceId))
+    {
+      mAlreadySavedPlaceId = null;
+      return true;
+    }
+    return false;
+  }
+
+  @NonNull
+  private AckCallback makeAck(@NonNull Peer originPeer, boolean isTrip, @NonNull String id,
+                              boolean defaultOkOnTimeout, @NonNull String timeoutError)
+  {
+    java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean(false);
+    Runnable safety = () -> {
+      if (once.compareAndSet(false, true))
+      {
+        if (!defaultOkOnTimeout)
+        {
+          mPlaceIds.remove(id);
+          if (!isTrip && mPendingPlace != null && id.equals(mPendingPlace.id))
+          {
+            mPendingPlace = null;
+            mPendingPlaceAck = null;
+          }
+        }
+        Peer target = mPhone != null ? mPhone : originPeer;
+        if (target != null)
+          send(target, isTrip ? Messages.tripAck(id, defaultOkOnTimeout, defaultOkOnTimeout ? "" : timeoutError)
+                              : Messages.placeAck(id, defaultOkOnTimeout, defaultOkOnTimeout ? "" : timeoutError));
+      }
+    };
+    mHandler.postDelayed(safety, 12_000L);
+    return (ok, error) -> mHandler.post(() -> {
+      if (once.compareAndSet(false, true))
+      {
+        mHandler.removeCallbacks(safety);
+        if (!ok)
+          mPlaceIds.remove(id);
+        Peer target = mPhone != null ? mPhone : originPeer;
+        if (target != null)
+          send(target, isTrip ? Messages.tripAck(id, ok, error) : Messages.placeAck(id, ok, error));
+      }
+    });
+  }
+
+  private void bringCockpitToFront()
+  {
+    try
+    {
+      android.content.Intent intent =
+          new android.content.Intent(mContext, id.moto.nav.MotoMainActivity.class)
+              .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      mContext.startActivity(intent);
+    }
+    catch (RuntimeException e)
+    {
+      Log.w(TAG, "Couldn't bring cockpit to front for phone place", e);
     }
   }
 
@@ -1422,36 +1498,84 @@ public final class MotoLinkServer
         break;
       case Protocol.WEATHER: putWeather(Messages.parseWeather(m)); break;
       case Protocol.PLACE:
+      {
         Messages.Place place = Messages.parsePlace(m);
-        send(peer, Messages.placeAck(place.id));
         if (mPlaceIds.contains(place.id))
+        {
+          send(peer, Messages.placeAck(place.id, true, ""));
           break;
+        }
         mPlaceIds.addLast(place.id);
         if (mPlaceIds.size() > 32)
           mPlaceIds.removeFirst();
+        boolean isNav = Messages.Place.NAVIGATE.equals(place.action);
+        AckCallback ack = makeAck(peer, false, place.id, !isNav, isNav ? "no_route" : "");
         if (mPhoneListener != null)
-          mPhoneListener.onPhonePlace(place);
-        else
+        {
+          mPhoneListener.onPhonePlace(place, ack);
+        }
+        else if (Messages.Place.SAVE.equals(place.action))
+        {
+          MotoPlaces.add(mContext, new MotoPlaces.Place(place.name, place.name, place.lat, place.lon));
+          mAlreadySavedPlaceId = place.id;
           mPendingPlace = place;
+          mPendingPlaceAck = null;
+          ack.done(true, "");
+        }
+        else
+        {
+          mPendingPlace = place;
+          mPendingPlaceAck = ack;
+          bringCockpitToFront();
+        }
         break;
+      }
       case Protocol.TRIP:
+      {
         Messages.Trip trip = Messages.parseTrip(m);
-        send(peer, Messages.tripAck(trip.id));
         if (mPlaceIds.contains(trip.id))
+        {
+          send(peer, Messages.tripAck(trip.id, true, ""));
           break;
+        }
         mPlaceIds.addLast(trip.id);
         if (mPlaceIds.size() > 32)
           mPlaceIds.removeFirst();
-        id.moto.link.protocol.Gpx.Trip gpx = MotoGpxImport.fromMessage(trip);
-        MotoTripPlans.Plan saved = MotoGpxImport.save(mContext, gpx);
-        if (mPhoneListener != null)
-          mPhoneListener.onPhoneTrip(gpx, saved);
-        else
-        {
-          mPendingTrip = gpx;
-          mPendingPlan = saved;
-        }
+        AckCallback ack = makeAck(peer, true, trip.id, false, "import_failed");
+        new Thread(() -> {
+          id.moto.link.protocol.Gpx.Trip gpx = null;
+          MotoTripPlans.Plan saved = null;
+          try
+          {
+            gpx = MotoGpxImport.fromMessage(trip);
+            saved = MotoGpxImport.save(mContext, gpx);
+          }
+          catch (RuntimeException e)
+          {
+            Log.e(TAG, "Failed to import GPX trip from phone", e);
+          }
+          final id.moto.link.protocol.Gpx.Trip finalGpx = gpx;
+          final MotoTripPlans.Plan finalSaved = saved;
+          mHandler.post(() -> {
+            if (finalGpx == null || finalSaved == null)
+            {
+              ack.done(false, "import_failed");
+              return;
+            }
+            if (mPhoneListener != null)
+            {
+              mPhoneListener.onPhoneTrip(finalGpx, finalSaved, ack);
+            }
+            else
+            {
+              mPendingTrip = finalGpx;
+              mPendingPlan = finalSaved;
+              ack.done(true, "");
+            }
+          });
+        }, "moto-gpx-import").start();
         break;
+      }
       case Protocol.TRIPS_REQ: sendRides(peer, Rides.parseTripsReq(m)); break;
       case Protocol.TRIP_REQ:
         mCancelledRide = 0;
