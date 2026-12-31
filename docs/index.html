@@ -31,6 +31,8 @@
       --card: #111722;
       --subtle: #171E2B;
       --surface-high: #1F2736;
+      --seg-bg: #1B2230;
+      --accent-soft: #3A1216;
       --border: rgba(255, 255, 255, 0.11);
       --border-strong: rgba(255, 255, 255, 0.2);
       --text: #F8FAFC;
@@ -55,6 +57,8 @@
       --card: #FFFFFF;
       --subtle: #EFF2F6;
       --surface-high: #DCE3EC;
+      --seg-bg: #E4E9F0;
+      --accent-soft: #FBE3E4;
       --border: rgba(15, 23, 42, 0.12);
       --border-strong: rgba(15, 23, 42, 0.24);
       --text: #0B1220;
@@ -541,192 +545,211 @@
       color: #FFFFFF;
     }
 
-    /* APK Picker Wizard */
-    .role-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    @media (min-width: 820px) {
-      .role-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-    }
-
-    .role-card {
-      text-align: left;
-      padding: 16px;
-      border-radius: 18px;
-      background: var(--subtle);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      min-height: 124px;
-      min-width: 0;
-      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-    }
-    .role-card:hover {
-      border-color: var(--border-strong);
-    }
-    .role-card[aria-pressed="true"] {
-      background: var(--card);
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-
-    .role-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .role-icon {
-      font-size: 1.35rem;
-      line-height: 1;
-    }
-
-    .role-badge {
-      padding: 3px 9px;
-      border-radius: 8px;
-      font-size: 0.72rem;
-      font-weight: 800;
-      background: var(--surface-high);
-      color: var(--dim);
-    }
-    .role-card[aria-pressed="true"] .role-badge {
-      background: var(--cta-bg);
-      color: #FFFFFF;
-    }
-
-    .role-title {
-      font-weight: 900;
-      font-size: 0.98rem;
-      line-height: 1.25;
-    }
-
-    .role-sub {
-      font-size: 0.79rem;
-      color: var(--dim);
-      line-height: 1.45;
-    }
-
-    .picker-box {
+    /* Unified 4-Row Release Matrix & Checksum Card (Konsep 2) */
+    .matrix-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      min-width: 0;
+      overflow: hidden;
     }
 
-    .picker-controls-row {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    @media (min-width: 920px) {
-      .picker-controls-row {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-      }
-    }
-
-    .opt-groups {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .opt-row {
+    .matrix-toolbar {
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 12px;
     }
 
-    .opt-label {
+    .matrix-toolbar-lbl {
       font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--dim);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--seg-bg);
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: 9px;
+      font-size: 0.77rem;
       font-weight: 800;
       color: var(--dim);
-      min-width: 98px;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     }
-
-    .opt-btn {
-      min-height: 44px;
-      padding: 6px 13px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--subtle);
+    .seg-btn[aria-pressed="true"] {
+      background: var(--card);
       color: var(--text);
-      font-size: 0.79rem;
-      font-weight: 800;
-      text-align: left;
-    }
-    .opt-btn[aria-pressed="true"] {
-      background: var(--cta-bg);
-      border-color: var(--accent);
-      color: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
 
-    .dl-cta-wrap {
+    .matrix-rows {
       display: flex;
       flex-direction: column;
-      align-items: stretch;
-      gap: 6px;
-      min-width: 0;
-    }
-    @media (min-width: 640px) {
-      .dl-cta-wrap {
-        align-items: flex-end;
-      }
     }
 
-    .dl-btn {
-      min-height: 50px;
-      padding: 10px 20px;
-      border-radius: 999px;
-      background: var(--cta-bg);
-      color: #FFFFFF;
+    .matrix-row {
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .matrix-row:first-child {
+      border-top: none;
+    }
+
+    .matrix-row-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
+    .matrix-ic {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: var(--subtle);
+      color: var(--text);
+    }
+    .matrix-ic.is-accent {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .matrix-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .matrix-name {
       font-weight: 900;
-      font-size: 0.86rem;
+      font-size: 0.96rem;
+    }
+
+    .matrix-badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: var(--subtle);
+      color: var(--dim);
+    }
+
+    .matrix-desc {
+      font-size: 0.79rem;
+      color: var(--dim);
+      margin-top: 2px;
+      line-height: 1.45;
+    }
+
+    .matrix-file {
+      font-size: 0.74rem;
+      color: var(--dim);
+      margin-top: 4px;
+      opacity: 0.85;
+      overflow-wrap: anywhere;
+    }
+
+    .matrix-dl {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      max-width: 100%;
-      box-shadow: 0 8px 22px rgba(216, 16, 28, 0.32);
+      flex-shrink: 0;
+      background: var(--subtle);
+      color: var(--text);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
-    .dl-btn:hover {
+    .matrix-dl:hover {
+      border-color: var(--accent);
+    }
+    .matrix-dl.is-primary {
+      background: var(--cta-bg);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+    .matrix-dl.is-primary:hover {
       background: var(--cta-hover);
     }
 
-    .dl-filename {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      min-width: 0;
-    }
-
-    .dl-meta {
-      font-size: 0.74rem;
-      color: var(--dim);
-    }
-
-    .caution-box {
-      border-radius: 14px;
-      padding: 12px 14px;
-      background: var(--warn-bg);
-      color: var(--warn-fg);
+    .checksum-card {
+      margin-top: 14px;
+      background: var(--card);
       border: 1px solid var(--border);
-      font-size: 0.8rem;
-      line-height: 1.5;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .checksum-toggle {
+      width: 100%;
+      min-height: 50px;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text);
+      text-align: left;
+    }
+    .checksum-toggle:hover {
+      background: rgba(128, 128, 128, 0.05);
+    }
+
+    .checksum-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 800;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .checksum-pill .chev {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s ease;
+    }
+    .checksum-toggle[aria-expanded="true"] .chev {
+      transform: rotate(180deg);
+    }
+
+    .checksum-body {
+      padding: 0 18px 16px;
+      border-top: 1px solid var(--border);
     }
 
     .status-badge {
@@ -762,31 +785,10 @@
       font-weight: 800;
     }
 
-    /* All 8 APKs Expandable Table */
-    details.all-apks {
-      border-top: 1px solid var(--border);
-      padding-top: 10px;
-    }
-
-    details.all-apks summary {
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-      font-size: 0.83rem;
-      font-weight: 800;
-      color: var(--text);
-      list-style: none;
-    }
-    details.all-apks summary::-webkit-details-marker {
-      display: none;
-    }
-
     .table-wrap {
       overflow-x: auto;
-      margin-top: 10px;
+      margin-top: 12px;
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
     }
@@ -832,7 +834,7 @@
       margin-top: 10px;
       padding: 10px 12px;
       border-radius: 12px;
-      background: var(--subtle);
+      background: var(--card);
       border: 1px solid var(--border);
       font-size: 0.75rem;
       color: var(--dim);
@@ -1437,20 +1439,18 @@
       </div>
     </section>
 
-    <!-- INTERACTIVE DEVICE-TO-APK PICKER WIZARD -->
+    <!-- OFFICIAL RELEASE MATRIX DOWNLOADS -->
     <section id="sec-picker" class="section">
       <div class="container">
         <div class="sec-head">
           <div>
-            <div class="eyebrow" id="wiz-eyebrow">INTERACTIVE APK FINDER</div>
-            <h2 class="sec-title" id="wiz-title">Pilih Perangkat yang Mau Di-install</h2>
+            <div class="eyebrow" id="wiz-eyebrow">OFFICIAL RELEASE DOWNLOADS</div>
+            <h2 class="sec-title" id="wiz-title">Direct APK Downloads</h2>
           </div>
           <div id="release-api-badge"></div>
         </div>
 
-        <div class="role-grid" id="role-cards" role="group" aria-label="Target device role"></div>
-
-        <div class="picker-box" id="apk-result-box"></div>
+        <div id="apk-result-box"></div>
       </div>
     </section>
 
@@ -1643,13 +1643,21 @@
         return 'dark';
       }
 
+      var SVG = {
+        moto: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h3l2 5.5"/><path d="M9 17.5h5l2-6H9.5L7 14"/><path d="M5.5 17.5L9 11.5"/></svg>',
+        car: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M3 12h18"/></svg>',
+        link: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/><path d="M18 8l3 2-3 2V8z"/></svg>',
+        dl: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>',
+        shield: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
+        chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+      };
+
       var state = {
         lang: detectInitialLang(),
         theme: detectInitialTheme(),
         heroIdx: 0,       // 0..3 quick preview pills
-        role: 'moto',     // 'moto' | 'car' | 'link'
         abi: 'arm64-v8a', // 'arm64-v8a' | 'armeabi-v7a'
-        rooted: false,
+        showSums: false,
         tab: 'cockpit',   // 'cockpit' | 'car' | 'link' | 'storage'
         lbIdx: -1,
         copiedAt: 0,
@@ -1754,9 +1762,12 @@
         return new RegExp('^RYDNEX-LINK-v[\\d.]+-' + escAbi + '\\.apk$', 'i');
       }
 
-      function resolveSelectedAsset() {
+      function resolveSelectedAsset(roleArg, abiArg, rootedArg) {
+        var r = roleArg || 'moto';
+        var aAbi = abiArg || state.abi;
+        var isRoot = Boolean(rootedArg);
         var rel = state.telemetry.release;
-        var pat = assetPattern(state.role, state.abi, state.rooted);
+        var pat = assetPattern(r, aAbi, isRoot);
         if (rel && Array.isArray(rel.assets)) {
           for (var i = 0; i < rel.assets.length; i++) {
             var a = rel.assets[i];
@@ -1774,11 +1785,11 @@
         }
         var tag = (rel && rel.tag_name) ? rel.tag_name : 'latest';
         var ver = tag.indexOf('v') === 0 ? tag.slice(1) : '3.3.0';
-        var fallbackName = state.role === 'moto'
-          ? (state.rooted ? 'rooted-' : '') + 'RYDNEX-v' + ver + '-' + state.abi + '.apk'
-          : state.role === 'car'
-            ? 'RYDNEX-CAR-v' + ver + '-' + state.abi + '.apk'
-            : 'RYDNEX-LINK-v2.1.0-' + state.abi + '.apk';
+        var fallbackName = r === 'moto'
+          ? (isRoot ? 'rooted-' : '') + 'RYDNEX-v' + ver + '-' + aAbi + '.apk'
+          : r === 'car'
+            ? 'RYDNEX-CAR-v' + ver + '-' + aAbi + '.apk'
+            : 'RYDNEX-LINK-v2.1.0-' + aAbi + '.apk';
         return {
           found: false,
           name: fallbackName,
@@ -1886,12 +1897,20 @@
       }
 
       function renderPicker(id) {
+        document.getElementById('wiz-eyebrow').textContent = id ? 'UNDUH RILIS RESMI' : 'OFFICIAL RELEASE DOWNLOADS';
         document.getElementById('wiz-title').textContent = id
-          ? 'Pilih Perangkat yang Mau Di-install'
-          : 'Pick the Device You Are Installing On';
+          ? 'Unduh Langsung APK Resmi'
+          : 'Direct APK Downloads';
 
         var badgeEl = document.getElementById('release-api-badge');
         var rel = state.telemetry.release;
+        var linkVer = 'v2.1.0';
+        if (rel && Array.isArray(rel.assets)) {
+          for (var i = 0; i < rel.assets.length; i++) {
+            var lm = rel.assets[i].name && rel.assets[i].name.match(/^RYDNEX-LINK-(v[\d.]+)-/i);
+            if (lm) { linkVer = lm[1]; break; }
+          }
+        }
         if (state.loading) {
           badgeEl.innerHTML = '<span class="status-badge status-neutral">⏳ '
             + esc(id ? 'Memuat rilis terbaru dari GitHub API…' : 'Fetching latest GitHub Release…') + '</span>';
@@ -1902,113 +1921,104 @@
         } else {
           var dt = formatDate(rel.published_at, id);
           badgeEl.innerHTML = '<span class="status-badge status-ok">● '
-            + esc((id ? 'Live GitHub Release ' : 'Live GitHub Release ') + (rel.tag_name || '') + (dt ? ' · ' + dt : ''))
+            + esc('Live ' + (rel.tag_name || '') + ' · LINK ' + linkVer + (dt ? ' (' + dt + ')' : ''))
             + '</span>';
         }
 
-        var roles = [
-          {
-            k: 'moto',
-            icon: '🏍️',
-            title: id ? 'Motor — HP Stang / Head Unit' : 'Motorcycle — Handlebar / Head Unit',
-            sub: id
-              ? 'RYDNEX (id.moto.nav) · Rute motor bebas tol [Fast | Touring | ADV], tahan sarung tangan.'
-              : 'RYDNEX (id.moto.nav) · Toll-free motorcycle routing [Fast | Touring | ADV], glove-friendly.'
-          },
-          {
-            k: 'car',
-            icon: '🚗',
-            title: id ? 'Mobil — Head Unit Android / Dashboard' : 'Car — Android Head Unit / Dashboard',
-            sub: id
-              ? 'RYDNEX CAR (id.moto.nav.car) · Rute [Via Tol | Non-Tol | Santai], Rest Area & servis 10.000 km.'
-              : 'RYDNEX CAR (id.moto.nav.car) · [Via Toll | No Toll | Scenic] routing, Rest Areas & 10k km service.'
-          },
-          {
-            k: 'link',
-            icon: '📱',
-            title: id ? 'HP Utama di Kantong (Companion)' : 'Main Phone in Pocket (Companion)',
-            sub: id
-              ? 'RYDNEX LINK (id.moto.link) · Relay BLE cuaca, traffic TomTom, panggilan & getar Smartwatch.'
-              : 'RYDNEX LINK (id.moto.link) · Encrypted BLE weather, TomTom traffic, calls & Smartwatch turn alerts.'
-          }
-        ];
-
-        document.getElementById('role-cards').innerHTML = roles.map(function (r) {
-          var on = state.role === r.k;
-          return '<button type="button" class="role-card" aria-pressed="' + on + '" onclick="setRole(\'' + r.k + '\')">'
-            + '<div class="role-card-top">'
-            + '<span class="role-icon" aria-hidden="true">' + r.icon + '</span>'
-            + '<span class="role-badge">' + esc(on ? (id ? 'Terpilih' : 'Selected') : (id ? 'Pilih' : 'Select')) + '</span>'
-            + '</div>'
-            + '<div class="role-title">' + esc(r.title) + '</div>'
-            + '<div class="role-sub">' + esc(r.sub) + '</div>'
-            + '</button>';
-        }).join('');
-
         var box = document.getElementById('apk-result-box');
         if (state.loading) {
-          box.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px;">'
-            + '<div class="skel" style="height:20px;width:38%;"></div>'
-            + '<div class="skel" style="height:46px;width:100%;border-radius:14px;"></div>'
-            + '<div class="skel" style="height:36px;width:62%;"></div>'
+          box.innerHTML = '<div class="matrix-card" style="padding:18px;display:flex;flex-direction:column;gap:12px;">'
+            + '<div class="skel" style="height:24px;width:45%;"></div>'
+            + '<div class="skel" style="height:64px;width:100%;border-radius:12px;"></div>'
+            + '<div class="skel" style="height:64px;width:100%;border-radius:12px;"></div>'
+            + '<div class="skel" style="height:64px;width:100%;border-radius:12px;"></div>'
+            + '<div class="skel" style="height:64px;width:100%;border-radius:12px;"></div>'
             + '</div>';
           return;
         }
 
-        var sel = resolveSelectedAsset();
-        var motoToggleHtml = state.role === 'moto'
-          ? '<div class="opt-row">'
-            + '<span class="opt-label">' + esc(id ? 'Varian Motor:' : 'Moto Variant:') + '</span>'
-            + '<button type="button" class="opt-btn" aria-pressed="' + (!state.rooted) + '" onclick="setRooted(false)">'
-            + esc(id ? 'Standard (Tanpa Root) ★' : 'Standard (No Root) ★') + '</button>'
-            + '<button type="button" class="opt-btn" aria-pressed="' + (state.rooted) + '" onclick="setRooted(true)">'
-            + esc(id ? 'Rooted (Magisk Otomasi Kontak)' : 'Rooted (Magisk Ignition Wake/Sleep)') + '</button>'
+        var is64 = state.abi !== 'armeabi-v7a';
+        var aMoto = resolveSelectedAsset('moto', state.abi, false);
+        var aRoot = resolveSelectedAsset('moto', state.abi, true);
+        var aCar  = resolveSelectedAsset('car', state.abi, false);
+        var aLink = resolveSelectedAsset('link', state.abi, false);
+
+        var rows = [
+          {
+            icon: SVG.moto,
+            accent: true,
+            name: 'RYDNEX',
+            badge: id ? 'Tanpa Root ★' : 'No Root ★',
+            desc: id ? 'HP stang / head unit motor standar (Android 7.1+)' : 'Standard motorcycle handlebar phone or head unit (Android 7.1+)',
+            asset: aMoto
+          },
+          {
+            icon: SVG.moto,
+            accent: false,
+            name: 'RYDNEX Rooted',
+            badge: 'Magisk',
+            desc: id ? 'Khusus HP stang rooted dengan otomasi kunci kontak' : 'Rooted handlebar unit with ignition wake/sleep automation',
+            asset: aRoot
+          },
+          {
+            icon: SVG.car,
+            accent: true,
+            name: 'RYDNEX CAR',
+            badge: id ? 'Mobil' : 'Car Edition',
+            desc: id ? 'Head unit mobil Android — ikat ke tombol NAVI (jangan ganti launcher MCU pabrik)' : 'Android Car Head Unit — bind to NAVI (keep stock factory MCU launcher)',
+            asset: aCar
+          },
+          {
+            icon: SVG.link,
+            accent: false,
+            name: 'RYDNEX LINK',
+            badge: linkVer + ' · BLE',
+            desc: id ? 'HP utama di kantong (cuaca, traffic, GPX & getar Smartwatch)' : 'Main phone in pocket (weather, traffic, GPX & Smartwatch alerts)',
+            asset: aLink
+          }
+        ];
+
+        var rowsHtml = rows.map(function (r) {
+          var sizeTxt = r.asset.size || (id ? 'Unduh' : 'Download');
+          var dlUrl = safeHttpsUrl(r.asset.url, 'https://github.com/' + REPO + '/releases/latest');
+          return '<div class="matrix-row">'
+            + '<div class="matrix-row-left">'
+            + '<div class="matrix-ic' + (r.accent ? ' is-accent' : '') + '">' + r.icon + '</div>'
+            + '<div style="min-width:0;">'
+            + '<div class="matrix-title-row">'
+            + '<span class="matrix-name">' + esc(r.name) + '</span>'
+            + '<span class="matrix-badge">' + esc(r.badge) + '</span>'
             + '</div>'
-          : '';
-
-        var carCautionHtml = state.role === 'car'
-          ? '<div class="caution-box" role="note">'
-            + '<strong>⚠ ' + esc(id ? 'PERINGATAN HEAD UNIT MOBIL BAWAAN / AFTERMARKET:' : 'CAUTION FOR BUILT-IN ANDROID CAR HEAD UNITS:') + '</strong> '
-            + (id
-              ? '<strong>JANGAN PERNAH</strong> menjadikan <code>RYDNEX CAR</code> sebagai <em>Default Home Launcher</em> pada head unit mobil (cukup ikat ke tombol <strong>NAVI / Aplikasi Navigasi</strong>). Launcher bawaan pabrik wajib tetap aktif karena menjembatani hardware <strong>MCU controller</strong> (Radio FM/AM, DSP audio, tombol setir SWC, CANBUS AC/pintu, &amp; kamera mundur).'
-              : '<strong>NEVER</strong> set <code>RYDNEX CAR</code> as the <em>Default Home Launcher</em> on built-in Android Car Head Units (bind it to the <strong>NAVI / Navigation App</strong> setting instead). Factory car launchers initialize the vehicle <strong>MCU controller</strong> (FM/AM Radio, DSP audio routing, Steering Wheel Controls, CANBUS overlays, and reverse camera hooks).')
+            + '<div class="matrix-desc">' + esc(r.desc) + '</div>'
+            + '<div class="mono matrix-file">' + esc(r.asset.name) + '</div>'
             + '</div>'
-          : '';
+            + '</div>'
+            + '<a class="matrix-dl' + (r.accent ? ' is-primary' : '') + '" href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="Download ' + esc(r.asset.name) + '">'
+            + SVG.dl
+            + '<span>' + esc(sizeTxt) + '</span>'
+            + '</a>'
+            + '</div>';
+        }).join('');
 
-        var metaParts = [];
-        if (sel.tag) metaParts.push(sel.tag);
-        if (sel.size) metaParts.push(sel.size);
-        if (sel.publishedAt) metaParts.push(formatDate(sel.publishedAt, id));
-        if (!sel.found) metaParts.push(id ? 'Membuka halaman Releases terbaru' : 'Opens latest GitHub Releases page');
-
-        box.innerHTML = '<div class="picker-controls-row">'
-          + '<div class="opt-groups">'
-          + '<div class="opt-row">'
-          + '<span class="opt-label">' + esc(id ? 'Arsitektur:' : 'Architecture:') + '</span>'
-          + '<button type="button" class="opt-btn" aria-pressed="' + (state.abi === 'arm64-v8a') + '" onclick="setAbi(\'arm64-v8a\')">'
-          + 'arm64-v8a · ' + esc(id ? '64-bit (Mayoritas HP & HU 4–8GB)' : '64-bit (Most Phones & 4–8GB Units)') + '</button>'
-          + '<button type="button" class="opt-btn" aria-pressed="' + (state.abi === 'armeabi-v7a') + '" onclick="setAbi(\'armeabi-v7a\')">'
-          + 'armeabi-v7a · ' + esc(id ? '32-bit (HP Lama / HU 1–2GB 8227L)' : '32-bit (Older / 1–2GB 8227L Units)') + '</button>'
-          + '</div>'
-          + motoToggleHtml
-          + '</div>'
-          + '<div class="dl-cta-wrap">'
-          + '<a class="dl-btn" href="' + esc(safeHttpsUrl(sel.url, 'https://github.com/' + REPO + '/releases/latest')) + '" target="_blank" rel="noopener noreferrer">'
-          + '<span aria-hidden="true">⬇</span>'
-          + '<span class="mono dl-filename">' + esc(sel.name) + '</span>'
-          + (sel.size ? '<span style="opacity:0.88;flex-shrink:0;">(' + esc(sel.size) + ')</span>' : '')
-          + '</a>'
-          + '<div class="dl-meta">' + esc(metaParts.join(' · ')) + '</div>'
+        box.innerHTML = '<div class="matrix-card">'
+          + '<div class="matrix-toolbar">'
+          + '<div class="matrix-toolbar-lbl">' + esc(id ? 'Pilih arsitektur CPU perangkat:' : 'Select target device CPU architecture:') + '</div>'
+          + '<div class="seg-group" role="group" aria-label="' + esc(id ? 'Arsitektur CPU' : 'CPU architecture') + '">'
+          + '<button type="button" class="seg-btn" aria-pressed="' + is64 + '" onclick="setAbi(\'arm64-v8a\')">'
+          + esc(id ? '64-bit · arm64-v8a (Umum)' : '64-bit · arm64-v8a (Recommended)') + '</button>'
+          + '<button type="button" class="seg-btn" aria-pressed="' + (!is64) + '" onclick="setAbi(\'armeabi-v7a\')">'
+          + esc('32-bit · armeabi-v7a (8227L / Old)') + '</button>'
           + '</div>'
           + '</div>'
-          + carCautionHtml
+          + '<div class="matrix-rows">' + rowsHtml + '</div>'
+          + '</div>'
           + buildAllApksTableHtml(id, rel);
       }
 
       function buildAllApksTableHtml(id, rel) {
         var summaryLbl = id
-          ? '📦 Lihat Semua 8 File APK Rilis & Verifikasi SHA-256'
-          : '📦 View All 8 Release APKs & SHA-256 Verification';
+          ? 'Verifikasi SHA-256, Kunci Tanda Tangan & Daftar Lengkap 8 APK'
+          : 'SHA-256 Checksums, Signing Certificate & Full 8-APK Index';
         var apkAssets = [];
         var shaSumsAsset = null;
         var provAsset = null;
@@ -2053,20 +2063,35 @@
           extraLinks.push('<a class="tbl-link" href="' + esc(safeHttpsUrl(provAsset.browser_download_url)) + '" target="_blank" rel="noopener noreferrer">🔏 ' + esc(provAsset.name) + '</a>');
         }
 
-        return '<details class="all-apks">'
-          + '<summary><span>' + esc(summaryLbl) + '</span><span style="color:var(--accent);font-size:0.78rem;">▾</span></summary>'
-          + '<div class="table-wrap">'
-          + '<table class="apk-table">'
-          + '<thead><tr><th>' + esc(id ? 'Nama File APK' : 'APK Filename') + '</th><th>' + esc(id ? 'Ukuran' : 'Size') + '</th><th>' + esc(id ? 'Unduh & Audit' : 'Download & Audit') + '</th></tr></thead>'
-          + '<tbody>' + rowsHtml + '</tbody>'
-          + '</table>'
-          + '</div>'
-          + '<div class="cert-box">'
-          + '<div><strong>' + esc(id ? 'Sidik Jari Kunci Rilis Resmi (Signing Certificate SHA-256):' : 'Official Release Signing Key Fingerprint (SHA-256):') + '</strong></div>'
-          + '<div class="mono" style="margin-top:3px;">' + esc(CERT_SHA256) + '</div>'
-          + (extraLinks.length ? '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">' + extraLinks.join('') + '</div>' : '')
-          + '</div>'
-          + '</details>';
+        var bodyHtml = state.showSums
+          ? '<div class="checksum-body">'
+            + '<div class="table-wrap">'
+            + '<table class="apk-table">'
+            + '<thead><tr><th>' + esc(id ? 'Nama File APK' : 'APK Filename') + '</th><th>' + esc(id ? 'Ukuran' : 'Size') + '</th><th>' + esc(id ? 'Unduh & Audit' : 'Download & Audit') + '</th></tr></thead>'
+            + '<tbody>' + rowsHtml + '</tbody>'
+            + '</table>'
+            + '</div>'
+            + '<div class="cert-box">'
+            + '<div><strong>' + esc(id ? 'Sidik Jari Kunci Rilis Resmi (Signing Certificate SHA-256):' : 'Official Release Signing Key Fingerprint (SHA-256):') + '</strong></div>'
+            + '<div class="mono" style="margin-top:3px;">' + esc(CERT_SHA256) + '</div>'
+            + (extraLinks.length ? '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">' + extraLinks.join('') + '</div>' : '')
+            + '</div>'
+            + '</div>'
+          : '';
+
+        return '<div class="checksum-card">'
+          + '<button type="button" class="checksum-toggle" aria-expanded="' + state.showSums + '" onclick="toggleSums()">'
+          + '<span style="display:inline-flex;align-items:center;gap:10px;min-width:0;">'
+          + '<span style="color:var(--accent);display:inline-flex;">' + SVG.shield + '</span>'
+          + '<span style="overflow:hidden;text-overflow:ellipsis;">' + esc(summaryLbl) + '</span>'
+          + '</span>'
+          + '<span class="checksum-pill">'
+          + '<span>' + esc(state.showSums ? (id ? 'Tutup' : 'Hide') : (id ? 'Lihat 8 APK' : 'Expand 8 APKs')) + '</span>'
+          + SVG.chev
+          + '</span>'
+          + '</button>'
+          + bodyHtml
+          + '</div>';
       }
 
       function renderShowcase(id) {
@@ -2564,19 +2589,14 @@
         render();
       };
 
-      window.setRole = function (role) {
-        state.role = role;
-        render();
-      };
-
       window.setAbi = function (abi) {
         state.abi = abi;
         render();
       };
 
-      window.setRooted = function (val) {
-        state.rooted = Boolean(val);
-        render();
+      window.toggleSums = function () {
+        state.showSums = !state.showSums;
+        renderPicker(state.lang === 'id');
       };
 
       window.setTab = function (tab) {
