@@ -1,0 +1,2694 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RYDNEX — Offline Motorcycle &amp; Car Navigation Cockpit for Android</title>
+  <meta name="description" content="100% FOSS offline motorcycle &amp; Android car head-unit navigation cockpit (MapLibre, Valhalla, Ferrostar, SQLite FTS5) + RYDNEX LINK BLE companion &amp; Smartwatch turn alerts. Zero Play Services, 0 trackers." />
+  <meta name="theme-color" content="#0B0F17" />
+  <link rel="canonical" href="https://edgarjuvianno.github.io/rydnex/" />
+
+  <!-- OpenGraph / Social Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="RYDNEX" />
+  <meta property="og:title" content="RYDNEX — Offline Motorcycle &amp; Car Navigation Cockpit" />
+  <meta property="og:description" content="100% FOSS offline navigation cockpit for Android motorcycles &amp; car head units, paired with RYDNEX LINK &amp; universal Smartwatch turn alerts. 0 trackers." />
+  <meta property="og:url" content="https://edgarjuvianno.github.io/rydnex/" />
+  <meta property="og:image" content="https://edgarjuvianno.github.io/rydnex/screenshots/home_dark.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="RYDNEX — Offline Motorcycle &amp; Car Navigation Cockpit" />
+  <meta name="twitter:description" content="100% FOSS offline Android navigation cockpit + RYDNEX CAR + RYDNEX LINK BLE &amp; Smartwatch turn alerts." />
+  <meta name="twitter:image" content="https://edgarjuvianno.github.io/rydnex/screenshots/home_dark.jpg" />
+
+  <!-- Zero-CDN Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23F01826'/%3E%3Cpath fill='%23FFF' d='M17 15h19c8.5 0 14 4.8 14 12.2 0 5.4-3.1 9.4-8.3 11.2L50 50H38.6l-7.2-10.4h-4.7V50H17V15zm9.7 8.1v8.7h8.4c3.2 0 5.1-1.6 5.1-4.4 0-2.7-1.9-4.3-5.1-4.3h-8.4z'/%3E%3C/svg%3E" />
+
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg: #0B0F17;
+      --nav-bg: rgba(11, 15, 23, 0.88);
+      --card: #111722;
+      --subtle: #171E2B;
+      --surface-high: #1F2736;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text: #F8FAFC;
+      --dim: #94A3B8;
+      --accent: #F01826;
+      --cta-bg: #D8101C;
+      --cta-hover: #F01826;
+      --cta-fg: #FFFFFF;
+      --ok-bg: #0F291E;
+      --ok-fg: #4ADE80;
+      --warn-bg: rgba(255, 179, 0, 0.14);
+      --warn-fg: #FFC130;
+      --saweria-bg: #FFB300;
+      --saweria-fg: #0B1220;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+      color-scheme: dark;
+    }
+
+    [data-theme="light"] {
+      --bg: #E8EEF5;
+      --nav-bg: rgba(245, 247, 250, 0.92);
+      --card: #FFFFFF;
+      --subtle: #EFF2F6;
+      --surface-high: #DCE3EC;
+      --border: rgba(15, 23, 42, 0.12);
+      --border-strong: rgba(15, 23, 42, 0.24);
+      --text: #0B1220;
+      --dim: #475569;
+      --accent: #D8101C;
+      --cta-bg: #D00E1A;
+      --cta-hover: #B50B15;
+      --cta-fg: #FFFFFF;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #166534;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #854D0E;
+      --saweria-bg: #FFB300;
+      --saweria-fg: #0B1220;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      color-scheme: light;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 200;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--cta-bg);
+      color: #FFF;
+      font-weight: 800;
+    }
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    @media (min-width: 640px) {
+      .container { padding: 0 28px; }
+    }
+
+    /* Sticky Top Navbar */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 64px;
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 900;
+      font-size: 1.05rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(240, 24, 38, 0.32);
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-name {
+      font-weight: 900;
+      font-size: 1.08rem;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 0.74rem;
+      color: var(--dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+    @media (min-width: 880px) {
+      .nav-links { display: flex; }
+    }
+
+    .nav-links a {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--dim);
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .nav-links a:hover {
+      color: var(--text);
+      background: var(--subtle);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Minimum 44px interactive touch targets */
+    .btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-subtle {
+      background: var(--subtle);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-subtle:hover {
+      border-color: var(--border-strong);
+    }
+
+    .btn-card {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-card:hover {
+      border-color: var(--border-strong);
+      background: var(--subtle);
+    }
+
+    .btn-primary {
+      min-height: 48px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+      font-size: 0.9rem;
+      box-shadow: 0 8px 22px rgba(216, 16, 28, 0.34);
+    }
+    .btn-primary:hover {
+      background: var(--cta-hover);
+    }
+
+    .btn-pill-secondary {
+      min-height: 48px;
+      padding: 0 20px;
+      border-radius: 999px;
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .btn-pill-secondary:hover {
+      border-color: var(--border-strong);
+      background: var(--subtle);
+    }
+
+    .btn-saweria {
+      background: var(--saweria-bg);
+      color: var(--saweria-fg);
+      font-weight: 900;
+      box-shadow: 0 4px 14px rgba(255, 179, 0, 0.25);
+    }
+    .btn-saweria:hover {
+      filter: brightness(1.05);
+    }
+
+    .nav-label-hide-xs {
+      display: none;
+    }
+    @media (min-width: 460px) {
+      .nav-label-hide-xs { display: inline; }
+    }
+
+    /* Sections */
+    .section {
+      padding: 40px 0;
+      border-top: 1px solid var(--border);
+    }
+    .hero-section {
+      padding: 34px 0 42px;
+    }
+
+    .eyebrow {
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+
+    .sec-head {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    @media (min-width: 720px) {
+      .sec-head {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+
+    .sec-title {
+      margin: 3px 0 0;
+      font-size: clamp(1.32rem, 2.5vw, 1.75rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    /* Hero Layout */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 26px;
+      align-items: center;
+    }
+    @media (min-width: 960px) {
+      .hero-grid {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+        gap: 32px;
+      }
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      font-weight: 800;
+      max-width: 100%;
+    }
+
+    .dot-green {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #3DDC84;
+      flex-shrink: 0;
+    }
+
+    .hero-title {
+      margin: 14px 0 12px;
+      font-size: clamp(1.75rem, 4vw, 2.65rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+    }
+
+    .hero-desc {
+      margin: 0 0 18px;
+      font-size: 0.98rem;
+      color: var(--dim);
+      max-width: 62ch;
+    }
+    .hero-desc strong {
+      color: var(--text);
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .trust-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .trust-chip {
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--dim);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* Interactive Landscape Head-Unit Bezel */
+    .bezel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 13px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .bezel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px 10px;
+      font-size: 0.75rem;
+    }
+
+    .bezel-title {
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .dot-red {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .bezel-screen-btn {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #070A10;
+      position: relative;
+      aspect-ratio: 16 / 7.6;
+    }
+
+    .bezel-screen-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.22s ease;
+    }
+    .bezel-screen-btn.is-portrait img {
+      object-fit: contain;
+      background: radial-gradient(circle at center, #182234 0%, #070A10 100%);
+    }
+    .bezel-screen-btn:hover img {
+      transform: scale(1.018);
+    }
+
+    .bezel-zoom-tag {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(11, 15, 23, 0.82);
+      color: #F8FAFC;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.72rem;
+      font-weight: 800;
+      backdrop-filter: blur(6px);
+    }
+
+    .hero-preview-pills {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    @media (min-width: 520px) {
+      .hero-preview-pills {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .preview-pill {
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--dim);
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .preview-pill[aria-pressed="true"] {
+      background: var(--cta-bg);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    /* APK Picker Wizard */
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 820px) {
+      .role-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .role-card {
+      text-align: left;
+      padding: 16px;
+      border-radius: 18px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 124px;
+      min-width: 0;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .role-card:hover {
+      border-color: var(--border-strong);
+    }
+    .role-card[aria-pressed="true"] {
+      background: var(--card);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .role-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .role-icon {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .role-badge {
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: var(--surface-high);
+      color: var(--dim);
+    }
+    .role-card[aria-pressed="true"] .role-badge {
+      background: var(--cta-bg);
+      color: #FFFFFF;
+    }
+
+    .role-title {
+      font-weight: 900;
+      font-size: 0.98rem;
+      line-height: 1.25;
+    }
+
+    .role-sub {
+      font-size: 0.79rem;
+      color: var(--dim);
+      line-height: 1.45;
+    }
+
+    .picker-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .picker-controls-row {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 920px) {
+      .picker-controls-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .opt-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .opt-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .opt-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--dim);
+      min-width: 98px;
+    }
+
+    .opt-btn {
+      min-height: 44px;
+      padding: 6px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 0.79rem;
+      font-weight: 800;
+      text-align: left;
+    }
+    .opt-btn[aria-pressed="true"] {
+      background: var(--cta-bg);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .dl-cta-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      min-width: 0;
+    }
+    @media (min-width: 640px) {
+      .dl-cta-wrap {
+        align-items: flex-end;
+      }
+    }
+
+    .dl-btn {
+      min-height: 50px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: var(--cta-bg);
+      color: #FFFFFF;
+      font-weight: 900;
+      font-size: 0.86rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      max-width: 100%;
+      box-shadow: 0 8px 22px rgba(216, 16, 28, 0.32);
+    }
+    .dl-btn:hover {
+      background: var(--cta-hover);
+    }
+
+    .dl-filename {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .dl-meta {
+      font-size: 0.74rem;
+      color: var(--dim);
+    }
+
+    .caution-box {
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      flex-wrap: wrap;
+    }
+    .status-ok {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+    }
+    .status-warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+    .status-neutral {
+      background: var(--subtle);
+      color: var(--dim);
+    }
+
+    .inline-retry {
+      min-height: 44px;
+      padding: 2px 10px;
+      border-radius: 8px;
+      background: var(--cta-bg);
+      color: #FFF;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+
+    /* All 8 APKs Expandable Table */
+    details.all-apks {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    details.all-apks summary {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-weight: 800;
+      color: var(--text);
+      list-style: none;
+    }
+    details.all-apks summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    table.apk-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      text-align: left;
+    }
+    .apk-table th,
+    .apk-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .apk-table th {
+      background: var(--subtle);
+      color: var(--dim);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .apk-table tr:last-child td {
+      border-bottom: none;
+    }
+    a.tbl-link {
+      min-height: 44px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    a.tbl-link:hover {
+      border-color: var(--accent);
+    }
+
+    .cert-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--dim);
+      overflow-wrap: anywhere;
+    }
+
+    /* 4-Tab Ecosystem & 28-Screenshot Gallery */
+    .tabs-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      padding: 0 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.81rem;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--cta-bg);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .showcase-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .showcase-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .showcase-h {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 900;
+    }
+
+    .bullet-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 860px) {
+      .bullet-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .bullet-list li {
+      padding: 11px 13px;
+      border-radius: 13px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+      color: var(--dim);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+    }
+    .bullet-dot {
+      color: var(--accent);
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 520px) {
+      .shots-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 920px) {
+      .shots-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .shots-grid.is-portrait-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .shot-tile {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 0;
+      border-radius: 15px;
+      overflow: hidden;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      min-width: 0;
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+    .shot-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .shot-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #080C12;
+      overflow: hidden;
+      position: relative;
+    }
+    .shot-tile.portrait .shot-thumb {
+      aspect-ratio: 9 / 15;
+      max-height: 290px;
+      background: radial-gradient(circle at center, #182234 0%, #080C12 100%);
+    }
+
+    .shot-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shot-tile.portrait .shot-thumb img {
+      object-fit: contain;
+    }
+
+    .shot-caption {
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 44px;
+    }
+
+    .shot-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .shot-expand {
+      font-size: 0.75rem;
+      color: var(--dim);
+      flex-shrink: 0;
+    }
+
+    /* Live Supply-Chain & Privacy Section */
+    .sec-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 620px) {
+      .sec-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 1024px) {
+      .sec-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .audit-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .audit-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+
+    .audit-title {
+      font-size: 0.96rem;
+      font-weight: 900;
+      margin: 8px 0 3px;
+    }
+
+    .audit-meta {
+      font-size: 0.73rem;
+      color: var(--dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .audit-desc {
+      font-size: 0.79rem;
+      color: var(--dim);
+      margin: 8px 0 0;
+      line-height: 1.48;
+    }
+
+    .audit-link {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.79rem;
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .attest-bar {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (min-width: 760px) {
+      .attest-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .attest-cmd {
+      font-size: 0.77rem;
+      color: var(--text);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      overflow-x: auto;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .alert-banner {
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* Shimmer Skeleton */
+    @keyframes shimmerPulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.9; }
+    }
+    .skel {
+      background: var(--surface-high);
+      border-radius: 8px;
+      animation: shimmerPulse 1.3s ease-in-out infinite;
+    }
+
+    /* Expandable FAQ */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 780px) {
+      .faq-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    details.faq-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 4px 16px;
+      align-self: start;
+    }
+
+    details.faq-item summary {
+      min-height: 48px;
+      padding: 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      list-style: none;
+    }
+    details.faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+    details.faq-item summary::after {
+      content: "+";
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    details.faq-item[open] summary::after {
+      content: "−";
+    }
+
+    .faq-body {
+      padding: 0 0 14px;
+      font-size: 0.81rem;
+      color: var(--dim);
+      line-height: 1.55;
+    }
+
+    /* Saweria Support Banner */
+    .support-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: var(--shadow);
+    }
+    @media (min-width: 820px) {
+      .support-banner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 26px 30px;
+      }
+    }
+
+    .support-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 179, 0, 0.16);
+      color: var(--warn-fg);
+      font-size: 0.73rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .support-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0 34px;
+      font-size: 0.78rem;
+      color: var(--dim);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (min-width: 760px) {
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .footer-links a {
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      font-weight: 700;
+    }
+    .footer-links a:hover {
+      color: var(--text);
+      background: var(--subtle);
+    }
+
+    /* Fullscreen Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(5, 8, 13, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px;
+    }
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #F8FAFC;
+    }
+
+    .lb-caption-wrap {
+      min-width: 0;
+    }
+    .lb-title {
+      font-weight: 900;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lb-count {
+      font-size: 0.75rem;
+      color: #94A3B8;
+    }
+
+    .lb-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin: 8px 0;
+    }
+
+    .lb-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .lb-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .lb-btn {
+      min-width: 46px;
+      min-height: 46px;
+      padding: 0 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <!-- Sticky Navbar -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#" class="brand" aria-label="RYDNEX Home">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span class="brand-text">
+          <div class="brand-name">RYDNEX</div>
+          <div class="brand-sub" id="nav-tag">Cockpit &amp; Navigasi Offline</div>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#sec-picker" id="nav-dl">Download APK</a>
+        <a href="#sec-showcase" id="nav-feat">Ekosistem &amp; Layar</a>
+        <a href="#sec-security" id="nav-sec">Keamanan Live</a>
+        <a href="#sec-guide" id="nav-faq">Panduan &amp; FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://saweria.co/edgarjuvianno" target="_blank" rel="noopener noreferrer" class="btn btn-saweria" id="nav-saweria">
+          <span aria-hidden="true">☕</span>
+          <span class="nav-label-hide-xs" id="nav-saweria-lbl">Dukung</span>
+        </a>
+        <button type="button" class="btn btn-subtle" id="btn-lang" onclick="toggleLang()" aria-label="Switch language">ID</button>
+        <button type="button" class="btn btn-subtle" id="btn-theme" onclick="toggleTheme()" aria-label="Switch color theme">☀ Light</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- HERO SECTION -->
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div style="min-width:0;">
+          <div class="status-pill">
+            <span class="dot-green" aria-hidden="true"></span>
+            <span id="hero-ver" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">RYDNEX · RYDNEX CAR · RYDNEX LINK</span>
+          </div>
+
+          <h1 class="hero-title" id="hero-title">
+            Cockpit Navigasi Offline untuk Motor &amp; Head Unit Mobil Android.
+          </h1>
+
+          <p class="hero-desc" id="hero-desc">
+            100% FOSS tanpa Google Play Services, tanpa akun, dan <strong>0 pelacak</strong>. Peta pulau Indonesia offline, routing Valhalla (Motor bebas tol &amp; Mobil Via Tol/Non-Tol), suara TTS Indonesia, plus relay cuaca, traffic, &amp; getar belokan ke Smartwatch lewat <strong>RYDNEX LINK</strong>.
+          </p>
+
+          <div class="hero-ctas">
+            <a href="#sec-picker" class="btn btn-primary">
+              <span aria-hidden="true">⬇</span>
+              <span id="hero-cta-1">Pilih &amp; Download APK</span>
+            </a>
+            <a href="#sec-showcase" class="btn btn-pill-secondary" id="hero-cta-2">
+              Galeri 28 Layar Asli
+            </a>
+          </div>
+
+          <div class="trust-strip" id="trust-pills"></div>
+        </div>
+
+        <!-- Real Interactive Landscape Head-Unit Cockpit Preview -->
+        <div class="bezel-card">
+          <div class="bezel-top">
+            <span class="bezel-title">
+              <span class="dot-red" aria-hidden="true"></span>
+              <span id="bezel-caption" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Full-Map Cockpit HUD</span>
+            </span>
+            <span class="mono" style="color:var(--dim);flex-shrink:0;">823×387dp · BLE</span>
+          </div>
+
+          <button type="button" class="bezel-screen-btn" id="hero-screen-btn" onclick="openHeroLightbox()" aria-label="Open cockpit preview in fullscreen">
+            <img id="hero-preview-img" src="./screenshots/home_dark.jpg" alt="RYDNEX Full-Map Cockpit HUD" width="1280" height="602" />
+            <span class="bezel-zoom-tag" id="hero-zoom-lbl">⤢ Perbesar</span>
+          </button>
+
+          <div class="hero-preview-pills" id="hero-pills" role="group" aria-label="Cockpit screen previews"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE DEVICE-TO-APK PICKER WIZARD -->
+    <section id="sec-picker" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <div class="eyebrow" id="wiz-eyebrow">INTERACTIVE APK FINDER</div>
+            <h2 class="sec-title" id="wiz-title">Pilih Perangkat yang Mau Di-install</h2>
+          </div>
+          <div id="release-api-badge"></div>
+        </div>
+
+        <div class="role-grid" id="role-cards" role="group" aria-label="Target device role"></div>
+
+        <div class="picker-box" id="apk-result-box"></div>
+      </div>
+    </section>
+
+    <!-- 4-TAB ECOSYSTEM & REAL 28-SCREENSHOT GALLERY -->
+    <section id="sec-showcase" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <div class="eyebrow" id="gal-eyebrow">ECOSYSTEM &amp; 28 REAL SCREENSHOTS</div>
+            <h2 class="sec-title" id="gal-title">Satu Ekosistem: Motor, Mobil, HP Utama &amp; Smartwatch</h2>
+          </div>
+          <div class="tabs-bar" id="showcase-tabs" role="tablist" aria-label="Ecosystem categories"></div>
+        </div>
+
+        <div class="showcase-card" id="showcase-body" role="tabpanel"></div>
+      </div>
+    </section>
+
+    <!-- 100% LIVE API-DRIVEN SUPPLY-CHAIN & PRIVACY SECTION -->
+    <section id="sec-security" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <div class="eyebrow" id="sec-eyebrow">LIVE SUPPLY-CHAIN &amp; PRIVACY TELEMETRY</div>
+            <h2 class="sec-title" id="sec-title">Status Audit Live dari GitHub Actions &amp; OpenSSF</h2>
+          </div>
+          <div class="mono" style="font-size:0.76rem;color:var(--dim);" id="sec-api-meta"></div>
+        </div>
+
+        <div id="security-banner" class="alert-banner hidden"></div>
+        <div class="sec-grid" id="security-cards"></div>
+        <div id="attestation-strip"></div>
+      </div>
+    </section>
+
+    <!-- FAQ & USER GUIDE LINKS -->
+    <section id="sec-guide" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <div class="eyebrow" id="faq-eyebrow">QUICK GUIDE &amp; FAQ</div>
+            <h2 class="sec-title" id="faq-title">Pertanyaan Populer Sebelum Install</h2>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <a href="https://github.com/edgarjuvianno/rydnex/blob/main/docs/USER_GUIDE.id.md" target="_blank" rel="noopener noreferrer" class="btn btn-card">
+              📖 <span>Panduan Lengkap (ID)</span>
+            </a>
+            <a href="https://github.com/edgarjuvianno/rydnex/blob/main/docs/USER_GUIDE.md" target="_blank" rel="noopener noreferrer" class="btn btn-card">
+              📖 <span>Full User Guide (EN)</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="faq-grid" id="faq-list"></div>
+      </div>
+    </section>
+
+    <!-- SAWERIA SUPPORT BANNER -->
+    <section id="sec-support" class="section">
+      <div class="container">
+        <div class="support-banner">
+          <div style="max-width:680px;min-width:0;">
+            <div class="support-tag">
+              <span aria-hidden="true">☕</span>
+              <span id="sup-eyebrow">DUKUNG PENGEMBANGAN</span>
+            </div>
+            <h2 style="margin:10px 0 6px;font-size:clamp(1.15rem,2.2vw,1.45rem);font-weight:900;" id="sup-title">
+              100% Gratis, Tanpa Iklan, &amp; Tanpa Pelacak — Dukung Lewat Saweria
+            </h2>
+            <p style="margin:0;font-size:0.86rem;color:var(--dim);" id="sup-desc">
+              RYDNEX dibangun secara independen beserta update paket peta pulau Indonesia berkala. Kalau aplikasi ini bermanfaat untuk riding atau perjalanan mobil Anda, dukung developer lewat Saweria!
+            </p>
+          </div>
+
+          <div class="support-actions">
+            <a href="https://saweria.co/edgarjuvianno" target="_blank" rel="noopener noreferrer" class="btn btn-saweria" style="min-height:48px;padding:0 22px;border-radius:999px;font-size:0.88rem;">
+              <span aria-hidden="true">☕</span>
+              <span id="sup-cta">Traktir di Saweria</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <a href="https://github.com/edgarjuvianno/rydnex" target="_blank" rel="noopener noreferrer" class="btn btn-pill-secondary">
+              <span aria-hidden="true">★</span>
+              <span>GitHub Repo</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong style="color:var(--text);">RYDNEX</strong> · Free &amp; Open-Source Software (FOSS) · Map Data © OpenStreetMap contributors
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/edgarjuvianno/rydnex/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/edgarjuvianno/rydnex/attestations" target="_blank" rel="noopener noreferrer">SLSA Attestations</a>
+        <a href="https://github.com/edgarjuvianno/rydnex/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
+        <a href="https://github.com/edgarjuvianno/rydnex/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://saweria.co/edgarjuvianno" target="_blank" rel="noopener noreferrer">Saweria</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen Keyboard & Touch Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title" onclick="onLightboxBackdrop(event)">
+    <div class="lb-top">
+      <div class="lb-caption-wrap">
+        <div class="lb-title" id="lb-title"></div>
+        <div class="lb-count" id="lb-count"></div>
+      </div>
+      <button type="button" class="lb-btn" id="lb-close" onclick="closeLightbox()" aria-label="Close fullscreen preview">✕</button>
+    </div>
+
+    <div class="lb-stage">
+      <img id="lb-img" src="" alt="" />
+    </div>
+
+    <div class="lb-controls">
+      <button type="button" class="lb-btn" onclick="stepLightbox(-1)" aria-label="Previous screenshot">← Prev</button>
+      <a id="lb-raw" href="#" target="_blank" rel="noopener noreferrer" class="lb-btn">⤢ Original</a>
+      <button type="button" class="lb-btn" onclick="stepLightbox(1)" aria-label="Next screenshot">Next →</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var REPO = 'edgarjuvianno/rydnex';
+      var CACHE_KEY = 'rydnex_pages_telemetry_v1';
+      var CACHE_TTL_MS = 5 * 60 * 1000;
+      var CERT_SHA256 = '07:BC:31:72:29:95:24:F9:AB:95:A2:24:51:C8:4B:A2:95:1D:41:FC:DE:7E:C3:A4:A8:78:BF:4D:0C:01:CE:8D';
+
+      // All 28 real screenshots in docs/screenshots/ (0 KB duplicated assets)
+      var SCREENSHOTS = [
+        // Tab 1: Cockpit & 3D Nav (8)
+        { file: 'home_dark.jpg', tab: 'cockpit', portrait: false, id: 'Full-Map Cockpit HUD (Malam)', en: 'Full-Map Cockpit HUD (Dark)' },
+        { file: 'home_light.jpg', tab: 'cockpit', portrait: false, id: 'Full-Map Cockpit HUD (Siang)', en: 'Full-Map Cockpit HUD (Light)' },
+        { file: 'navigation_3d.jpg', tab: 'cockpit', portrait: false, id: 'Navigasi 3D Turn-by-Turn', en: '3D Turn-by-Turn Navigation' },
+        { file: 'route_planning.jpg', tab: 'cockpit', portrait: false, id: 'Perencanaan Rute & Alternatif', en: 'Offline Route Planning & Alternates' },
+        { file: 'menu.jpg', tab: 'cockpit', portrait: false, id: 'Bento Menu & Daftar Aplikasi', en: 'Bento Menu & App Drawer' },
+        { file: 'trips.jpg', tab: 'cockpit', portrait: false, id: 'Riwayat Perjalanan Otomatis', en: 'Automatic Ride History' },
+        { file: 'trip_detail.jpg', tab: 'cockpit', portrait: false, id: 'Grafik Kecepatan, Elevasi & Lean', en: 'Speed, Altitude & Lean Telemetry' },
+        { file: 'trip_detail_map.jpg', tab: 'cockpit', portrait: false, id: 'Peta Jejak Perjalanan Interaktif', en: 'Fullscreen Interactive Trip Map' },
+
+        // Tab 2: RYDNEX CAR & Maintenance (5)
+        { file: 'search.jpg', tab: 'car', portrait: false, id: 'Pencarian POI Offline <10 ms', en: 'Offline FTS5 & Category Search (<10 ms)' },
+        { file: 'bookmarks.jpg', tab: 'car', portrait: false, id: 'Panel Tempat Tersimpan', en: 'Saved Places Floating Panel' },
+        { file: 'trip_planner.jpg', tab: 'car', portrait: false, id: 'Trip Planner Multi-Titik & GPX', en: 'Multi-Stop Trip Planner & GPX Import' },
+        { file: 'maintenance.jpg', tab: 'car', portrait: false, id: 'Catatan Oli, BBM & Servis', en: 'Oil, Fuel Economy & Service Log' },
+        { file: 'splash.jpg', tab: 'car', portrait: false, id: 'Layar Splash Kendaraan Kustom', en: 'Custom Cockpit Splash Artwork' },
+
+        // Tab 3: RYDNEX LINK & Smartwatch (7)
+        { file: 'link_home.jpg', tab: 'link', portrait: true, id: 'RYDNEX LINK — Status & Lokasi Parkir', en: 'RYDNEX LINK — Status & Parked Bike' },
+        { file: 'link_map.jpg', tab: 'link', portrait: true, id: 'Peta Penuh Find My Bike', en: 'Fullscreen Parked Location Map' },
+        { file: 'link_rides.jpg', tab: 'link', portrait: true, id: 'Sinkronisasi Riwayat Perjalanan', en: 'Synced Rides & Radar Grid' },
+        { file: 'link_notifications.jpg', tab: 'link', portrait: true, id: 'Filter Notifikasi Aplikasi Opt-In', en: 'Opt-In App Notification Filter' },
+        { file: 'link_send_trip.jpg', tab: 'link', portrait: true, id: 'Kirim File GPX & Lokasi ke Cockpit', en: 'Send GPX Route & Shared Places' },
+        { file: 'link_settings.jpg', tab: 'link', portrait: true, id: 'Setelan Relay Traffic & Smartwatch', en: 'TomTom Traffic & Smartwatch Settings' },
+        { file: 'link_smartwatch.png', tab: 'link', portrait: true, id: 'Pop-Up Belokan di Smartwatch', en: 'Smartwatch Turn-by-Turn Alert' },
+
+        // Tab 4: Custom Data Folders & Settings (8)
+        { file: 'settings_storage.jpg', tab: 'storage', portrait: false, id: 'Penyimpanan & Folder Lokasi Data', en: 'Storage & Data Folder Locations' },
+        { file: 'settings_storage_actions.jpg', tab: 'storage', portrait: false, id: 'Isi Folder & Pindah ke MicroSD', en: 'Folder Contents & System Folder Move' },
+        { file: 'settings.jpg', tab: 'storage', portrait: false, id: 'Manajer 9 Peta Pulau Indonesia', en: '9-Region Indonesia Offline Maps' },
+        { file: 'settings_setup.jpg', tab: 'storage', portrait: false, id: 'Setup Izin & Launcher Opsional', en: 'Permissions & Optional Home Launcher' },
+        { file: 'settings_phone_link.jpg', tab: 'storage', portrait: false, id: 'Pairing Bluetooth BLE Terenkripsi', en: 'Encrypted BLE Phone Link Pairing' },
+        { file: 'settings_voice.jpg', tab: 'storage', portrait: false, id: 'Suara Piper TTS & Perintah Suara', en: 'Offline Neural TTS & Voice Commands' },
+        { file: 'settings_display.jpg', tab: 'storage', portrait: false, id: 'Tema Surya NOAA & Layar Splash', en: 'Solar Day/Night Theme & Custom Splash' },
+        { file: 'settings_about.jpg', tab: 'storage', portrait: false, id: 'Info Perangkat & Update Resmi', en: 'Device Telemetry & Official OTA Check' }
+      ];
+
+      function detectInitialLang() {
+        try {
+          var saved = localStorage.getItem('rydnex_lang');
+          if (saved === 'id' || saved === 'en') return saved;
+        } catch (e) {}
+        var nav = ((navigator.language || (navigator.languages && navigator.languages[0]) || '') + '').toLowerCase();
+        return (nav.indexOf('id') === 0 || nav.indexOf('in') === 0) ? 'id' : 'en';
+      }
+
+      function detectInitialTheme() {
+        try {
+          var saved = localStorage.getItem('rydnex_theme');
+          if (saved === 'dark' || saved === 'light') return saved;
+        } catch (e) {}
+        return 'dark';
+      }
+
+      var state = {
+        lang: detectInitialLang(),
+        theme: detectInitialTheme(),
+        heroIdx: 0,       // 0..3 quick preview pills
+        role: 'moto',     // 'moto' | 'car' | 'link'
+        abi: 'arm64-v8a', // 'arm64-v8a' | 'armeabi-v7a'
+        rooted: false,
+        tab: 'cockpit',   // 'cockpit' | 'car' | 'link' | 'storage'
+        lbIdx: -1,
+        copiedAt: 0,
+        loading: true,
+        telemetry: {
+          release: null,
+          privacyRun: null,
+          vtRun: null,
+          buildRun: null,
+          codeqlRun: null,
+          scorecard: null,
+          vtMap: {},
+          shaMap: {},
+          fromCache: false
+        }
+      };
+
+      var lastLightboxTrigger = null;
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeHttpsUrl(raw, fallback) {
+        var fb = fallback !== undefined ? fallback : ('https://github.com/' + REPO + '/releases/latest');
+        if (!raw) return fb;
+        try {
+          var u = new URL(String(raw));
+          if (u.protocol !== 'https:') return fb;
+          var h = u.hostname.toLowerCase();
+          if (h === 'github.com'
+              || h.endsWith('.githubusercontent.com')
+              || h === 'www.virustotal.com'
+              || h === 'securityscorecards.dev'
+              || h === 'api.securityscorecards.dev') {
+            return u.href;
+          }
+        } catch (e) {
+        }
+        return fb;
+      }
+
+      function formatMB(bytes) {
+        if (!bytes || isNaN(bytes)) return '';
+        return (bytes / 1048576).toFixed(1) + ' MB';
+      }
+
+      function formatDate(iso, isId) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        try {
+          return d.toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+        } catch (e) {
+          return iso.slice(0, 10);
+        }
+      }
+
+      function parseReleaseBodyMaps(body) {
+        var vtMap = {};
+        var shaMap = {};
+        if (!body) return { vtMap: vtMap, shaMap: shaMap };
+        var lines = String(body).split(/\r?\n/);
+        var apkRe = /\b((?:rooted-)?RYDNEX(?:-(?:CAR|LINK))?-v[\d.]+-(?:arm64-v8a|armeabi-v7a)\.apk)\b/i;
+        var vtRe = /https:\/\/www\.virustotal\.com\/gui\/file\/([a-fA-F0-9]{64})/i;
+        var shaRe = /\b([a-fA-F0-9]{64})\b/;
+
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i];
+          var am = line.match(apkRe);
+          if (!am) continue;
+          var key = am[1].toLowerCase();
+          var vm = line.match(vtRe);
+          if (vm) {
+            vtMap[key] = 'https://www.virustotal.com/gui/file/' + vm[1].toLowerCase();
+            shaMap[key] = vm[1].toLowerCase();
+          } else {
+            var sm = line.match(shaRe);
+            if (sm) {
+              shaMap[key] = sm[1].toLowerCase();
+            }
+          }
+        }
+        return { vtMap: vtMap, shaMap: shaMap };
+      }
+
+      function assetPattern(role, abi, rooted) {
+        var escAbi = abi.replace('-', '\\-');
+        if (role === 'moto') {
+          return rooted
+            ? new RegExp('^rooted-RYDNEX-v[\\d.]+-' + escAbi + '\\.apk$', 'i')
+            : new RegExp('^RYDNEX-v[\\d.]+-' + escAbi + '\\.apk$', 'i');
+        }
+        if (role === 'car') {
+          return new RegExp('^RYDNEX-CAR-v[\\d.]+-' + escAbi + '\\.apk$', 'i');
+        }
+        return new RegExp('^RYDNEX-LINK-v[\\d.]+-' + escAbi + '\\.apk$', 'i');
+      }
+
+      function resolveSelectedAsset() {
+        var rel = state.telemetry.release;
+        var pat = assetPattern(state.role, state.abi, state.rooted);
+        if (rel && Array.isArray(rel.assets)) {
+          for (var i = 0; i < rel.assets.length; i++) {
+            var a = rel.assets[i];
+            if (a && pat.test(a.name)) {
+              return {
+                found: true,
+                name: a.name,
+                url: safeHttpsUrl(a.browser_download_url, 'https://github.com/' + REPO + '/releases/latest'),
+                size: formatMB(a.size),
+                tag: rel.tag_name || '',
+                publishedAt: rel.published_at || ''
+              };
+            }
+          }
+        }
+        var tag = (rel && rel.tag_name) ? rel.tag_name : 'latest';
+        var ver = tag.indexOf('v') === 0 ? tag.slice(1) : '3.3.0';
+        var fallbackName = state.role === 'moto'
+          ? (state.rooted ? 'rooted-' : '') + 'RYDNEX-v' + ver + '-' + state.abi + '.apk'
+          : state.role === 'car'
+            ? 'RYDNEX-CAR-v' + ver + '-' + state.abi + '.apk'
+            : 'RYDNEX-LINK-v2.1.0-' + state.abi + '.apk';
+        return {
+          found: false,
+          name: fallbackName,
+          url: 'https://github.com/' + REPO + '/releases/latest',
+          size: '',
+          tag: rel ? (rel.tag_name || '') : '',
+          publishedAt: rel ? (rel.published_at || '') : ''
+        };
+      }
+
+      function getHeroShots() {
+        var homeFile = state.theme === 'light' ? 'home_light.jpg' : 'home_dark.jpg';
+        return [
+          { file: homeFile, portrait: false, id: 'Home Cockpit', en: 'Home Cockpit' },
+          { file: 'navigation_3d.jpg', portrait: false, id: 'Navigasi 3D', en: '3D Navigation' },
+          { file: 'route_planning.jpg', portrait: false, id: 'Perencanaan Rute', en: 'Route Planning' },
+          { file: 'link_home.jpg', portrait: true, id: 'RYDNEX LINK', en: 'RYDNEX LINK' }
+        ];
+      }
+
+      function applyRootThemeAndLang() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        document.documentElement.setAttribute('lang', state.lang);
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', state.theme === 'dark' ? '#0B0F17' : '#E8EEF5');
+        }
+      }
+
+      function render() {
+        applyRootThemeAndLang();
+        var id = state.lang === 'id';
+
+        document.getElementById('btn-lang').textContent = id ? '🌐 ID' : '🌐 EN';
+        document.getElementById('btn-theme').textContent = state.theme === 'dark' ? '☀ Light' : '☾ Dark';
+        document.getElementById('nav-saweria-lbl').textContent = id ? 'Dukung' : 'Support';
+        document.getElementById('nav-tag').textContent = id ? 'Cockpit & Navigasi Offline' : 'Offline Cockpit & Navigation';
+        document.getElementById('nav-dl').textContent = 'Download APK';
+        document.getElementById('nav-feat').textContent = id ? 'Ekosistem & Layar' : 'Ecosystem & Screens';
+        document.getElementById('nav-sec').textContent = id ? 'Keamanan Live' : 'Live Security';
+        document.getElementById('nav-faq').textContent = id ? 'Panduan & FAQ' : 'Guide & FAQ';
+
+        // Hero version pill (live tag if loaded)
+        var rel = state.telemetry.release;
+        var linkVer = 'v2.1.0';
+        if (rel && Array.isArray(rel.assets)) {
+          for (var i = 0; i < rel.assets.length; i++) {
+            var lm = rel.assets[i].name && rel.assets[i].name.match(/^RYDNEX-LINK-(v[\d.]+)-/i);
+            if (lm) { linkVer = lm[1]; break; }
+          }
+        }
+        var mainTag = (rel && rel.tag_name) ? rel.tag_name : 'Latest FOSS Release';
+        document.getElementById('hero-ver').textContent = rel
+          ? ('RYDNEX ' + mainTag + ' · RYDNEX CAR ' + mainTag + ' · LINK ' + linkVer)
+          : (id ? 'RYDNEX · RYDNEX CAR · RYDNEX LINK (100% FOSS)' : 'RYDNEX · RYDNEX CAR · RYDNEX LINK (100% FOSS)');
+
+        document.getElementById('hero-title').textContent = id
+          ? 'Cockpit Navigasi Offline untuk Motor & Head Unit Mobil Android.'
+          : 'Offline Navigation Cockpit for Motorcycles & Android Car Head Units.';
+        document.getElementById('hero-desc').innerHTML = id
+          ? '100% FOSS tanpa Google Play Services, tanpa akun, dan <strong>0 pelacak</strong>. Peta pulau Indonesia offline, routing Valhalla (Motor bebas tol &amp; Mobil Via Tol/Non-Tol), suara TTS Indonesia, plus relay cuaca, traffic, &amp; getar belokan ke Smartwatch lewat <strong>RYDNEX LINK</strong>.'
+          : '100% FOSS with zero Google Play Services, zero accounts, and <strong>0 trackers</strong>. Offline Indonesia vector maps, Valhalla routing (toll-free Moto &amp; Via-Toll Car profiles), offline neural TTS, plus live weather, traffic, &amp; Smartwatch turn alerts via <strong>RYDNEX LINK</strong>.';
+        document.getElementById('hero-cta-1').textContent = id ? 'Pilih & Download APK' : 'Choose & Download APK';
+        document.getElementById('hero-cta-2').textContent = id ? 'Galeri 28 Layar Asli' : 'Browse 28 Real Screens';
+
+        var trust = id
+          ? ['✓ 0 Pelacak (Exodus Privacy)', '✓ Scan VirusTotal Publik', '✓ SLSA Sigstore Provenance', '✓ 9 Peta Pulau Indonesia']
+          : ['✓ 0 Trackers (Exodus Privacy)', '✓ Public VirusTotal Scan', '✓ SLSA Sigstore Provenance', '✓ 9 Indonesia Regional Packs'];
+        document.getElementById('trust-pills').innerHTML = trust.map(function (t) {
+          return '<span class="trust-chip">' + esc(t) + '</span>';
+        }).join('');
+
+        // Hero Bezel Preview
+        var heroShots = getHeroShots();
+        var curHero = heroShots[state.heroIdx] || heroShots[0];
+        var heroBtn = document.getElementById('hero-screen-btn');
+        var heroImg = document.getElementById('hero-preview-img');
+        heroBtn.className = 'bezel-screen-btn' + (curHero.portrait ? ' is-portrait' : '');
+        heroImg.src = './screenshots/' + curHero.file;
+        heroImg.alt = id ? curHero.id : curHero.en;
+        document.getElementById('bezel-caption').textContent = id ? curHero.id : curHero.en;
+        document.getElementById('hero-zoom-lbl').textContent = id ? '⤢ Klik perbesar' : '⤢ Fullscreen';
+
+        document.getElementById('hero-pills').innerHTML = heroShots.map(function (s, idx) {
+          var active = idx === state.heroIdx;
+          return '<button type="button" class="preview-pill" aria-pressed="' + active + '" onclick="setHeroPreview(' + idx + ')">'
+            + esc(id ? s.id : s.en) + '</button>';
+        }).join('');
+
+        // Support Banner
+        document.getElementById('sup-eyebrow').textContent = id ? 'DUKUNG PENGEMBANGAN' : 'SUPPORT DEVELOPMENT';
+        document.getElementById('sup-title').textContent = id
+          ? '100% Gratis, Tanpa Iklan, & Tanpa Pelacak — Dukung Lewat Saweria'
+          : '100% Free, Zero Ads, & Zero Trackers — Support on Saweria';
+        document.getElementById('sup-desc').textContent = id
+          ? 'RYDNEX dibangun secara independen beserta update paket peta pulau Indonesia berkala. Kalau aplikasi ini membantu riding atau perjalanan mobil Anda, Anda bisa traktir kopi developer lewat Saweria!'
+          : 'RYDNEX is built independently alongside recurring Indonesia offline map updates. If it helps your rides or road trips, consider buying the developer a coffee on Saweria!';
+        document.getElementById('sup-cta').textContent = id ? 'Traktir di Saweria' : 'Support on Saweria';
+
+        renderPicker(id);
+        renderShowcase(id);
+        renderSecurity(id);
+        renderFaq(id);
+        if (state.lbIdx >= 0) renderLightboxContent();
+      }
+
+      function renderPicker(id) {
+        document.getElementById('wiz-title').textContent = id
+          ? 'Pilih Perangkat yang Mau Di-install'
+          : 'Pick the Device You Are Installing On';
+
+        var badgeEl = document.getElementById('release-api-badge');
+        var rel = state.telemetry.release;
+        if (state.loading) {
+          badgeEl.innerHTML = '<span class="status-badge status-neutral">⏳ '
+            + esc(id ? 'Memuat rilis terbaru dari GitHub API…' : 'Fetching latest GitHub Release…') + '</span>';
+        } else if (!rel) {
+          badgeEl.innerHTML = '<span class="status-badge status-warn">⚠ '
+            + esc(id ? 'GitHub API limit / offline — link fallback aktif' : 'GitHub API rate-limited — fallback link active')
+            + ' <button type="button" class="inline-retry" onclick="retryTelemetry()">' + esc(id ? '↻ Coba lagi' : '↻ Retry') + '</button></span>';
+        } else {
+          var dt = formatDate(rel.published_at, id);
+          badgeEl.innerHTML = '<span class="status-badge status-ok">● '
+            + esc((id ? 'Live GitHub Release ' : 'Live GitHub Release ') + (rel.tag_name || '') + (dt ? ' · ' + dt : ''))
+            + '</span>';
+        }
+
+        var roles = [
+          {
+            k: 'moto',
+            icon: '🏍️',
+            title: id ? 'Motor — HP Stang / Head Unit' : 'Motorcycle — Handlebar / Head Unit',
+            sub: id
+              ? 'RYDNEX (id.moto.nav) · Rute motor bebas tol [Fast | Touring | ADV], tahan sarung tangan.'
+              : 'RYDNEX (id.moto.nav) · Toll-free motorcycle routing [Fast | Touring | ADV], glove-friendly.'
+          },
+          {
+            k: 'car',
+            icon: '🚗',
+            title: id ? 'Mobil — Head Unit Android / Dashboard' : 'Car — Android Head Unit / Dashboard',
+            sub: id
+              ? 'RYDNEX CAR (id.moto.nav.car) · Rute [Via Tol | Non-Tol | Santai], Rest Area & servis 10.000 km.'
+              : 'RYDNEX CAR (id.moto.nav.car) · [Via Toll | No Toll | Scenic] routing, Rest Areas & 10k km service.'
+          },
+          {
+            k: 'link',
+            icon: '📱',
+            title: id ? 'HP Utama di Kantong (Companion)' : 'Main Phone in Pocket (Companion)',
+            sub: id
+              ? 'RYDNEX LINK (id.moto.link) · Relay BLE cuaca, traffic TomTom, panggilan & getar Smartwatch.'
+              : 'RYDNEX LINK (id.moto.link) · Encrypted BLE weather, TomTom traffic, calls & Smartwatch turn alerts.'
+          }
+        ];
+
+        document.getElementById('role-cards').innerHTML = roles.map(function (r) {
+          var on = state.role === r.k;
+          return '<button type="button" class="role-card" aria-pressed="' + on + '" onclick="setRole(\'' + r.k + '\')">'
+            + '<div class="role-card-top">'
+            + '<span class="role-icon" aria-hidden="true">' + r.icon + '</span>'
+            + '<span class="role-badge">' + esc(on ? (id ? 'Terpilih' : 'Selected') : (id ? 'Pilih' : 'Select')) + '</span>'
+            + '</div>'
+            + '<div class="role-title">' + esc(r.title) + '</div>'
+            + '<div class="role-sub">' + esc(r.sub) + '</div>'
+            + '</button>';
+        }).join('');
+
+        var box = document.getElementById('apk-result-box');
+        if (state.loading) {
+          box.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px;">'
+            + '<div class="skel" style="height:20px;width:38%;"></div>'
+            + '<div class="skel" style="height:46px;width:100%;border-radius:14px;"></div>'
+            + '<div class="skel" style="height:36px;width:62%;"></div>'
+            + '</div>';
+          return;
+        }
+
+        var sel = resolveSelectedAsset();
+        var motoToggleHtml = state.role === 'moto'
+          ? '<div class="opt-row">'
+            + '<span class="opt-label">' + esc(id ? 'Varian Motor:' : 'Moto Variant:') + '</span>'
+            + '<button type="button" class="opt-btn" aria-pressed="' + (!state.rooted) + '" onclick="setRooted(false)">'
+            + esc(id ? 'Standard (Tanpa Root) ★' : 'Standard (No Root) ★') + '</button>'
+            + '<button type="button" class="opt-btn" aria-pressed="' + (state.rooted) + '" onclick="setRooted(true)">'
+            + esc(id ? 'Rooted (Magisk Otomasi Kontak)' : 'Rooted (Magisk Ignition Wake/Sleep)') + '</button>'
+            + '</div>'
+          : '';
+
+        var carCautionHtml = state.role === 'car'
+          ? '<div class="caution-box" role="note">'
+            + '<strong>⚠ ' + esc(id ? 'PERINGATAN HEAD UNIT MOBIL BAWAAN / AFTERMARKET:' : 'CAUTION FOR BUILT-IN ANDROID CAR HEAD UNITS:') + '</strong> '
+            + (id
+              ? '<strong>JANGAN PERNAH</strong> menjadikan <code>RYDNEX CAR</code> sebagai <em>Default Home Launcher</em> pada head unit mobil (cukup ikat ke tombol <strong>NAVI / Aplikasi Navigasi</strong>). Launcher bawaan pabrik wajib tetap aktif karena menjembatani hardware <strong>MCU controller</strong> (Radio FM/AM, DSP audio, tombol setir SWC, CANBUS AC/pintu, &amp; kamera mundur).'
+              : '<strong>NEVER</strong> set <code>RYDNEX CAR</code> as the <em>Default Home Launcher</em> on built-in Android Car Head Units (bind it to the <strong>NAVI / Navigation App</strong> setting instead). Factory car launchers initialize the vehicle <strong>MCU controller</strong> (FM/AM Radio, DSP audio routing, Steering Wheel Controls, CANBUS overlays, and reverse camera hooks).')
+            + '</div>'
+          : '';
+
+        var metaParts = [];
+        if (sel.tag) metaParts.push(sel.tag);
+        if (sel.size) metaParts.push(sel.size);
+        if (sel.publishedAt) metaParts.push(formatDate(sel.publishedAt, id));
+        if (!sel.found) metaParts.push(id ? 'Membuka halaman Releases terbaru' : 'Opens latest GitHub Releases page');
+
+        box.innerHTML = '<div class="picker-controls-row">'
+          + '<div class="opt-groups">'
+          + '<div class="opt-row">'
+          + '<span class="opt-label">' + esc(id ? 'Arsitektur:' : 'Architecture:') + '</span>'
+          + '<button type="button" class="opt-btn" aria-pressed="' + (state.abi === 'arm64-v8a') + '" onclick="setAbi(\'arm64-v8a\')">'
+          + 'arm64-v8a · ' + esc(id ? '64-bit (Mayoritas HP & HU 4–8GB)' : '64-bit (Most Phones & 4–8GB Units)') + '</button>'
+          + '<button type="button" class="opt-btn" aria-pressed="' + (state.abi === 'armeabi-v7a') + '" onclick="setAbi(\'armeabi-v7a\')">'
+          + 'armeabi-v7a · ' + esc(id ? '32-bit (HP Lama / HU 1–2GB 8227L)' : '32-bit (Older / 1–2GB 8227L Units)') + '</button>'
+          + '</div>'
+          + motoToggleHtml
+          + '</div>'
+          + '<div class="dl-cta-wrap">'
+          + '<a class="dl-btn" href="' + esc(safeHttpsUrl(sel.url, 'https://github.com/' + REPO + '/releases/latest')) + '" target="_blank" rel="noopener noreferrer">'
+          + '<span aria-hidden="true">⬇</span>'
+          + '<span class="mono dl-filename">' + esc(sel.name) + '</span>'
+          + (sel.size ? '<span style="opacity:0.88;flex-shrink:0;">(' + esc(sel.size) + ')</span>' : '')
+          + '</a>'
+          + '<div class="dl-meta">' + esc(metaParts.join(' · ')) + '</div>'
+          + '</div>'
+          + '</div>'
+          + carCautionHtml
+          + buildAllApksTableHtml(id, rel);
+      }
+
+      function buildAllApksTableHtml(id, rel) {
+        var summaryLbl = id
+          ? '📦 Lihat Semua 8 File APK Rilis & Verifikasi SHA-256'
+          : '📦 View All 8 Release APKs & SHA-256 Verification';
+        var apkAssets = [];
+        var shaSumsAsset = null;
+        var provAsset = null;
+
+        if (rel && Array.isArray(rel.assets)) {
+          for (var i = 0; i < rel.assets.length; i++) {
+            var a = rel.assets[i];
+            if (!a || !a.name) continue;
+            if (/\.apk$/i.test(a.name)) apkAssets.push(a);
+            else if (/SHA256SUMS/i.test(a.name)) shaSumsAsset = a;
+            else if (/provenance|sigstore|intoto/i.test(a.name)) provAsset = a;
+          }
+        }
+
+        var rowsHtml = '';
+        if (apkAssets.length > 0) {
+          rowsHtml = apkAssets.map(function (a) {
+            var lower = a.name.toLowerCase();
+            var vtUrl = safeHttpsUrl(state.telemetry.vtMap[lower], '');
+            var sha = state.telemetry.shaMap[lower];
+            return '<tr>'
+              + '<td class="mono" style="font-weight:700;">' + esc(a.name) + (sha ? '<div style="font-size:0.7rem;color:var(--dim);margin-top:2px;">SHA-256: ' + esc(sha.slice(0, 16)) + '…</div>' : '') + '</td>'
+              + '<td style="white-space:nowrap;">' + esc(formatMB(a.size)) + '</td>'
+              + '<td style="white-space:nowrap;">'
+              + '<a class="tbl-link" href="' + esc(safeHttpsUrl(a.browser_download_url)) + '" target="_blank" rel="noopener noreferrer">⬇ APK</a>'
+              + (vtUrl ? ' <a class="tbl-link" href="' + esc(vtUrl) + '" target="_blank" rel="noopener noreferrer">🛡 VirusTotal ↗</a>' : '')
+              + '</td>'
+              + '</tr>';
+          }).join('');
+        } else {
+          rowsHtml = '<tr><td colspan="3" style="color:var(--dim);">'
+            + esc(id ? 'Daftar aset live belum termuat. Buka halaman GitHub Releases untuk melihat seluruh 8 APK & SHA256SUMS.' : 'Live asset list unavailable. Open GitHub Releases to browse all 8 APKs & SHA256SUMS.')
+            + ' <a href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-weight:800;">GitHub Releases ↗</a>'
+            + '</td></tr>';
+        }
+
+        var extraLinks = [];
+        if (shaSumsAsset) {
+          extraLinks.push('<a class="tbl-link" href="' + esc(safeHttpsUrl(shaSumsAsset.browser_download_url)) + '" target="_blank" rel="noopener noreferrer">📄 ' + esc(shaSumsAsset.name) + '</a>');
+        }
+        if (provAsset) {
+          extraLinks.push('<a class="tbl-link" href="' + esc(safeHttpsUrl(provAsset.browser_download_url)) + '" target="_blank" rel="noopener noreferrer">🔏 ' + esc(provAsset.name) + '</a>');
+        }
+
+        return '<details class="all-apks">'
+          + '<summary><span>' + esc(summaryLbl) + '</span><span style="color:var(--accent);font-size:0.78rem;">▾</span></summary>'
+          + '<div class="table-wrap">'
+          + '<table class="apk-table">'
+          + '<thead><tr><th>' + esc(id ? 'Nama File APK' : 'APK Filename') + '</th><th>' + esc(id ? 'Ukuran' : 'Size') + '</th><th>' + esc(id ? 'Unduh & Audit' : 'Download & Audit') + '</th></tr></thead>'
+          + '<tbody>' + rowsHtml + '</tbody>'
+          + '</table>'
+          + '</div>'
+          + '<div class="cert-box">'
+          + '<div><strong>' + esc(id ? 'Sidik Jari Kunci Rilis Resmi (Signing Certificate SHA-256):' : 'Official Release Signing Key Fingerprint (SHA-256):') + '</strong></div>'
+          + '<div class="mono" style="margin-top:3px;">' + esc(CERT_SHA256) + '</div>'
+          + (extraLinks.length ? '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">' + extraLinks.join('') + '</div>' : '')
+          + '</div>'
+          + '</details>';
+      }
+
+      function renderShowcase(id) {
+        document.getElementById('gal-title').textContent = id
+          ? 'Satu Ekosistem: Motor, Mobil, HP Utama & Smartwatch'
+          : 'One Cohesive Ecosystem: Moto, Car, Main Phone & Smartwatch';
+
+        var tabs = [
+          { k: 'cockpit', label: id ? '🏍️ Cockpit & 3D Nav (8)' : '🏍️ Cockpit & 3D Nav (8)' },
+          { k: 'car',     label: id ? '🚗 RYDNEX CAR & Servis (5)' : '🚗 RYDNEX CAR & Maintenance (5)' },
+          { k: 'link',    label: id ? '⌚ RYDNEX LINK & Watch (7)' : '⌚ RYDNEX LINK & Smartwatch (7)' },
+          { k: 'storage', label: id ? '💾 Folder Data & Setelan (8)' : '💾 Custom Folders & Settings (8)' }
+        ];
+
+        document.getElementById('showcase-tabs').innerHTML = tabs.map(function (t) {
+          var on = state.tab === t.k;
+          return '<button type="button" role="tab" id="tab-' + t.k + '" aria-controls="showcase-body" class="tab-btn" aria-selected="' + on + '" onclick="setTab(\'' + t.k + '\')">'
+            + esc(t.label) + '</button>';
+        }).join('');
+        document.getElementById('showcase-body').setAttribute('aria-labelledby', 'tab-' + state.tab);
+
+        var copy = {
+          cockpit: {
+            h: id ? 'Full-Map Cockpit HUD + Navigasi Offline Valhalla & Ferrostar' : 'Full-Map Cockpit HUD + Offline Valhalla & Ferrostar Navigation',
+            pts: id ? [
+              'Peta vektor penuh dengan bar pencarian 1-kapsul + tombol SPBU cepat (<10 ms) & Location Puck 3-status.',
+              '3 karakter rute motor bebas tol (Fast, Touring, ADV) + hingga 2 rute alternatif interaktif sekali ketuk.',
+              'Peringatan tikungan tajam (100–320 m), reroute offline 35 m, perekam jejak otomatis, & grafik telemetri.'
+            ] : [
+              'Full-bleed offline vector map with 1-capsule Search + instant Fuel button (<10 ms) & 3-state Location Puck.',
+              '3 toll-free motorcycle routing profiles (Fast, Touring, ADV) with interactive tap-to-switch alternates.',
+              'Sharp-bend lookahead warnings (100–320 m), 35 m offline rerouting, automatic ride recorder & telemetry charts.'
+            ]
+          },
+          car: {
+            h: id ? 'RYDNEX CAR, Pencarian POI Cerdas & Catatan Perawatan Kendaraan' : 'RYDNEX CAR, Smart Offline POI Search & Vehicle Maintenance',
+            pts: id ? [
+              'Terpasang berdampingan dengan RYDNEX motor (id.moto.nav.car) dan bisa berbagi folder Peta & Suara yang sama (0 MB unduh ulang).',
+              'Profil mobil Valhalla "auto" [Via Tol | Non-Tol | Santai] dengan badge jalan TOL langsung di jalur peta.',
+              'Chip Rest Area & Bengkel Mobil, perencana rute GPX multi-titik, layar splash kustom, & pengingat oli 10.000 km.'
+            ] : [
+              'Installs side-by-side with motorcycle RYDNEX (id.moto.nav.car) and shares the same Maps & Voices folder with 0 MB re-download.',
+              'Valhalla "auto" passenger-car profiles [Via Toll | No Toll | Scenic] with clear TOLL badges directly on map tracks.',
+              'Dedicated Rest Area & Car Repair chips, multi-stop GPX Trip Planner, custom vehicle splash, & 10,000 km service presets.'
+            ]
+          },
+          link: {
+            h: id ? 'RYDNEX LINK v2.1.0 & Getar Belokan Smartwatch Tanpa Aplikasi Jam' : 'RYDNEX LINK v2.1.0 & Zero-App Smartwatch Turn-by-Turn Alerts',
+            pts: id ? [
+              'Terhubung hemat daya lewat Bluetooth Low Energy (BLE) terenkripsi dari HP utama di saku tanpa menguras hotspot Wi-Fi.',
+              'Meneruskan prakiraan hujan 12 jam, arus kemacetan & insiden TomTom, kontrol musik, telepon, GPX, & Find My Bike.',
+              'Meneruskan belokan ke Huawei Watch/Band, Wear OS, Amazfit/Zepp, Xiaomi/Redmi, & Garmin (senyap di HP, hilang otomatis 6 dtk).'
+            ] : [
+              'Low-power encrypted BLE bridge from your main pocket phone—no Wi-Fi tethering battery drain required.',
+              'Relays 12-hour rain forecast, TomTom live traffic & road closures, media controls, incoming calls, GPX & Find My Bike.',
+              'Mirrors turn alerts to Huawei, Wear OS, Amazfit/Zepp, Xiaomi/Redmi & Garmin watches (silent on phone, 6s auto-clear).'
+            ]
+          },
+          storage: {
+            h: id ? 'Folder Lokasi Data Kustom, Proteksi MicroSD & 9 Peta Pulau Indonesia' : 'Custom Data Folder Locations, MicroSD Safeguards & 9 Regional Packs',
+            pts: id ? [
+              'Pindahkan Peta, Suara, Perjalanan, Tempat, Rencana Rute, atau Servis secara terpisah ke memori internal atau MicroSD.',
+              'Kendali penuh pengguna: tidak ada folder luar yang dibuat otomatis sebelum Anda memilih lewat pemilih folder Android.',
+              'Proteksi MicroSD (PRAGMA mmap_size=0 anti-crash & fallback otomatis ke internal saat kartu SD dilepas).'
+            ] : [
+              'Move Maps, Voices, Trips, Places, Trip plans, or Maintenance independently to shared storage or MicroSD.',
+              'Explicit user ownership: zero external folders auto-created unless you pick a folder via Android system picker.',
+              'Removable MicroSD protection (PRAGMA mmap_size=0 SIGBUS guard & automatic internal fallback when unmounted).'
+            ]
+          }
+        }[state.tab];
+
+        var shotsWithIdx = [];
+        for (var i = 0; i < SCREENSHOTS.length; i++) {
+          if (SCREENSHOTS[i].tab === state.tab) {
+            shotsWithIdx.push({ idx: i, item: SCREENSHOTS[i] });
+          }
+        }
+
+        var isPortraitTab = state.tab === 'link';
+        var gridHtml = shotsWithIdx.map(function (entry) {
+          var s = entry.item;
+          var label = id ? s.id : s.en;
+          return '<button type="button" class="shot-tile' + (s.portrait ? ' portrait' : '') + '" onclick="openLightbox(' + entry.idx + ')">'
+            + '<div class="shot-thumb">'
+            + '<img src="./screenshots/' + esc(s.file) + '" alt="' + esc(label) + '" loading="lazy" decoding="async" />'
+            + '</div>'
+            + '<div class="shot-caption">'
+            + '<span class="shot-title">' + esc(label) + '</span>'
+            + '<span class="shot-expand" aria-hidden="true">⤢</span>'
+            + '</div>'
+            + '</button>';
+        }).join('');
+
+        document.getElementById('showcase-body').innerHTML = '<div class="showcase-intro">'
+          + '<h3 class="showcase-h">' + esc(copy.h) + '</h3>'
+          + '<ul class="bullet-list">'
+          + copy.pts.map(function (p) {
+              return '<li><span class="bullet-dot" aria-hidden="true">●</span><span>' + esc(p) + '</span></li>';
+            }).join('')
+          + '</ul>'
+          + '</div>'
+          + '<div class="shots-grid' + (isPortraitTab ? ' is-portrait-grid' : '') + '">' + gridHtml + '</div>';
+      }
+
+      function renderSecurity(id) {
+        document.getElementById('sec-title').textContent = id
+          ? 'Status Audit Live dari GitHub Actions & OpenSSF'
+          : 'Live Supply-Chain & Privacy Status from GitHub Actions & OpenSSF';
+
+        var metaEl = document.getElementById('sec-api-meta');
+        var bannerEl = document.getElementById('security-banner');
+        var cardsEl = document.getElementById('security-cards');
+        var attestEl = document.getElementById('attestation-strip');
+
+        if (state.loading) {
+          metaEl.textContent = id ? '⏳ Memuat telemetri workflow & OpenSSF…' : '⏳ Querying live workflow & OpenSSF APIs…';
+          bannerEl.className = 'alert-banner hidden';
+          cardsEl.innerHTML = [0, 1, 2, 3].map(function () {
+            return '<div class="audit-card">'
+              + '<div>'
+              + '<div class="skel" style="height:22px;width:48%;"></div>'
+              + '<div class="skel" style="height:18px;width:78%;margin-top:10px;"></div>'
+              + '<div class="skel" style="height:13px;width:60%;margin-top:6px;"></div>'
+              + '<div class="skel" style="height:36px;width:100%;margin-top:10px;"></div>'
+              + '</div>'
+              + '<div class="skel" style="height:18px;width:54%;"></div>'
+              + '</div>';
+          }).join('');
+          attestEl.innerHTML = '';
+          return;
+        }
+
+        var t = state.telemetry;
+        var sel = resolveSelectedAsset();
+        var apkLower = sel.name.toLowerCase();
+        var anyFailed = !t.release || !t.privacyRun || !t.vtRun || !t.buildRun || !t.scorecard;
+
+        metaEl.textContent = (id ? 'Sumber live: GitHub REST API + OpenSSF' : 'Live source: GitHub REST API + OpenSSF')
+          + (t.release && t.release.tag_name ? ' · ' + t.release.tag_name : '');
+
+        if (anyFailed) {
+          bannerEl.className = 'alert-banner';
+          bannerEl.innerHTML = '<span>⚠ '
+            + esc(id
+              ? 'Sebagian endpoint API belum termuat (batas rate-limit GitHub atau koneksi). Kartu yang belum terverifikasi ditampilkan jujur sebagai UNVERIFIED.'
+              : 'One or more live API endpoints could not be reached (rate limit or offline). Unverified cards remain honestly marked UNVERIFIED.')
+            + '</span>'
+            + '<button type="button" class="btn btn-primary" style="min-height:44px;padding:0 16px;font-size:0.78rem;" onclick="retryTelemetry()">'
+            + esc(id ? '↻ Muat Ulang Status Live' : '↻ Retry Live Verification') + '</button>';
+        } else {
+          bannerEl.className = 'alert-banner hidden';
+          bannerEl.innerHTML = '';
+        }
+
+        // 1. Exodus Privacy Card
+        var c1;
+        if (!t.privacyRun) {
+          c1 = {
+            tone: 'warn',
+            badge: id ? 'BELUM TERMUAT' : 'UNVERIFIED',
+            title: 'Exodus Privacy Audit',
+            meta: 'actions/workflows/privacy-audit.yml',
+            desc: id ? 'Tidak mengklaim PASS sebelum API GitHub Actions terverifikasi.' : 'PASS status is withheld until live GitHub Actions data loads.',
+            link: 'https://github.com/' + REPO + '/actions/workflows/privacy-audit.yml',
+            linkLbl: id ? 'Cek langsung di GitHub ↗' : 'Verify on GitHub Actions ↗'
+          };
+        } else if (t.privacyRun.status !== 'completed') {
+          c1 = {
+            tone: 'warn',
+            badge: id ? '⏳ SEDANG AUDIT…' : '⏳ AUDITING…',
+            title: 'Exodus Privacy Audit',
+            meta: 'Run #' + t.privacyRun.id + ' · ' + t.privacyRun.status,
+            desc: id ? 'exodus-standalone sedang memeriksa seluruh APK rilis…' : 'exodus-standalone is auditing all release APKs…',
+            link: t.privacyRun.html_url,
+            linkLbl: id ? 'Pantau log live ↗' : 'Watch live run ↗'
+          };
+        } else {
+          var pOk = t.privacyRun.conclusion === 'success';
+          c1 = {
+            tone: pOk ? 'ok' : 'warn',
+            badge: pOk ? 'PASS · 0 TRACKERS' : ('STATUS: ' + String(t.privacyRun.conclusion || '').toUpperCase()),
+            title: 'Exodus Privacy Audit',
+            meta: 'Run #' + t.privacyRun.id + (t.privacyRun.head_branch ? ' · ' + t.privacyRun.head_branch : ''),
+            desc: pOk
+              ? (id ? 'Seluruh APK rilis terverifikasi 0 SDK pelacak iklan & 0 analitik oleh exodus-standalone.' : 'All release APKs verified with 0 ad trackers and 0 analytics SDKs via exodus-standalone.')
+              : (id ? 'Periksa detail workflow run untuk hasil lengkap.' : 'Inspect workflow run logs for detailed status.'),
+            link: t.privacyRun.html_url,
+            linkLbl: (id ? 'Buka log Run #' : 'Inspect Run #') + t.privacyRun.id + ' ↗'
+          };
+        }
+
+        // 2. VirusTotal Scan Card
+        var vtDirectUrl = t.vtMap[apkLower] || null;
+        var c2;
+        if (!t.vtRun && !vtDirectUrl) {
+          c2 = {
+            tone: 'warn',
+            badge: id ? 'BELUM TERMUAT' : 'UNVERIFIED',
+            title: 'VirusTotal Multi-Engine',
+            meta: 'actions/workflows/virustotal-scan.yml',
+            desc: id ? 'Status scan live belum termuat dari GitHub API.' : 'Live VirusTotal workflow telemetry could not be fetched.',
+            link: 'https://github.com/' + REPO + '/actions/workflows/virustotal-scan.yml',
+            linkLbl: id ? 'Cek workflow VirusTotal ↗' : 'Open VirusTotal workflow ↗'
+          };
+        } else if (t.vtRun && t.vtRun.status !== 'completed') {
+          c2 = {
+            tone: 'warn',
+            badge: id ? '⏳ SCANNING…' : '⏳ SCANNING…',
+            title: 'VirusTotal Multi-Engine',
+            meta: 'Run #' + t.vtRun.id + ' · ' + t.vtRun.status,
+            desc: id
+              ? ('virustotal-scan.yml sedang memindai ' + sel.name + ' di 70+ engine antivirus…')
+              : ('virustotal-scan.yml is scanning ' + sel.name + ' across 70+ AV engines…'),
+            link: t.vtRun.html_url,
+            linkLbl: (id ? 'Pantau Run #' : 'Watch Run #') + t.vtRun.id + ' ↗'
+          };
+        } else {
+          var vtOk = (t.vtRun && t.vtRun.conclusion === 'success') || Boolean(vtDirectUrl);
+          c2 = {
+            tone: vtOk ? 'ok' : 'warn',
+            badge: vtOk ? 'PASS · VIRUSTOTAL' : ('STATUS: ' + String((t.vtRun && t.vtRun.conclusion) || 'CHECK').toUpperCase()),
+            title: 'VirusTotal Multi-Engine',
+            meta: t.vtRun ? ('Run #' + t.vtRun.id + ' · SHA-256') : sel.name,
+            desc: vtDirectUrl
+              ? (id ? ('Laporan SHA-256 langsung tersedia untuk ' + sel.name + '.') : ('Direct SHA-256 report linked for ' + sel.name + '.'))
+              : (id ? ('Workflow pemindaian VirusTotal selesai untuk rilis terbaru.') : ('Automated VirusTotal release scan completed.')),
+            link: vtDirectUrl || (t.vtRun ? t.vtRun.html_url : ('https://github.com/' + REPO + '/releases/latest')),
+            linkLbl: vtDirectUrl
+              ? (id ? 'Laporan VT untuk APK terpilih ↗' : 'VT report for selected APK ↗')
+              : ((id ? 'Buka log Run #' : 'Inspect Run #') + (t.vtRun ? t.vtRun.id : '') + ' ↗')
+          };
+        }
+
+        // 3. SLSA Build Provenance Card
+        var hasProv = false;
+        var hasSums = false;
+        if (t.release && Array.isArray(t.release.assets)) {
+          for (var j = 0; j < t.release.assets.length; j++) {
+            var an = t.release.assets[j].name || '';
+            if (/provenance\.sigstore\.json|sigstore|intoto/i.test(an)) hasProv = true;
+            if (/SHA256SUMS/i.test(an)) hasSums = true;
+          }
+        }
+        var c3;
+        if (!t.buildRun && !t.release) {
+          c3 = {
+            tone: 'warn',
+            badge: id ? 'BELUM TERMUAT' : 'UNVERIFIED',
+            title: 'SLSA Build Provenance',
+            meta: 'actions/workflows/release-build.yml',
+            desc: id ? 'Aset provenance & status build belum terverifikasi dari API.' : 'Provenance assets & release workflow status not yet loaded.',
+            link: 'https://github.com/' + REPO + '/attestations',
+            linkLbl: id ? 'Buka Sigstore Attestations ↗' : 'View Sigstore Attestations ↗'
+          };
+        } else {
+          var bOk = (!t.buildRun || t.buildRun.conclusion === 'success') && (hasProv || hasSums);
+          c3 = {
+            tone: bOk ? 'ok' : 'warn',
+            badge: bOk ? 'VERIFIED · SIGSTORE' : 'CHECK PROVENANCE',
+            title: 'SLSA Build Provenance',
+            meta: (t.buildRun ? 'Run #' + t.buildRun.id : '') + (hasProv ? ' · provenance.sigstore.json' : ''),
+            desc: id
+              ? ('APK di-build di runner publik GitHub Actions' + (hasProv && hasSums ? ' lengkap dengan provenance.sigstore.json & SHA256SUMS.' : '.'))
+              : ('APKs built on public GitHub Actions runners' + (hasProv && hasSums ? ' with provenance.sigstore.json & SHA256SUMS attached.' : '.')),
+            link: 'https://github.com/' + REPO + '/attestations',
+            linkLbl: id ? 'Cek Sigstore Attestations ↗' : 'Verify Sigstore Attestations ↗'
+          };
+        }
+
+        // 4. OpenSSF Scorecard & CodeQL Card
+        var c4;
+        if (!t.scorecard && !t.codeqlRun) {
+          c4 = {
+            tone: 'warn',
+            badge: id ? 'BELUM TERMUAT' : 'UNVERIFIED',
+            title: 'OpenSSF & CodeQL',
+            meta: 'api.securityscorecards.dev',
+            desc: id ? 'Skor live OpenSSF & CodeQL belum dapat dimuat.' : 'Live OpenSSF Scorecard & CodeQL telemetry unavailable.',
+            link: 'https://securityscorecards.dev/viewer/?uri=github.com/' + REPO,
+            linkLbl: id ? 'Buka OpenSSF Viewer ↗' : 'Open OpenSSF Viewer ↗'
+          };
+        } else {
+          var scoreVal = (t.scorecard && typeof t.scorecard.score !== 'undefined') ? Number(t.scorecard.score).toFixed(1) : null;
+          var cqlOk = t.codeqlRun && t.codeqlRun.conclusion === 'success';
+          var badgeParts = [];
+          if (scoreVal !== null) badgeParts.push('OPENSSF ' + scoreVal + ' / 10');
+          if (t.codeqlRun) badgeParts.push(cqlOk ? 'CODEQL PASS' : ('CODEQL ' + String(t.codeqlRun.conclusion || '').toUpperCase()));
+          c4 = {
+            tone: (scoreVal !== null || cqlOk) ? 'ok' : 'warn',
+            badge: badgeParts.join(' · ') || 'VERIFIED',
+            title: 'OpenSSF & CodeQL',
+            meta: (t.scorecard && t.scorecard.date ? 'Scorecard ' + String(t.scorecard.date).slice(0, 10) : 'OpenSSF')
+              + (t.codeqlRun ? ' · CodeQL #' + t.codeqlRun.id : ''),
+            desc: id
+              ? 'Skor rantai pasok diambil live dari OpenSSF Scorecard API bersama analisis statis CodeQL.'
+              : 'Supply-chain posture fetched live from OpenSSF Scorecard REST API alongside CodeQL static analysis.',
+            link: 'https://securityscorecards.dev/viewer/?uri=github.com/' + REPO,
+            linkLbl: id ? 'Buka Laporan OpenSSF ↗' : 'Inspect OpenSSF Report ↗'
+          };
+        }
+
+        cardsEl.innerHTML = [c1, c2, c3, c4].map(function (card) {
+          var toneCls = card.tone === 'ok' ? 'status-ok' : 'status-warn';
+          return '<article class="audit-card">'
+            + '<div>'
+            + '<span class="audit-badge ' + toneCls + '">' + esc(card.badge) + '</span>'
+            + '<h3 class="audit-title">' + esc(card.title) + '</h3>'
+            + '<div class="audit-meta mono">' + esc(card.meta) + '</div>'
+            + '<p class="audit-desc">' + esc(card.desc) + '</p>'
+            + '</div>'
+            + '<a class="audit-link" href="' + esc(safeHttpsUrl(card.link, 'https://github.com/' + REPO)) + '" target="_blank" rel="noopener noreferrer">' + esc(card.linkLbl) + '</a>'
+            + '</article>';
+        }).join('');
+
+        var cmd = 'gh attestation verify ' + sel.name + ' -R ' + REPO;
+        var justCopied = (Date.now() - state.copiedAt) < 2200;
+        attestEl.innerHTML = '<div class="attest-bar">'
+          + '<div style="font-size:0.79rem;font-weight:800;flex-shrink:0;">🔐 '
+          + esc(id ? 'Verifikasi SLSA untuk APK terpilih:' : 'Verify SLSA provenance for selected APK:')
+          + '</div>'
+          + '<code class="attest-cmd" id="attest-cmd-text">' + esc(cmd) + '</code>'
+          + '<button type="button" class="btn btn-subtle" onclick="copyAttestCmd()">'
+          + esc(justCopied ? (id ? '✓ Tersalin' : '✓ Copied') : (id ? '📋 Salin Perintah' : '📋 Copy Command'))
+          + '</button>'
+          + '</div>';
+      }
+
+      function renderFaq(id) {
+        document.getElementById('faq-title').textContent = id
+          ? 'Pertanyaan Populer Sebelum Install'
+          : 'Common Questions Before Installing';
+
+        var faqs = id ? [
+          {
+            q: 'Kenapa muncul peringatan Google Play Protect saat pertama install?',
+            a: 'RYDNEX (untuk kontrol musik) dan RYDNEX LINK (untuk meneruskan notifikasi pilihan ke cockpit) mendeklarasikan NotificationListenerService pada APK sideload luar Play Store. Anda bisa mematikan sementara "Pindai aplikasi dengan Play Protect" saat install pertama lalu segera menyalakannya kembali (atau lewat adb install -r). Update berikutnya tidak diblokir, dan setiap rilis diaudit publik oleh Exodus Privacy (0 tracker) & VirusTotal.'
+          },
+          {
+            q: 'Bagaimana cara berbagi peta yang sama antara RYDNEX & RYDNEX CAR?',
+            a: 'Buka Settings → Storage → ketuk "Izinkan akses penyimpanan", lalu pada baris Peta (dan Suara) ketuk Aksi → Pindah folder dan pilih folder yang sama di kedua aplikasi. Seluruh pulau langsung dipakai bersama (0 MB download ulang), sedangkan data riwayat & backup tetap terpisah aman.'
+          },
+          {
+            q: 'Smartwatch apa saja yang didukung untuk getar belokan?',
+            a: 'Huawei Watch/Band (Huawei Health), Wear OS (Galaxy Watch, Pixel Watch, Xiaomi Watch 2), Amazfit (Zepp), Xiaomi/Redmi (Mi Fitness), & Garmin (Garmin Connect). Biarkan jam tetap terhubung ke HP utama seperti biasa — cukup aktifkan notifikasi RYDNEX LINK di aplikasi jam dan nyalakan Watch turn alerts di RYDNEX LINK.'
+          },
+          {
+            q: 'Apakah wajib menjadikan RYDNEX sebagai Default Home Launcher?',
+            a: 'Tidak wajib (opsional sejak v3.3.0). Cocok diaktifkan hanya pada HP khusus yang menempel di stang motor. JANGAN PERNAH mengganti Car Launcher bawaan pabrik pada Head Unit Android Mobil agar fungsi MCU radio FM, DSP audio, tombol setir (SWC), CANBUS, dan kamera mundur tetap berjalan normal.'
+          },
+          {
+            q: 'Pilih arm64-v8a atau armeabi-v7a untuk Head Unit Mobil Android?',
+            a: 'Hampir semua HP Android sejak 2018 dan head unit octa-core 4–8 GB RAM (TS10, TS18, FYT 7862/8581, Teyes, Orca) memakai arm64-v8a. Head unit 1–2 GB quad-core (8227L, T3L, TS7) sering menjalankan OS Android 32-bit — jika arm64-v8a gagal dipasang, gunakan armeabi-v7a.'
+          },
+          {
+            q: 'Apakah RYDNEX membutuhkan kuota internet atau akun login?',
+            a: 'Tidak sama sekali. Peta vektor, pencarian alamat/POI SQLite FTS5, mesin rute Valhalla, navigasi Ferrostar, dan suara Piper TTS berjalan 100% offline di perangkat. Koneksi ke HP utama via RYDNEX LINK bersifat opsional untuk cuaca, traffic TomTom, & notifikasi.'
+          }
+        ] : [
+          {
+            q: 'Why does Google Play Protect show a notice on first-time sideload?',
+            a: 'RYDNEX (for MediaSession Music Controls) and RYDNEX LINK (for opt-in notification relay) declare NotificationListenerService in an APK distributed outside Google Play. Temporarily toggle off "Scan apps with Play Protect" during first install and turn it right back on afterwards (or install via adb install -r). In-place updates are never blocked, and every release is publicly audited by Exodus Privacy (0 trackers) & VirusTotal.'
+          },
+          {
+            q: 'How do I share offline maps between RYDNEX and RYDNEX CAR?',
+            a: 'Open Settings → Storage → tap "Allow storage access", then tap Actions → Move folder on Maps (and Voices) in both apps and select the same directory. Both apps adopt existing packs immediately with 0 MB re-download while keeping trips and preferences cleanly isolated.'
+          },
+          {
+            q: 'Which smartwatches work with turn-by-turn wrist alerts?',
+            a: 'Huawei Watch/Band (Huawei Health), Wear OS (Galaxy Watch, Pixel Watch, Xiaomi Watch 2), Amazfit (Zepp), Xiaomi/Redmi (Mi Fitness), and Garmin (Garmin Connect). Keep your watch paired to your main phone as usual—simply enable RYDNEX LINK app notifications in your companion watch app.'
+          },
+          {
+            q: 'Is setting RYDNEX as Default Home Launcher required?',
+            a: 'No—completely optional since v3.3.0. It is great for dedicated motorcycle handlebar phones, but NEVER replace the factory Car Launcher on a built-in Android Car Head Unit so your vehicle MCU radio, DSP audio, steering wheel controls, CANBUS, and reverse camera keep working.'
+          },
+          {
+            q: 'Should I pick arm64-v8a or armeabi-v7a for my Car Head Unit?',
+            a: 'Nearly all phones since 2018 and 4–8 GB octa-core head units (TS10, TS18, FYT 7862/8581, Teyes, Orca) use arm64-v8a. Entry-level 1–2 GB quad-core units (8227L, T3L, TS7) often run 32-bit Android—if arm64-v8a says "App not installed", install armeabi-v7a.'
+          },
+          {
+            q: 'Does RYDNEX require mobile data, Play Services, or an account?',
+            a: 'Zero accounts, zero Google Play Services, and zero internet required. Vector maps, SQLite FTS5/R-Tree search, Valhalla routing, Ferrostar turn-by-turn navigation, and Piper neural TTS all run 100% offline on-device.'
+          }
+        ];
+
+        document.getElementById('faq-list').innerHTML = faqs.map(function (f) {
+          return '<details class="faq-item">'
+            + '<summary><span>' + esc(f.q) + '</span></summary>'
+            + '<div class="faq-body">' + esc(f.a) + '</div>'
+            + '</details>';
+        }).join('');
+      }
+
+      // Lightbox functions
+      function renderLightboxContent() {
+        if (state.lbIdx < 0 || state.lbIdx >= SCREENSHOTS.length) return;
+        var item = SCREENSHOTS[state.lbIdx];
+        var id = state.lang === 'id';
+        var title = id ? item.id : item.en;
+        var src = './screenshots/' + item.file;
+        document.getElementById('lb-title').textContent = title;
+        document.getElementById('lb-count').textContent = (state.lbIdx + 1) + ' / ' + SCREENSHOTS.length + ' · ' + item.file;
+        var img = document.getElementById('lb-img');
+        img.src = src;
+        img.alt = title;
+        document.getElementById('lb-raw').href = src;
+      }
+
+      window.openLightbox = function (idx) {
+        if (idx < 0 || idx >= SCREENSHOTS.length) return;
+        lastLightboxTrigger = document.activeElement;
+        state.lbIdx = idx;
+        renderLightboxContent();
+        var lb = document.getElementById('lightbox');
+        lb.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        document.getElementById('lb-close').focus();
+      };
+
+      window.openHeroLightbox = function () {
+        var cur = getHeroShots()[state.heroIdx];
+        for (var i = 0; i < SCREENSHOTS.length; i++) {
+          if (SCREENSHOTS[i].file === cur.file) {
+            window.openLightbox(i);
+            return;
+          }
+        }
+        window.openLightbox(0);
+      };
+
+      window.closeLightbox = function () {
+        state.lbIdx = -1;
+        document.getElementById('lightbox').classList.remove('open');
+        document.body.style.overflow = '';
+        var trigger = lastLightboxTrigger;
+        lastLightboxTrigger = null;
+        if (trigger && typeof trigger.focus === 'function') {
+          trigger.focus();
+        }
+      };
+
+      window.stepLightbox = function (delta) {
+        if (state.lbIdx < 0) return;
+        state.lbIdx = (state.lbIdx + delta + SCREENSHOTS.length) % SCREENSHOTS.length;
+        renderLightboxContent();
+      };
+
+      window.onLightboxBackdrop = function (ev) {
+        if (ev.target && (ev.target.id === 'lightbox' || ev.target.classList.contains('lb-stage'))) {
+          window.closeLightbox();
+        }
+      };
+
+      document.addEventListener('keydown', function (ev) {
+        if (state.lbIdx < 0) return;
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          window.closeLightbox();
+        } else if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          window.stepLightbox(-1);
+        } else if (ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          window.stepLightbox(1);
+        }
+      });
+
+      // Touch swipe inside Lightbox
+      var touchStartX = null;
+      document.getElementById('lightbox').addEventListener('touchstart', function (ev) {
+        if (ev.touches && ev.touches.length === 1) touchStartX = ev.touches[0].clientX;
+      }, { passive: true });
+      document.getElementById('lightbox').addEventListener('touchend', function (ev) {
+        if (touchStartX === null || !ev.changedTouches || !ev.changedTouches.length) return;
+        var dx = ev.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 48) window.stepLightbox(dx < 0 ? 1 : -1);
+      }, { passive: true });
+
+      // Interactive state setters
+      window.toggleLang = function () {
+        state.lang = state.lang === 'id' ? 'en' : 'id';
+        try { localStorage.setItem('rydnex_lang', state.lang); } catch (e) {}
+        render();
+      };
+
+      window.toggleTheme = function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('rydnex_theme', state.theme); } catch (e) {}
+        render();
+      };
+
+      window.setHeroPreview = function (idx) {
+        state.heroIdx = idx;
+        render();
+      };
+
+      window.setRole = function (role) {
+        state.role = role;
+        render();
+      };
+
+      window.setAbi = function (abi) {
+        state.abi = abi;
+        render();
+      };
+
+      window.setRooted = function (val) {
+        state.rooted = Boolean(val);
+        render();
+      };
+
+      window.setTab = function (tab) {
+        state.tab = tab;
+        render();
+      };
+
+      window.copyAttestCmd = function () {
+        var sel = resolveSelectedAsset();
+        var cmd = 'gh attestation verify ' + sel.name + ' -R ' + REPO;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmd).then(function () {
+            state.copiedAt = Date.now();
+            renderSecurity(state.lang === 'id');
+            setTimeout(function () { renderSecurity(state.lang === 'id'); }, 2300);
+          }).catch(function () {});
+        }
+      };
+
+      function fetchJson(url) {
+        return fetch(url, { headers: { 'Accept': 'application/vnd.github+json, application/json' } })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          });
+      }
+
+      function loadLiveTelemetry(bypassCache) {
+        if (!bypassCache) {
+          try {
+            var raw = sessionStorage.getItem(CACHE_KEY);
+            if (raw) {
+              var cached = JSON.parse(raw);
+              if (cached && cached.ts && (Date.now() - cached.ts) < CACHE_TTL_MS && cached.data) {
+                state.telemetry = cached.data;
+                state.telemetry.fromCache = true;
+                state.loading = false;
+                render();
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+
+        state.loading = true;
+        render();
+
+        var ghBase = 'https://api.github.com/repos/' + REPO;
+        var urls = [
+          ghBase + '/releases/latest',
+          ghBase + '/actions/workflows/privacy-audit.yml/runs?per_page=1',
+          ghBase + '/actions/workflows/virustotal-scan.yml/runs?per_page=1',
+          ghBase + '/actions/workflows/release-build.yml/runs?status=completed&per_page=1',
+          ghBase + '/actions/workflows/codeql.yml/runs?status=completed&per_page=1',
+          'https://api.securityscorecards.dev/projects/github.com/' + REPO
+        ];
+
+        Promise.allSettled(urls.map(fetchJson)).then(function (results) {
+          var rel = results[0].status === 'fulfilled' ? results[0].value : null;
+          var priv = (results[1].status === 'fulfilled' && results[1].value && results[1].value.workflow_runs) ? (results[1].value.workflow_runs[0] || null) : null;
+          var vt = (results[2].status === 'fulfilled' && results[2].value && results[2].value.workflow_runs) ? (results[2].value.workflow_runs[0] || null) : null;
+          var bld = (results[3].status === 'fulfilled' && results[3].value && results[3].value.workflow_runs) ? (results[3].value.workflow_runs[0] || null) : null;
+          var cql = (results[4].status === 'fulfilled' && results[4].value && results[4].value.workflow_runs) ? (results[4].value.workflow_runs[0] || null) : null;
+          var sc = results[5].status === 'fulfilled' ? results[5].value : null;
+
+          var parsed = parseReleaseBodyMaps(rel && rel.body);
+          var compactRelease = rel ? {
+            tag_name: rel.tag_name,
+            published_at: rel.published_at,
+            html_url: rel.html_url,
+            assets: Array.isArray(rel.assets) ? rel.assets.map(function (a) {
+              return { name: a.name, size: a.size, browser_download_url: a.browser_download_url };
+            }) : []
+          } : null;
+
+          function slimRun(r) {
+            return r ? { id: r.id, status: r.status, conclusion: r.conclusion, html_url: r.html_url, head_branch: r.head_branch } : null;
+          }
+
+          var nextTelemetry = {
+            release: compactRelease,
+            privacyRun: slimRun(priv),
+            vtRun: slimRun(vt),
+            buildRun: slimRun(bld),
+            codeqlRun: slimRun(cql),
+            scorecard: sc ? { score: sc.score, date: sc.date } : null,
+            vtMap: parsed.vtMap,
+            shaMap: parsed.shaMap,
+            fromCache: false
+          };
+
+          state.telemetry = nextTelemetry;
+          state.loading = false;
+
+          // Cache in sessionStorage for 5 minutes when primary endpoints succeeded
+          if (compactRelease && priv && sc) {
+            try {
+              sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: nextTelemetry }));
+            } catch (e) {}
+          }
+          render();
+        });
+      }
+
+      window.retryTelemetry = function () {
+        try { sessionStorage.removeItem(CACHE_KEY); } catch (e) {}
+        loadLiveTelemetry(true);
+      };
+
+      render();
+      loadLiveTelemetry(false);
+    })();
+  </script>
+</body>
+</html>

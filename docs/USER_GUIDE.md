@@ -69,7 +69,7 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
 
 ---
 
-## 3. Option C Full-Map HUD &amp; Bento Menu
+## 3. Full-Map Cockpit HUD &amp; Bento Menu
 
 RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 

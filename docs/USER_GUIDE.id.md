@@ -69,7 +69,7 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
 
 ---
 
-## 3. Tampilan Cockpit Option C Full-Map HUD &amp; Bento Menu
+## 3. Tampilan Full-Map Cockpit HUD &amp; Bento Menu
 
 RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah sarung tangan:
 

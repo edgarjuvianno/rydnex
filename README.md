@@ -11,13 +11,17 @@
 </p>
 
 <p align="center">
+  <a href="https://edgarjuvianno.github.io/rydnex/"><img src="https://img.shields.io/badge/%F0%9F%8C%90_WEBSITE-GITHUB_PAGES-0F172A?style=for-the-badge" alt="Website (GitHub Pages)" /></a>
   <a href="https://github.com/edgarjuvianno/rydnex/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87_DOWNLOAD_LATEST_APK-RYDNEX_v3.3.0_%7C_LINK_v2.1.0-E53935?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" /></a>
+  <a href="https://saweria.co/edgarjuvianno"><img src="https://img.shields.io/badge/%E2%98%95_SUPPORT-SAWERIA-FFB300?style=for-the-badge&labelColor=0B1220" alt="Support on Saweria" /></a>
 </p>
 <p align="center">
+  <a href="https://edgarjuvianno.github.io/rydnex/"><b>🌐 Website (GitHub Pages)</b></a> &nbsp;·&nbsp;
   <a href="#download--apk-selection"><b>⬇️ Direct APK Download Links</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/edgarjuvianno/rydnex/releases/latest"><b>📦 GitHub Releases Page</b></a> &nbsp;·&nbsp;
   <a href="docs/USER_GUIDE.md"><b>📖 User Guide (EN)</b></a> &nbsp;·&nbsp;
-  <a href="docs/USER_GUIDE.id.md"><b>🇮🇩 Panduan Pengguna (ID)</b></a>
+  <a href="docs/USER_GUIDE.id.md"><b>🇮🇩 Panduan Pengguna (ID)</b></a> &nbsp;·&nbsp;
+  <a href="https://saweria.co/edgarjuvianno"><b>☕ Support on Saweria</b></a>
 </p>
 
 **RYDNEX** (`id.moto.nav`) turns a dedicated or spare Android phone into a landscape (`823×387dp`) dashboard for your motorcycle. It runs as the home screen (launcher), is built for handlebar mounts, gloves, and quick glances while riding, and requires zero Google Play Services and zero accounts.
@@ -25,8 +29,8 @@
 Version **3.3.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Native + Offline Valhalla + Ferrostar Core + SQLite FTS5/R-Tree**), completely independent of Organic Maps C++ core (`app.organicmaps.*`), paired with **RYDNEX LINK** (`id.moto.link`) over encrypted BLE. Includes **`RYDNEX CAR`** (`id.moto.nav.car`) for car head units and dashboard phones with `[Via Toll | No Toll | Scenic]` car routing, `Rest Area` &amp; `Car Repair` search chips, `10,000 km` car maintenance presets, and per-category custom folder / cross-app `Maps` &amp; `Voices` sharing in **Settings → Storage**.
 
 <p align="center">
-  <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Light)" />
-  <img src="docs/screenshots/home_dark.jpg" width="49%" alt="RYDNEX Option C Full-Map HUD (Dark)" />
+  <img src="docs/screenshots/home_light.jpg" width="49%" alt="RYDNEX Full-Map Cockpit HUD (Light)" />
+  <img src="docs/screenshots/home_dark.jpg" width="49%" alt="RYDNEX Full-Map Cockpit HUD (Dark)" />
 </p>
 <p align="center">
   <img src="docs/screenshots/route_planning.jpg" width="49%" alt="Offline Motorcycle Route Planning with Alternates" />
@@ -99,7 +103,7 @@ Version **3.3.0** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 
 ## Features
 
-**Option C Full-Map HUD & Cockpit**
+**Full-Map Cockpit HUD**
 - Full-bleed offline vector map (`MapLibre OpenGL ES 12.+`) with `1-Capsule` Search + `⛽ Fuel` bar, seamless 3-state Location Puck (Follow → Compass/Heading-Up → Free pan + `➤ Re-centre`), floating left telemetry/weather/music/notification pods, and floating right dock (`🎤 Mic`, conditional `P` Park, `Apps` grid + up to 6 favourite apps)
 - Light, Dark, or Auto theme driven by light sensor or NOAA astronomical `SolarCalculator` (sunrise/sunset)
 - `Light map` toggle keeps crisp 2D building footprints without 3D extrusion to reduce GPU heat and battery draw
@@ -181,8 +185,8 @@ On some devices/regions, Android's **Enhanced Fraud Protection** may show a warn
 
 This happens because `RYDNEX` (for Music Controls) and `RYDNEX LINK` (for forwarding notifications to your head unit) declare `NotificationListenerService`. **In-place app updates are not blocked.** To complete a first-time install safely:
 
-- **Option A (On-device):** Open **Google Play Store** → tap your **Profile icon** → **Play Protect** → **⚙️ (Settings)** → temporarily turn **OFF** *"Scan apps with Play Protect"* → install the APK → **immediately turn Play Protect back ON** (Play Protect's daily scans remain clean).
-- **Option B (ADB):** Install via USB/Wi-Fi ADB: `adb install -r <apk-filename>.apk`.
+- **Method A (On-device):** Open **Google Play Store** → tap your **Profile icon** → **Play Protect** → **⚙️ (Settings)** → temporarily turn **OFF** *"Scan apps with Play Protect"* → install the APK → **immediately turn Play Protect back ON** (Play Protect's daily scans remain clean).
+- **Method B (ADB):** Install via USB/Wi-Fi ADB: `adb install -r <apk-filename>.apk`.
 - **Android 13+ Notification Access Tip:** If Android restricts Notification Access for sideloaded apps, open **App info** (`RYDNEX` or `RYDNEX LINK`) → tap **⋮** (top-right) → **Allow restricted settings**.
 - **Public Security & Privacy Audits:** Every official GitHub Release APK is automatically scanned in public GitHub Actions via **[Exodus Privacy (`exodus-standalone`)](https://github.com/edgarjuvianno/rydnex/actions/workflows/privacy-audit.yml)** (**0 embedded trackers**) and **[VirusTotal](https://github.com/edgarjuvianno/rydnex/actions/workflows/virustotal-scan.yml)**, with repository supply-chain checks by **[OpenSSF Scorecard](https://github.com/edgarjuvianno/rydnex/actions/workflows/scorecard.yml)** (see [SECURITY.md](SECURITY.md)).
 - **SLSA Provenance Verification:** Verify any downloaded APK against its GitHub Actions build provenance:
