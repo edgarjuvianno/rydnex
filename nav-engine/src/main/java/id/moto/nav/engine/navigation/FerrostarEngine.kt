@@ -58,9 +58,18 @@ class FerrostarEngine private constructor(
     /** Route geometry as [lat, lon] pairs. */
     fun geometry(): List<DoubleArray> = route.geometry.map { doubleArrayOf(it.lat, it.lng) }
 
-    /** Maneuver (step end) points as [lat, lon]; used to exclude junctions from sharp-bend warnings. */
+    /** Maneuver (step end) points as [lat, lon]; excludes trivial CONTINUE+STRAIGHT / NEW_NAME splits so mid-curve OSM splits never mask hairpins. */
     fun maneuverPoints(): List<DoubleArray> =
-        route.steps.mapNotNull { it.geometry.lastOrNull() }.map { doubleArrayOf(it.lat, it.lng) }
+        route.steps.mapNotNull { step ->
+            val primary = step.visualInstructions.lastOrNull()?.primaryContent
+            val t = primary?.maneuverType?.name ?: ""
+            val m = primary?.maneuverModifier?.name ?: ""
+            val trivial =
+                t == "NEW_NAME" ||
+                    t == "NOTIFICATION" ||
+                    (t == "CONTINUE" && (m.isEmpty() || m == "STRAIGHT" || m == "SLIGHT_LEFT" || m == "SLIGHT_RIGHT"))
+            if (trivial) null else step.geometry.lastOrNull()
+        }.map { doubleArrayOf(it.lat, it.lng) }
 
     /** Intermediate + final waypoints as [lat, lon]. */
     fun waypoints(): List<DoubleArray> = route.waypoints.map { doubleArrayOf(it.coordinate.lat, it.coordinate.lng) }

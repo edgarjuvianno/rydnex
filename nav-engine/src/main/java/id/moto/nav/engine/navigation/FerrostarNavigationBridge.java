@@ -53,6 +53,10 @@ public final class FerrostarNavigationBridge
   private double mLastSpeedMps;
   private double mLastCourseDeg;
   private double mLastAccuracyM;
+  private double mLockedCourseDeg = -1.0;
+  private boolean mHasCourseAnchor;
+  private double mCourseAnchorLat;
+  private double mCourseAnchorLon;
   private long mLastRerouteMs;
   private int mRerouteCount;
   private int mOffRouteStreak;
@@ -85,6 +89,8 @@ public final class FerrostarNavigationBridge
       mRerouting = false;
       mPendingRerouteAnnouncement = false;
       mHasLastFix = false;
+      mLockedCourseDeg = -1.0;
+      mHasCourseAnchor = false;
       mFinished = false;
       mStopped = false;
       mEngine = ValhallaRouteAdapter.createEngine(options, index, OFF_ROUTE_THRESHOLD_M);
@@ -101,6 +107,8 @@ public final class FerrostarNavigationBridge
     mStops = new ArrayList<>(e.waypoints());
     mNextStop = Math.min(1, mStops.size());
     mEngineStarted = false;
+    mLockedCourseDeg = -1.0;
+    mHasCourseAnchor = false;
   }
 
   /// Feed every GPS / simulated fix (any thread).
@@ -144,6 +152,41 @@ public final class FerrostarNavigationBridge
         mPendingRerouteAnnouncement = false;
         NavSnapshot.Builder b = raw.toBuilder();
         b.rerouteCount = mRerouteCount;
+        double posLat = raw.snappedLat != 0 ? raw.snappedLat : lat;
+        double posLon = raw.snappedLon != 0 ? raw.snappedLon : lon;
+        if (mLockedCourseDeg < 0.0 && raw.courseDeg >= 0.0)
+        {
+          mLockedCourseDeg = raw.courseDeg;
+          mCourseAnchorLat = posLat;
+          mCourseAnchorLon = posLon;
+          mHasCourseAnchor = true;
+        }
+        else if (speedMps >= 2.0 && raw.courseDeg >= 0.0)
+        {
+          double movedM = mHasCourseAnchor
+              ? GeoMath.haversineMeters(mCourseAnchorLat, mCourseAnchorLon, posLat, posLon)
+              : Double.MAX_VALUE;
+          double jumpDeg = angularDiffDeg(raw.courseDeg, mLockedCourseDeg);
+          boolean allowCourseUpdate;
+          if (jumpDeg > 35.0)
+          {
+            boolean vehicleAligned = courseDeg >= 0.0 && angularDiffDeg(courseDeg, raw.courseDeg) <= 45.0;
+            allowCourseUpdate = vehicleAligned || movedM >= 16.0;
+          }
+          else
+          {
+            allowCourseUpdate = movedM >= 4.5;
+          }
+          if (allowCourseUpdate)
+          {
+            mLockedCourseDeg = raw.courseDeg;
+            mCourseAnchorLat = posLat;
+            mCourseAnchorLon = posLon;
+            mHasCourseAnchor = true;
+          }
+        }
+        if (mLockedCourseDeg >= 0.0)
+          b.courseDeg = mLockedCourseDeg;
         if (raw.state == NavSnapshot.State.NAVIGATING || raw.state == NavSnapshot.State.OFF_ROUTE)
         {
           b.speedLimitKmh = SpeedLimitLookup.fromAnnotation(raw.annotationJson);
@@ -359,5 +402,13 @@ public final class FerrostarNavigationBridge
     mScanner = null;
     mPendingRerouteAnnouncement = false;
     mHasLastFix = false;
+    mLockedCourseDeg = -1.0;
+    mHasCourseAnchor = false;
+  }
+
+  private static double angularDiffDeg(double a, double b)
+  {
+    double d = Math.abs(a - b) % 360.0;
+    return d > 180.0 ? 360.0 - d : d;
   }
 }

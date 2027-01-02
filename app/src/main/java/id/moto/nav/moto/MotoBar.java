@@ -826,15 +826,12 @@ public final class MotoBar extends LinearLayout
   private double mPrevRideLat = Double.NaN;
   private double mPrevRideLon = Double.NaN;
 
-  // Riding warnings: overspeed edge + sharp bends precomputed per route.
+  // Riding warnings: overspeed rising-edge alert (true hairpins come from SharpBendScanner -> notifyHairpin).
   private static final long OVERSPEED_WARN_COOLDOWN_MS = 30_000L;
+  private static final java.util.regex.Pattern HAIRPIN_METERS_RE =
+      java.util.regex.Pattern.compile("(?i)\\bin\\s+(\\d+)\\s+meters?\\b");
   private boolean mWasOverSpeed;
   private long mOverSpeedWarnedAtMs;
-  private long mRouteSignature;
-  private long mRouteBendsCheckedAtMs;
-  private double[] mRouteCumulative = new double[0];
-  private final java.util.List<Double> mSharpBends = new java.util.ArrayList<>();
-  private final java.util.Set<Double> mWarnedBends = new java.util.HashSet<>();
 
   private void updateRiding(boolean fresh, float kmh, @Nullable android.location.Location loc)
   {
@@ -963,170 +960,37 @@ public final class MotoBar extends LinearLayout
     {
       mWasOverSpeed = false;
     }
-
-    if (kmh < 30f)
-      return;
-    ensureSharpBends(now);
-    if (mSharpBends.isEmpty() || mRouteCumulative.length == 0)
-      return;
-    double[] line = mRouteLine;
-    if (line == null)
-      return;
-    int riderIdx = nearestRouteIndex(line, loc.getLatitude(), loc.getLongitude());
-    if (riderIdx < 0)
-      return;
-    double riderAt = mRouteCumulative[riderIdx];
-    // Warn ~25 s ahead at speed (500 m floor in town): a fixed 500 m at
-    // 100 km/h is only ~18 s of reaction time.
-    double warnAheadMax = Math.max(500.0, kmh * 7.0);
-    for (double bendAt : mSharpBends)
-    {
-      double ahead = bendAt - riderAt;
-      if (ahead < 80.0 || ahead > warnAheadMax || mWarnedBends.contains(bendAt))
-        continue;
-      if (isBannerBusy())
-        return;
-      mWarnedBends.add(bendAt);
-      String title = MotoI18n.t("Sharp curve ahead");
-      String msg = formatAhead(ahead);
-      showBanner(MotoI18n.t("Traffic data"), title, msg, false, 8000L);
-      bannerGlyph(R.drawable.ic_moto_info, mColors.accent);
-      speakWarning(title + (msg.isEmpty() ? "" : ". " + msg));
-      return;
-    }
   }
 
-  private double[] mRouteLine;
-
-  /// Recomputes sharp bends when the route changes (checked at most every 30 s:
-  /// fetching the whole route line every tick would be wasteful).
-  private void ensureSharpBends(long now)
+  public static void notifyHairpin(@Nullable String rawWarning)
   {
-    if (now - mRouteBendsCheckedAtMs < 30_000L && mRouteLine != null)
-      return;
-    mRouteBendsCheckedAtMs = now;
-    double[] line;
-    try
-    {
-      line = MotoFramework.nativeGetRouteLine();
-    }
-    catch (UnsatisfiedLinkError e)
-    {
-      return;
-    }
-    if (line == null || line.length < 4)
-      return;
-    long signature = routeSignature(line);
-    if (signature == mRouteSignature && mRouteLine != null)
-      return;
-    mRouteSignature = signature;
-    mRouteLine = line;
-    mWarnedBends.clear();
-    computeSharpBends(line);
+    if (sBar != null && rawWarning != null && !rawWarning.isEmpty())
+      sBar.onHairpinWarning(rawWarning);
   }
 
-  private static long routeSignature(double[] line)
+  private void onHairpinWarning(@NonNull String rawWarning)
   {
-    int mid = line.length / 2 & ~1;
-    long h = line.length;
-    h = h * 31 + Double.doubleToLongBits(line[0]);
-    h = h * 31 + Double.doubleToLongBits(line[1]);
-    h = h * 31 + Double.doubleToLongBits(line[mid]);
-    h = h * 31 + Double.doubleToLongBits(line[mid + 1]);
-    h = h * 31 + Double.doubleToLongBits(line[line.length - 2]);
-    h = h * 31 + Double.doubleToLongBits(line[line.length - 1]);
-    return h;
-  }
-
-  private void computeSharpBends(double[] line)
-  {
-    int pairs = line.length / 2;
-    double[] cumulative = new double[pairs];
-    for (int i = 1; i < pairs; i++)
-      cumulative[i] = cumulative[i - 1] + segmentMeters(line, i - 1, i);
-    mRouteCumulative = cumulative;
-    mSharpBends.clear();
-    double kx = 111_320.0;
-    for (int i = 1; i + 1 < pairs; i++)
+    if (isBannerBusy())
+      return;
+    boolean right = rawWarning.toLowerCase(Locale.ROOT).contains("right");
+    int meters = 0;
+    java.util.regex.Matcher m = HAIRPIN_METERS_RE.matcher(rawWarning);
+    if (m.find())
     {
-      int j = i;
-      while (j > 0 && cumulative[i] - cumulative[j] < 40.0)
-        j--;
-      int k = i;
-      while (k + 1 < pairs && cumulative[k] - cumulative[i] < 40.0)
-        k++;
-      if (j == i || k == i)
-        continue;
-      double lat0 = line[i * 2];
-      double cosLat = Math.cos(Math.toRadians(lat0));
-      double v1x = (line[i * 2 + 1] - line[j * 2 + 1]) * kx * cosLat;
-      double v1y = (lat0 - line[j * 2]) * 110_540.0;
-      double v2x = (line[k * 2 + 1] - line[i * 2 + 1]) * kx * cosLat;
-      double v2y = (line[k * 2] - lat0) * 110_540.0;
-      double cross = v1x * v2y - v1y * v2x;
-      double dot = v1x * v2x + v1y * v2y;
-      double angle = Math.abs(Math.toDegrees(Math.atan2(cross, dot)));
-      if (angle < 50.0)
-        continue;
-      if (!mSharpBends.isEmpty() && cumulative[i] - mSharpBends.get(mSharpBends.size() - 1) < 80.0)
-        continue;
-      mSharpBends.add(cumulative[i]);
-    }
-  }
-
-  private static double segmentMeters(double[] line, int a, int b)
-  {
-    double lat1 = line[a * 2];
-    double lon1 = line[a * 2 + 1];
-    double lat2 = line[b * 2];
-    double lon2 = line[b * 2 + 1];
-    double kx = 111_320.0 * Math.cos(Math.toRadians((lat1 + lat2) / 2));
-    double dx = (lon2 - lon1) * kx;
-    double dy = (lat2 - lat1) * 110_540.0;
-    return Math.hypot(dx, dy);
-  }
-
-  private int nearestRouteIndex(double[] line, double lat, double lon)
-  {
-    int pairs = line.length / 2;
-    int step = Math.max(1, pairs / 400);
-    int bestIdx = -1;
-    double best = Double.MAX_VALUE;
-    for (int i = 0; i < pairs; i += step)
-    {
-      double d = segmentMetersPoint(line, i, lat, lon);
-      if (d < best)
+      try
       {
-        best = d;
-        bestIdx = i;
+        meters = Integer.parseInt(m.group(1));
+      }
+      catch (NumberFormatException ignored)
+      {
       }
     }
-    // Refine around the coarse winner so the rider's along-route position
-    // is exact even on very long routes (strided sampling alone would
-    // quantize it by kilometres and bend windows would be missed).
-    if (bestIdx >= 0)
-    {
-      int lo = Math.max(0, bestIdx - step);
-      int hi = Math.min(pairs - 1, bestIdx + step);
-      for (int i = lo; i <= hi; i++)
-      {
-        double d = segmentMetersPoint(line, i, lat, lon);
-        if (d < best)
-        {
-          best = d;
-          bestIdx = i;
-        }
-      }
-    }
-    return bestIdx;
-  }
-
-  private static double segmentMetersPoint(double[] line, int idx, double lat, double lon)
-  {
-    double rl = line[idx * 2];
-    double dx = (lon - line[idx * 2 + 1]) * 111_320.0 * Math.cos(Math.toRadians(rl));
-    double dy = (lat - rl) * 110_540.0;
-    return Math.hypot(dx, dy);
+    String title = right ? MotoI18n.t("Hairpin turn right") : MotoI18n.t("Hairpin turn left");
+    String sub = (meters > 0 ? meters + " " + MotoI18n.t("m ahead") + " · " : "")
+                 + MotoI18n.t("Slow down before entry");
+    // Visual 7s banner only: TTS is already spoken via FerrostarNavigationBridge.onSpeak -> MotoNavSpeech.
+    showBanner(MotoI18n.t("Caution"), title, sub, false, 7000L);
+    bannerGlyph(right ? R.drawable.ic_turn_right_sharp : R.drawable.ic_turn_left_sharp, mColors.warn);
   }
 
   private static double approxMeters(double lat1, double lon1, double lat2, double lon2)

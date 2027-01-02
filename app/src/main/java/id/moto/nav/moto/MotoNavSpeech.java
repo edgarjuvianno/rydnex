@@ -31,6 +31,8 @@ public final class MotoNavSpeech
       Pattern.compile("(?i)^(.+?)\\s+for\\s+(" + DIST_NUM_PATTERN + ")\\s+" + DIST_UNIT_PATTERN + "$");
   private static final Pattern INLINE_SUB_KM =
       Pattern.compile("(?i)\\b(0\\.\\d+)\\s+(?:kilometers?|kilometres?|km)\\b");
+  private static final Pattern HAIRPIN_BEND =
+      Pattern.compile("(?i)^Hairpin\\s+turn\\s+ahead\\s+to\\s+the\\s+(left|right)\\s+in\\s+(\\d+)\\s+meters?$");
   private static final Pattern SHARP_BEND =
       Pattern.compile("(?i)^Sharp\\s+turn\\s+ahead\\s+to\\s+the\\s+(left|right)\\s+in\\s+(\\d+)\\s+meters?$");
   private static final Pattern DEPART =
@@ -230,6 +232,16 @@ public final class MotoNavSpeech
       return idLang ? "Mencari rute baru" : "Rerouting";
     if (clause.equalsIgnoreCase("Route recalculated"))
       return idLang ? "Rute baru ditemukan" : "New route found";
+
+    Matcher hairpin = HAIRPIN_BEND.matcher(clause);
+    if (hairpin.matches())
+    {
+      boolean right = "right".equalsIgnoreCase(hairpin.group(1));
+      String meters = hairpin.group(2);
+      return idLang
+          ? "Hati-hati, tikungan balik tajam ke " + (right ? "kanan " : "kiri ") + meters + " meter lagi"
+          : "Caution, hairpin turn to the " + (right ? "right" : "left") + " in " + meters + " meters";
+    }
 
     Matcher bend = SHARP_BEND.matcher(clause);
     if (bend.matches())

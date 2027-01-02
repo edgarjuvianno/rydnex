@@ -98,14 +98,21 @@ public final class TrafficLayerRenderer
     if (style.getSource(SOURCE_FLOW) == null)
     {
       style.addSource(new GeoJsonSource(SOURCE_FLOW, mCachedFlow));
+      Expression leftLaneOffset = Expression.interpolate(
+          Expression.linear(), Expression.zoom(),
+          Expression.stop(8, -0.5f),
+          Expression.stop(11, -1.1f),
+          Expression.stop(14, -2.1f),
+          Expression.stop(17, -3.6f));
       LineLayer casingLayer = new LineLayer(LAYER_FLOW_CASING, SOURCE_FLOW).withProperties(
           PropertyFactory.lineColor(mNight ? "#D8E2F0" : "#1E293B"),
           PropertyFactory.lineWidth(Expression.interpolate(
               Expression.linear(), Expression.zoom(),
-              Expression.stop(8, 2.4f),
-              Expression.stop(11, 4.8f),
-              Expression.stop(14, 8.0f),
-              Expression.stop(17, 12.5f))),
+              Expression.stop(8, 2.0f),
+              Expression.stop(11, 3.4f),
+              Expression.stop(14, 4.8f),
+              Expression.stop(17, 7.2f))),
+          PropertyFactory.lineOffset(leftLaneOffset),
           PropertyFactory.lineOpacity(0.78f),
           PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
           PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND));
@@ -121,10 +128,11 @@ public final class TrafficLayerRenderer
               Expression.stop(3, "#6B0F1A"))),
           PropertyFactory.lineWidth(Expression.interpolate(
               Expression.linear(), Expression.zoom(),
-              Expression.stop(8, 1.4f),
-              Expression.stop(11, 3.0f),
-              Expression.stop(14, 5.5f),
-              Expression.stop(17, 9.0f))),
+              Expression.stop(8, 1.2f),
+              Expression.stop(11, 2.2f),
+              Expression.stop(14, 3.3f),
+              Expression.stop(17, 5.2f))),
+          PropertyFactory.lineOffset(leftLaneOffset),
           PropertyFactory.lineOpacity(1.0f),
           PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
           PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND));

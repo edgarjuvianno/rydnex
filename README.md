@@ -111,7 +111,7 @@ Version **3.3.2** runs on a pure Android + Gradle + CMake stack (**MapLibre Nati
 
 **Offline Motorcycle Navigation & Search**
 - **Valhalla `3.9.3` JNI** offline motorcycle routing (`no-toll`, `[Fast | Touring | ADV]` presets, up to 2 alternate routes with interactive tap-to-switch, and `trace_route` GPX map-matching)
-- **Ferrostar Core `0.58.0`** turn-by-turn navigation with 35 m heading-aware offline reroute, speed limit alerts, and sharp-bend lookahead warnings (`100–320 m`, `>55°`)
+- **Ferrostar Core `0.58.0`** turn-by-turn navigation with 35 m heading-aware offline reroute, speed limit alerts, and fold-back hairpin lookahead alerts (`130–280 m`, `>=115°`)
 - **SQLite `3.55.0` (`FTS5` + `R*Tree`)** 100% offline POI & address search (`<10 ms` category chips)
 - **1-Click `.zst` Regional Packs:** 9 Indonesian regions (`jawa-barat` through `maluku-papua`) with HTTP Range resume, SHA-256 verification, and automatic Wi-Fi updates when not riding
 - **Sherpa-ONNX (Piper)** offline guidance voices + device speech recognizer (e.g. FUTO Voice Input offline) supporting **English & Bahasa Indonesia**
@@ -253,7 +253,7 @@ rydnex/
 | :--- | :--- | :--- |
 | **Map Rendering** | `org.maplibre.gl:android-sdk-opengl:12.+` | `LocalPmtilesServer` (`127.0.0.1` loopback HTTP Range), `MapLibre.setConnected(true)` offline mode, offline SDF glyphs (`0-255`, `256-511`, `8192-8447`), Google Maps Day/Night styles, `buildings-3d` (`Light map` toggle), NOAA `SolarCalculator` |
 | **Offline Routing** | **Valhalla 3.9.3 JNI** (`libvalhalla_jni.so`) | Dual-ABI (`arm64-v8a` & `armeabi-v7a`), `tile_dir` mode, `mjolnir.max_cache_size` (`64 MB` 32-bit / `128 MB` 64-bit), `costing: "motorcycle"` (`use_tolls: 0`), presets (**Fastest**, **Touring**, **Adventure**), `alternates: 2`, `trace_route` GPX map-matching |
-| **Turn-by-Turn** | **Ferrostar Core `0.58.0`** (`com.stadiamaps.ferrostar:core`) | Kotlin shim (`FerrostarEngine` + `FerrostarNavigationBridge`), 35 m heading-aware offline reroute, `SpeedLimitLookup`, `SharpBendScanner` (`100–320 m`, `>55°`), `CameraDirector` + 60 FPS `LinearInterpolator` puck |
+| **Turn-by-Turn** | **Ferrostar Core `0.58.0`** (`com.stadiamaps.ferrostar:core`) | Kotlin shim (`FerrostarEngine` + `FerrostarNavigationBridge`), 35 m heading-aware offline reroute, `SpeedLimitLookup`, `SharpBendScanner` (`130–280 m`, `>=115°` hairpins), `CameraDirector` + 60 FPS `LinearInterpolator` puck |
 | **Offline Search** | **SQLite 3.55.0** (`FTS5` + `R*Tree`) | Embedded in `libvalhalla_jni.so` (`poi_sqlite_jni.cpp`, `mmap_size=64MB`); `<10 ms` category chips (`poi_rtree`) + prefix BM25+distance (`poi_fts`) |
 | **Map Packs** | **Streaming Zstd (`.zst`)** | 1-click 9 Indonesian regional packs (`IslandPackManager` + `AtomicPackInstaller`), 64 KB streaming buffers, HTTP Range resume, SHA-256 verification, `nativeClose()` mmap guard |
 | **Voice & ASR** | **Sherpa-ONNX `v1.13.8`** + device ASR | Dual-ABI Piper TTS (`libonnxruntime.so` + `libsherpa-onnx-jni.so`) & offline voice commands (EN / ID) |

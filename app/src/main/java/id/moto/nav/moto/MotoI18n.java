@@ -889,6 +889,11 @@ public final class MotoI18n
     ID.put("months", "bulan");
     ID.put(" km / ", " km / ");
     ID.putIfAbsent("Delete ", "Hapus ");
+    ID.putIfAbsent("Caution", "Peringatan");
+    ID.put("Hairpin turn right", "Tikungan balik tajam kanan");
+    ID.put("Hairpin turn left", "Tikungan balik tajam kiri");
+    ID.put("Hairpin turn ahead", "Tikungan balik tajam di depan");
+    ID.put("Slow down before entry", "Kurangi kecepatan sebelum tikungan");
   }
 
   @NonNull

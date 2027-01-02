@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import id.moto.nav.engine.routing.PolylineCodec;
 import id.moto.nav.engine.routing.RouteOption;
 import id.moto.nav.engine.routing.ValhallaOfflineRouter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -40,6 +41,13 @@ public final class NavSessionState
     return mNavigating;
   }
 
+  private void notifyListeners()
+  {
+    final boolean nav = mNavigating;
+    for (NavigationStateListener l : mListeners)
+      mMain.post(() -> l.onNavigationStateChanged(nav));
+  }
+
   public void setNavigating(boolean navigating)
   {
     if (mNavigating == navigating)
@@ -47,8 +55,7 @@ public final class NavSessionState
     mNavigating = navigating;
     if (!navigating)
       mActiveRouteLine = null;
-    for (NavigationStateListener l : mListeners)
-      mMain.post(() -> l.onNavigationStateChanged(navigating));
+    notifyListeners();
   }
 
   /// Active route polyline as flat {@code [lat0, lon0, lat1, lon1, ...]}, or {@code null}.
@@ -60,20 +67,24 @@ public final class NavSessionState
 
   public void setActiveRouteLine(@Nullable double[] line)
   {
-    mActiveRouteLine = line;
+    double[] next = (line != null && line.length >= 4) ? line : null;
+    if (Arrays.equals(mActiveRouteLine, next))
+      return;
+    mActiveRouteLine = next;
+    notifyListeners();
   }
 
   public void setActiveRoute(@Nullable RouteOption route)
   {
     if (route == null || route.geometryEncoded.isEmpty())
     {
-      mActiveRouteLine = null;
+      setActiveRouteLine(null);
       return;
     }
     List<ValhallaOfflineRouter.LatLon> pts = PolylineCodec.decode(route.geometryEncoded, 6);
     if (pts.size() < 2)
     {
-      mActiveRouteLine = null;
+      setActiveRouteLine(null);
       return;
     }
     double[] flat = new double[pts.size() * 2];
@@ -82,7 +93,7 @@ public final class NavSessionState
       flat[i * 2] = pts.get(i).lat;
       flat[i * 2 + 1] = pts.get(i).lon;
     }
-    mActiveRouteLine = flat;
+    setActiveRouteLine(flat);
   }
 
   public void addNavigationStateListener(@NonNull NavigationStateListener listener)

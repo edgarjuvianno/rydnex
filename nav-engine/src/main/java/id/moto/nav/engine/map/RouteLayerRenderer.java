@@ -40,12 +40,14 @@ import org.maplibre.geojson.Point;
 public final class RouteLayerRenderer
 {
   public static final String SOURCE_ROUTES = "rydnex-routes-src";
+  public static final String SOURCE_ROUTE_TRAFFIC = "rydnex-route-traffic-src";
   public static final String SOURCE_CALLOUTS = "rydnex-route-callouts-src";
   public static final String SOURCE_DETOUR = "rydnex-route-detour-src";
   public static final String LAYER_ALT_CASING = "rydnex-route-alt-casing";
   public static final String LAYER_ALT = "rydnex-route-alt";
   public static final String LAYER_ACTIVE_CASING = "rydnex-route-active-casing";
   public static final String LAYER_ACTIVE = "rydnex-route-active";
+  public static final String LAYER_ROUTE_TRAFFIC = "rydnex-route-traffic";
   public static final String LAYER_ROUTE_ARROWS = "rydnex-route-arrows";
   public static final String LAYER_DETOUR = "rydnex-route-detour";
   public static final String LAYER_CALLOUT = "rydnex-route-callout";
@@ -71,6 +73,7 @@ public final class RouteLayerRenderer
   private final List<RouteOption> mRoutes = new ArrayList<>();
   private final List<List<ValhallaOfflineRouter.LatLon>> mShapes = new ArrayList<>();
   @Nullable private List<ValhallaOfflineRouter.LatLon> mPreviewShape;
+  @NonNull private FeatureCollection mRouteTrafficFeatures = FeatureCollection.fromFeatures(new Feature[0]);
   @NonNull private FeatureCollection mDetourFeatures = FeatureCollection.fromFeatures(new Feature[0]);
   private int mActive;
   private int mImageSerial;
@@ -128,6 +131,7 @@ public final class RouteLayerRenderer
     if (style.getSource(SOURCE_ROUTES) == null)
     {
       style.addSource(new GeoJsonSource(SOURCE_ROUTES, FeatureCollection.fromFeatures(new Feature[0])));
+      style.addSource(new GeoJsonSource(SOURCE_ROUTE_TRAFFIC, mRouteTrafficFeatures));
       style.addSource(new GeoJsonSource(SOURCE_CALLOUTS, FeatureCollection.fromFeatures(new Feature[0])));
       style.addSource(new GeoJsonSource(SOURCE_DETOUR, mDetourFeatures));
 
@@ -142,6 +146,19 @@ public final class RouteLayerRenderer
                              anchorBelowLabels);
       addLayerBelowIfPresent(style, line(LAYER_ACTIVE, GOOGLE_BLUE_DAY, 8.5f, 1f, isActive),
                              anchorBelowLabels);
+
+      LineLayer routeTraffic = new LineLayer(LAYER_ROUTE_TRAFFIC, SOURCE_ROUTE_TRAFFIC).withProperties(
+          PropertyFactory.lineColor(Expression.match(
+              Expression.get("level"),
+              Expression.literal("#FF9100"),
+              Expression.stop(1, "#FF9100"),
+              Expression.stop(2, "#EA4335"),
+              Expression.stop(3, "#7F1D1D"))),
+          PropertyFactory.lineWidth(mNavigating ? 10.5f : 8.5f),
+          PropertyFactory.lineOpacity(1.0f),
+          PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+          PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND));
+      addLayerBelowIfPresent(style, routeTraffic, anchorBelowLabels);
 
       SymbolLayer arrows = new SymbolLayer(LAYER_ROUTE_ARROWS, SOURCE_ROUTES).withProperties(
           PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
@@ -167,6 +184,12 @@ public final class RouteLayerRenderer
           PropertyFactory.iconAllowOverlap(true),
           PropertyFactory.iconIgnorePlacement(true),
           PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER)));
+    }
+    else
+    {
+      GeoJsonSource rt = style.getSourceAs(SOURCE_ROUTE_TRAFFIC);
+      if (rt != null)
+        rt.setGeoJson(mRouteTrafficFeatures);
     }
     applyThemeAndMode();
     refresh();
@@ -213,6 +236,9 @@ public final class RouteLayerRenderer
     Layer active = s.getLayer(LAYER_ACTIVE);
     if (active != null)
       active.setProperties(PropertyFactory.lineColor(activeColor), PropertyFactory.lineWidth(activeW));
+    Layer routeTraffic = s.getLayer(LAYER_ROUTE_TRAFFIC);
+    if (routeTraffic != null)
+      routeTraffic.setProperties(PropertyFactory.lineWidth(activeW));
     Layer casing = s.getLayer(LAYER_ACTIVE_CASING);
     if (casing != null)
       casing.setProperties(PropertyFactory.lineColor(activeCasing), PropertyFactory.lineWidth(casingW));
@@ -276,6 +302,7 @@ public final class RouteLayerRenderer
     mRoutes.clear();
     mShapes.clear();
     mActive = 0;
+    clearRouteTraffic();
     if (flatLatLon == null || flatLatLon.length < 4)
     {
       mPreviewShape = null;
@@ -320,12 +347,42 @@ public final class RouteLayerRenderer
     out.add(Feature.fromGeometry(LineString.fromLngLats(pts)));
   }
 
+  public void setRouteTrafficSegments(@NonNull List<TrafficLayerRenderer.FlowSegment> segments)
+  {
+    List<Feature> feats = new ArrayList<>(segments.size());
+    for (TrafficLayerRenderer.FlowSegment seg : segments)
+    {
+      int pairs = seg.latLons.length / 2;
+      if (pairs < 2)
+        continue;
+      List<Point> pts = new ArrayList<>(pairs);
+      for (int i = 0; i < pairs; i++)
+        pts.add(Point.fromLngLat(seg.latLons[i * 2 + 1], seg.latLons[i * 2]));
+      Feature f = Feature.fromGeometry(LineString.fromLngLats(pts));
+      f.addNumberProperty("level", seg.level);
+      feats.add(f);
+    }
+    mRouteTrafficFeatures = FeatureCollection.fromFeatures(feats);
+    if (mStyle != null)
+    {
+      GeoJsonSource src = mStyle.getSourceAs(SOURCE_ROUTE_TRAFFIC);
+      if (src != null)
+        src.setGeoJson(mRouteTrafficFeatures);
+    }
+  }
+
+  public void clearRouteTraffic()
+  {
+    setRouteTrafficSegments(java.util.Collections.emptyList());
+  }
+
   public void clear()
   {
     mPreviewShape = null;
     mRoutes.clear();
     mShapes.clear();
     mActive = 0;
+    clearRouteTraffic();
     clearDetour();
     refresh();
   }
@@ -346,6 +403,7 @@ public final class RouteLayerRenderer
     if (index < 0 || index >= mRoutes.size() || index == mActive)
       return;
     mActive = index;
+    clearRouteTraffic();
     refresh();
     if (notify && mListener != null)
       mListener.onActiveRouteChanged(index, mRoutes.get(index));

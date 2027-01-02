@@ -56,14 +56,21 @@ enum MotoCarDirection
   /// Ferrostar ManeuverType + ManeuverModifier names (see NavSnapshot).
   static MotoCarDirection from(String type, String modifier)
   {
-    if ("ARRIVE".equals(type))
+    String t = type == null ? "" : type;
+    String mod = modifier == null ? "" : modifier;
+    if ("ARRIVE".equals(t))
       return ReachedYourDestination;
-    boolean round = "ROUNDABOUT".equals(type) || "ROTARY".equals(type) || "ROUNDABOUT_TURN".equals(type);
+    if ("NEW_NAME".equals(t) || "NOTIFICATION".equals(t))
+      return GoStraight;
+    if ("CONTINUE".equals(t)
+        && (mod.isEmpty() || "STRAIGHT".equals(mod) || "SLIGHT_LEFT".equals(mod) || "SLIGHT_RIGHT".equals(mod)))
+      return GoStraight;
+    boolean round = "ROUNDABOUT".equals(t) || "ROTARY".equals(t) || "ROUNDABOUT_TURN".equals(t);
     if (round)
       return EnterRoundAbout;
-    if ("EXIT_ROUNDABOUT".equals(type) || "EXIT_ROTARY".equals(type))
+    if ("EXIT_ROUNDABOUT".equals(t) || "EXIT_ROTARY".equals(t))
       return LeaveRoundAbout;
-    switch (modifier == null ? "" : modifier)
+    switch (mod)
     {
     case "LEFT": return TurnLeft;
     case "RIGHT": return TurnRight;

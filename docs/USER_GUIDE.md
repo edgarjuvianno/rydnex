@@ -129,7 +129,7 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 3. Valhalla calculates up to **3 route options** (primary + 2 alternates) completely offline. Tap any alternate route line on the map or its card in the left panel to switch instantly, then tap **Start**.
 
 ### Active 3D Navigation
-- **Ferrostar Core** drives turn-by-turn guidance with 3D perspective, speed limit warnings, sharp-bend lookahead alerts (`100–320 m`, `>55°`), and automatic **35 m heading-aware offline rerouting** if you take a detour.
+- **Ferrostar Core** drives turn-by-turn guidance with 3D perspective, speed limit warnings, fold-back hairpin lookahead alerts (`130–280 m`, `>=115°`), and automatic **35 m heading-aware offline rerouting** if you take a detour.
 - **Left Pod:** Displays next maneuver, distance, ETA, and **`[＋ Stop | Mute | ✕]`** controls.
 - **Saved Places & Trip Planner:** Open **Menu → Bookmarks** or **Trip planner** for the floating **`★ Saved | Trips`** panel over the map, or import `.gpx` routes/tracks from Kurviger, Calimoto, or `RYDNEX LINK` (`Valhalla trace_route` map-matching). Tapping a Trip Planner row previews the route on the map and expands **`Delete | Edit | Ride`** (`Edit` uses a single **`Save trip`** button).
 

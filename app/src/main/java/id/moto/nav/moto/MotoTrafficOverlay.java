@@ -11,11 +11,14 @@ import androidx.annotation.Nullable;
 import id.moto.nav.engine.map.MapSceneController;
 import id.moto.nav.engine.map.NavSessionState;
 import id.moto.nav.engine.map.TrafficLayerRenderer;
+import id.moto.nav.engine.util.GeoMath;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
@@ -42,8 +45,13 @@ public final class MotoTrafficOverlay
   private static final long MIN_REQUEST_INTERVAL_MS = 15_000L;
   private static final long OUTSIDE_TILE_MAX_MS = 30_000L;
   private static final double MAX_VIEWPORT_SPAN_DEG = 4.0 * 360.0 / 4096.0;
-  private static final double CORRIDOR_TOLERANCE_M = 200.0;
-  private static final double CORRIDOR_CELL_DEG = 0.002;
+  private static final double ROUTE_MATCH_MAX_M = 26.0;
+  private static final double ROUTE_MATCH_MAX_ANGLE_DEG = 55.0;
+  private static final double ROUTE_STEP_SUBDIVIDE_M = 30.0;
+  private static final double ROUTE_AMBIENT_MASK_M = 22.0;
+  private static final double AMBIENT_NAV_CORRIDOR_M = 350.0;
+  private static final double GRID_CELL_DEG = 0.002;
+  private static final double GRID_MARGIN_DEG = 0.00035;
   private static final long BACKOFF_INTERVAL_MS = 60_000L;
   private static final long NO_TILE = Long.MIN_VALUE;
   private static final int FLOW_ZOOM = 12;
@@ -108,6 +116,7 @@ public final class MotoTrafficOverlay
   private volatile long mNextRetryMs;
   private boolean mZoomCleared;
   private boolean mScreenCleared;
+  private volatile boolean mDebugInjected;
   @NonNull private volatile List<ParsedSegment> mLastSegments = Collections.emptyList();
   private boolean mLayerDrawn;
 
@@ -196,6 +205,8 @@ public final class MotoTrafficOverlay
   {
     if (mStaleCleared)
       return;
+    if (id.moto.nav.BuildConfig.DEBUG && mDebugInjected)
+      return;
     boolean linkOff = !MotoSetup.isOn(mContext, MotoSetup.Feature.PHONE_LINK);
     long limit = MotoLinkServer.get(mContext).isLinked() ? TRAFFIC_STALE_MS : UNLINKED_STALE_MS;
     boolean old = mLastSuccessMs > 0 && now - mLastSuccessMs > limit;
@@ -249,6 +260,12 @@ public final class MotoTrafficOverlay
       return;
     }
     mZoomCleared = false;
+    if (id.moto.nav.BuildConfig.DEBUG && mDebugInjected)
+    {
+      if (!mLayerDrawn && !mLastSegments.isEmpty())
+        renderCachedSegments();
+      return;
+    }
 
     long now = SystemClock.elapsedRealtime();
     long tile = tileKey(center[0], center[1]);
@@ -295,8 +312,30 @@ public final class MotoTrafficOverlay
       fetchTile(center, tile);
   }
 
+  public void injectDebugTrafficJson(@NonNull JSONObject root)
+  {
+    if (!id.moto.nav.BuildConfig.DEBUG)
+      return;
+    List<ParsedSegment> parsed = parseTomTomFlowSegments(root);
+    double[] center = viewportCenter();
+    if (center == null)
+    {
+      Location loc = MotoGpsLocation.get(mContext);
+      if (loc != null)
+        center = new double[]{loc.getLatitude(), loc.getLongitude()};
+    }
+    mDebugInjected = true;
+    mFetchedTile = center != null ? tileKey(center[0], center[1]) : NO_TILE;
+    mLastSuccessMs = SystemClock.elapsedRealtime();
+    mStaleCleared = false;
+    mNextRetryMs = 0;
+    mLastSegments = parsed.isEmpty() ? Collections.emptyList() : new ArrayList<>(parsed);
+    mMainHandler.post(this::renderCachedSegments);
+  }
+
   private void fetchTile(double[] center, long tile)
   {
+    mDebugInjected = false;
     mFetchInFlight = true;
     mPendingTile = NO_TILE;
     mOutsideTileSinceMs = 0;
@@ -409,92 +448,352 @@ public final class MotoTrafficOverlay
       return;
     }
 
+    MapSceneController scene = mMapScene;
     boolean navigating = NavSessionState.get().isNavigating();
-    List<ParsedSegment> drawing;
-    double[] route = null;
+    double[] route = NavSessionState.get().getActiveRouteLine();
+    boolean hasRoute = route != null && route.length >= 4;
+
+    if (!hasRoute)
+    {
+      if (scene != null)
+        scene.clearRouteTraffic();
+      if (navigating || !DRAW_WHEN_IDLE)
+      {
+        clear();
+        return;
+      }
+      List<TrafficLayerRenderer.FlowSegment> idleFlow = new ArrayList<>(segs.size());
+      for (ParsedSegment seg : segs)
+      {
+        if (seg.latLons.length >= 4)
+          idleFlow.add(new TrafficLayerRenderer.FlowSegment(seg.level, seg.latLons));
+      }
+      if (idleFlow.isEmpty())
+      {
+        clear();
+        return;
+      }
+      if (scene != null)
+      {
+        scene.getTrafficRenderer().setTrafficSegments(idleFlow);
+        mLayerDrawn = true;
+        mZoomCleared = false;
+        mScreenCleared = false;
+      }
+      return;
+    }
+
+    // 1. Inline Google-Maps route traffic ahead of the rider, matched by <= 26 m AND same-direction bearing <= 55 deg.
+    int startIdx = 0;
     if (navigating)
     {
-      route = NavSessionState.get().getActiveRouteLine();
-      if (route == null || route.length < 4)
-      {
-        clear();
-        return;
-      }
-      drawing = filterNearRoute(segs, route);
-    }
-    else
-    {
-      if (!DRAW_WHEN_IDLE)
-      {
-        clear();
-        return;
-      }
-      drawing = segs;
-    }
-
-    if (drawing.isEmpty())
-    {
-      clear();
-      return;
-    }
-
-    ClosureListener listener = mClosureListener;
-    if (listener != null && navigating)
-    {
-      double riderAt = Double.NaN;
-      double[] cumulative = null;
       Location loc = MotoGpsLocation.get(mContext);
-      if (route != null && loc != null)
+      if (loc != null)
       {
-        cumulative = cumulativeMeters(route);
         int riderIdx = nearestRouteIndex(route, loc.getLatitude(), loc.getLongitude());
         if (riderIdx >= 0)
-          riderAt = cumulative[riderIdx];
+          startIdx = riderIdx;
       }
-      for (ParsedSegment seg : drawing)
+    }
+
+    Map<Long, List<TomTomEdge>> edgeGrid = buildTomTomEdgeGrid(segs);
+    List<TrafficLayerRenderer.FlowSegment> routeTrafficSpans = new ArrayList<>();
+    ClosureListener listener = navigating ? mClosureListener : null;
+    Set<String> closedNotified = listener != null ? new HashSet<>() : null;
+
+    int runLevel = -1;
+    List<Double> runCoords = new ArrayList<>();
+    int routePairs = route.length / 2;
+    for (int i = startIdx; i < routePairs - 1; i++)
+    {
+      double latA = route[i * 2];
+      double lonA = route[i * 2 + 1];
+      double latB = route[(i + 1) * 2];
+      double lonB = route[(i + 1) * 2 + 1];
+      double segLen = distanceMeters(latA, lonA, latB, lonB);
+      if (segLen < 0.5)
+        continue;
+      double routeBearing = GeoMath.bearingDeg(latA, lonA, latB, lonB);
+      int parts = Math.max(1, (int) Math.ceil(segLen / ROUTE_STEP_SUBDIVIDE_M));
+      for (int p = 0; p < parts; p++)
       {
-        if (seg.level != LEVEL_CLOSED || seg.latLons.length < 2)
-          continue;
-        if (!Double.isNaN(riderAt) && cumulative != null && route != null)
+        double t0 = (double) p / parts;
+        double t1 = (double) (p + 1) / parts;
+        double sLat0 = latA + (latB - latA) * t0;
+        double sLon0 = lonA + (lonB - lonA) * t0;
+        double sLat1 = latA + (latB - latA) * t1;
+        double sLon1 = lonA + (lonB - lonA) * t1;
+        double mLat = (sLat0 + sLat1) * 0.5;
+        double mLon = (sLon0 + sLon1) * 0.5;
+
+        TomTomEdge match = findMatchingEdge(edgeGrid, mLat, mLon, routeBearing);
+        int stepLevel = match != null ? match.level : LEVEL_FREE;
+        if (match != null && match.level == LEVEL_CLOSED && listener != null && closedNotified != null
+            && closedNotified.add(match.segId))
         {
-          int segIdx = nearestRouteIndex(route, seg.latLons[0], seg.latLons[1]);
-          if (segIdx >= 0 && cumulative[segIdx] < riderAt - 100.0)
-            continue;
+          listener.onRoadClosed(match.segId, mLat, mLon);
         }
-        listener.onRoadClosed(seg.id, seg.latLons[0], seg.latLons[1]);
+
+        if (stepLevel >= LEVEL_SLOW)
+        {
+          if (stepLevel == runLevel && !runCoords.isEmpty())
+          {
+            runCoords.add(sLat1);
+            runCoords.add(sLon1);
+          }
+          else
+          {
+            flushTrafficSpan(routeTrafficSpans, runLevel, runCoords);
+            runLevel = stepLevel;
+            runCoords.clear();
+            runCoords.add(sLat0);
+            runCoords.add(sLon0);
+            runCoords.add(sLat1);
+            runCoords.add(sLon1);
+          }
+        }
+        else if (runLevel >= LEVEL_SLOW)
+        {
+          flushTrafficSpan(routeTrafficSpans, runLevel, runCoords);
+          runLevel = -1;
+          runCoords.clear();
+        }
       }
     }
+    flushTrafficSpan(routeTrafficSpans, runLevel, runCoords);
 
-    List<TrafficLayerRenderer.FlowSegment> flowSegments = new ArrayList<>(drawing.size());
-    for (ParsedSegment seg : drawing)
-    {
-      if (seg.latLons.length >= 4)
-        flowSegments.add(new TrafficLayerRenderer.FlowSegment(seg.level, seg.latLons));
-    }
-    if (flowSegments.isEmpty())
-    {
-      clear();
-      return;
-    }
+    // 2. Ambient surrounding traffic (> 22 m outside the active route polyline so opposite lanes never bleed under the
+    //    blue route casing; within 350 m corridor while navigating, all viewport roads while planning).
+    List<TrafficLayerRenderer.FlowSegment> ambientFlow = buildAmbientSegmentsOutsideRoute(segs, route, navigating);
 
-    MapSceneController scene = mMapScene;
     if (scene != null)
     {
-      scene.getTrafficRenderer().setTrafficSegments(flowSegments);
+      scene.setRouteTrafficSegments(routeTrafficSpans);
+      scene.getTrafficRenderer().setTrafficSegments(ambientFlow);
       mLayerDrawn = true;
       mZoomCleared = false;
       mScreenCleared = false;
     }
   }
 
-  private static double[] cumulativeMeters(double[] route)
+  private static void flushTrafficSpan(@NonNull List<TrafficLayerRenderer.FlowSegment> out, int level,
+                                       @NonNull List<Double> coords)
   {
+    if (level < LEVEL_SLOW || coords.size() < 4)
+      return;
+    double[] flat = new double[coords.size()];
+    for (int i = 0; i < coords.size(); i++)
+      flat[i] = coords.get(i);
+    out.add(new TrafficLayerRenderer.FlowSegment(level, flat));
+  }
+
+  private static final class TomTomEdge
+  {
+    @NonNull final String segId;
+    final int level;
+    final double aLat;
+    final double aLon;
+    final double bLat;
+    final double bLon;
+    final double bearingDeg;
+
+    TomTomEdge(@NonNull String segId, int level, double aLat, double aLon, double bLat, double bLon, double bearingDeg)
+    {
+      this.segId = segId;
+      this.level = level;
+      this.aLat = aLat;
+      this.aLon = aLon;
+      this.bLat = bLat;
+      this.bLon = bLon;
+      this.bearingDeg = bearingDeg;
+    }
+  }
+
+  @NonNull
+  private static Map<Long, List<TomTomEdge>> buildTomTomEdgeGrid(@NonNull List<ParsedSegment> segments)
+  {
+    Map<Long, List<TomTomEdge>> grid = new HashMap<>();
+    for (ParsedSegment seg : segments)
+    {
+      double[] ll = seg.latLons;
+      for (int i = 0; i + 3 < ll.length; i += 2)
+      {
+        double aLat = ll[i];
+        double aLon = ll[i + 1];
+        double bLat = ll[i + 2];
+        double bLon = ll[i + 3];
+        if (distanceMeters(aLat, aLon, bLat, bLon) < 0.5)
+          continue;
+        TomTomEdge edge = new TomTomEdge(seg.id, seg.level, aLat, aLon, bLat, bLon,
+                                         GeoMath.bearingDeg(aLat, aLon, bLat, bLon));
+        long minCx = (long) Math.floor((Math.min(aLat, bLat) - GRID_MARGIN_DEG) / GRID_CELL_DEG);
+        long maxCx = (long) Math.floor((Math.max(aLat, bLat) + GRID_MARGIN_DEG) / GRID_CELL_DEG);
+        long minCy = (long) Math.floor((Math.min(aLon, bLon) - GRID_MARGIN_DEG) / GRID_CELL_DEG);
+        long maxCy = (long) Math.floor((Math.max(aLon, bLon) + GRID_MARGIN_DEG) / GRID_CELL_DEG);
+        for (long cx = minCx; cx <= maxCx; cx++)
+          for (long cy = minCy; cy <= maxCy; cy++)
+            grid.computeIfAbsent(cellKey(cx, cy), k -> new ArrayList<>()).add(edge);
+      }
+    }
+    return grid;
+  }
+
+  @Nullable
+  private static TomTomEdge findMatchingEdge(@NonNull Map<Long, List<TomTomEdge>> grid,
+                                             double lat, double lon, double routeBearing)
+  {
+    List<TomTomEdge> candidates = grid.get(cellKey(lat, lon));
+    if (candidates == null || candidates.isEmpty())
+      return null;
+    TomTomEdge best = null;
+    double bestScore = Double.MAX_VALUE;
+    for (TomTomEdge e : candidates)
+    {
+      if (angularDiffDeg(routeBearing, e.bearingDeg) > ROUTE_MATCH_MAX_ANGLE_DEG)
+        continue;
+      double dist = pointToSegmentMeters(lat, lon, e.aLat, e.aLon, e.bLat, e.bLon);
+      if (dist > ROUTE_MATCH_MAX_M)
+        continue;
+      // Prefer closer sub-edge; slight tie-break toward higher congestion when two adjacent sub-edges meet within 2.5m.
+      double score = dist - e.level * 0.6;
+      if (score < bestScore)
+      {
+        bestScore = score;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  @NonNull
+  private static List<TrafficLayerRenderer.FlowSegment> buildAmbientSegmentsOutsideRoute(
+      @NonNull List<ParsedSegment> segments, @NonNull double[] route, boolean navigating)
+  {
+    // Index dense (~15 m) samples of the active route into ~220 m cells (3x3 cell lookup covers up to ~440 m >= 350 m).
+    Map<Long, List<double[]>> routeGrid = new HashMap<>();
     int pairs = route.length / 2;
-    double[] cumulative = new double[pairs];
-    for (int i = 1; i < pairs; i++)
-      cumulative[i] = cumulative[i - 1]
-          + distanceMeters(route[(i - 1) * 2], route[(i - 1) * 2 + 1], route[i * 2], route[i * 2 + 1]);
-    return cumulative;
+    for (int i = 0; i < pairs - 1; i++)
+    {
+      double latA = route[i * 2];
+      double lonA = route[i * 2 + 1];
+      double latB = route[(i + 1) * 2];
+      double lonB = route[(i + 1) * 2 + 1];
+      double len = distanceMeters(latA, lonA, latB, lonB);
+      int steps = Math.max(1, (int) Math.ceil(len / 15.0));
+      for (int s = 0; s < steps; s++)
+      {
+        double t = (double) s / steps;
+        double lat = latA + (latB - latA) * t;
+        double lon = lonA + (lonB - lonA) * t;
+        routeGrid.computeIfAbsent(cellKey(lat, lon), k -> new ArrayList<>()).add(new double[]{lat, lon});
+      }
+    }
+    if (pairs > 0)
+    {
+      double endLat = route[(pairs - 1) * 2];
+      double endLon = route[(pairs - 1) * 2 + 1];
+      routeGrid.computeIfAbsent(cellKey(endLat, endLon), k -> new ArrayList<>()).add(new double[]{endLat, endLon});
+    }
+
+    List<TrafficLayerRenderer.FlowSegment> out = new ArrayList<>();
+    List<Double> run = new ArrayList<>();
+    for (ParsedSegment seg : segments)
+    {
+      double[] ll = seg.latLons;
+      if (ll.length < 4)
+        continue;
+      run.clear();
+      for (int i = 0; i + 3 < ll.length; i += 2)
+      {
+        double aLat = ll[i];
+        double aLon = ll[i + 1];
+        double bLat = ll[i + 2];
+        double bLon = ll[i + 3];
+        double mLat = (aLat + bLat) * 0.5;
+        double mLon = (aLon + bLon) * 0.5;
+        double dMid = minRouteSampleDistance(routeGrid, mLat, mLon);
+        double dA = minRouteSampleDistance(routeGrid, aLat, aLon);
+        double dB = minRouteSampleDistance(routeGrid, bLat, bLon);
+        double minD = Math.min(dMid, Math.min(dA, dB));
+        boolean outsideRoute = minD > ROUTE_AMBIENT_MASK_M;
+        boolean insideCorridor = !navigating || minD <= AMBIENT_NAV_CORRIDOR_M;
+        if (outsideRoute && insideCorridor)
+        {
+          if (run.isEmpty())
+          {
+            run.add(aLat);
+            run.add(aLon);
+          }
+          run.add(bLat);
+          run.add(bLon);
+        }
+        else if (run.size() >= 4)
+        {
+          out.add(new TrafficLayerRenderer.FlowSegment(seg.level, toArray(run)));
+          run.clear();
+        }
+        else
+        {
+          run.clear();
+        }
+      }
+      if (run.size() >= 4)
+        out.add(new TrafficLayerRenderer.FlowSegment(seg.level, toArray(run)));
+    }
+    return out;
+  }
+
+  @NonNull
+  private static double[] toArray(@NonNull List<Double> list)
+  {
+    double[] arr = new double[list.size()];
+    for (int i = 0; i < list.size(); i++)
+      arr[i] = list.get(i);
+    return arr;
+  }
+
+  private static double minRouteSampleDistance(@NonNull Map<Long, List<double[]>> routeGrid, double lat, double lon)
+  {
+    long cx = (long) Math.floor(lat / GRID_CELL_DEG);
+    long cy = (long) Math.floor(lon / GRID_CELL_DEG);
+    double best = Double.MAX_VALUE;
+    for (long dx = -2; dx <= 2; dx++)
+    {
+      for (long dy = -2; dy <= 2; dy++)
+      {
+        List<double[]> pts = routeGrid.get(cellKey(cx + dx, cy + dy));
+        if (pts == null)
+          continue;
+        for (double[] pt : pts)
+        {
+          double d = distanceMeters(lat, lon, pt[0], pt[1]);
+          if (d < best)
+            best = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  private static double angularDiffDeg(double a, double b)
+  {
+    double d = Math.abs(a - b) % 360.0;
+    return d > 180.0 ? 360.0 - d : d;
+  }
+
+  private static double pointToSegmentMeters(double pLat, double pLon,
+                                             double aLat, double aLon, double bLat, double bLon)
+  {
+    double cosLat = Math.cos(Math.toRadians((aLat + bLat) * 0.5));
+    double kx = 111_320.0 * cosLat;
+    double ky = 110_540.0;
+    double px = (pLon - aLon) * kx;
+    double py = (pLat - aLat) * ky;
+    double dx = (bLon - aLon) * kx;
+    double dy = (bLat - aLat) * ky;
+    double len2 = dx * dx + dy * dy;
+    double t = len2 <= 1e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, (px * dx + py * dy) / len2));
+    return Math.hypot(px - t * dx, py - t * dy);
   }
 
   private static int nearestRouteIndex(double[] route, double lat, double lon)
@@ -529,65 +828,14 @@ public final class MotoTrafficOverlay
     return bestIdx;
   }
 
-  private static List<ParsedSegment> filterNearRoute(List<ParsedSegment> segments, double[] route)
-  {
-    Map<Long, List<double[]>> grid = new HashMap<>();
-    double lastLat = Double.NaN;
-    double lastLon = Double.NaN;
-    for (int i = 0; i + 1 < route.length; i += 2)
-    {
-      double lat = route[i];
-      double lon = route[i + 1];
-      if (!Double.isNaN(lastLat) && distanceMeters(lastLat, lastLon, lat, lon) < 50.0)
-        continue;
-      lastLat = lat;
-      lastLon = lon;
-      double[] pt = {lat, lon};
-      grid.computeIfAbsent(cellKey(pt[0], pt[1]), k -> new ArrayList<>()).add(pt);
-    }
-    List<ParsedSegment> out = new ArrayList<>();
-    for (ParsedSegment seg : segments)
-    {
-      if (nearRoute(seg.latLons, grid))
-        out.add(seg);
-    }
-    return out;
-  }
-
   private static long cellKey(double lat, double lon)
   {
-    return cellKey((long) Math.floor(lat / CORRIDOR_CELL_DEG), (long) Math.floor(lon / CORRIDOR_CELL_DEG));
+    return cellKey((long) Math.floor(lat / GRID_CELL_DEG), (long) Math.floor(lon / GRID_CELL_DEG));
   }
 
   private static long cellKey(long cellLat, long cellLon)
   {
     return (cellLat << 32) | (cellLon & 0xFFFFFFFFL);
-  }
-
-  private static boolean nearRoute(double[] latLons, Map<Long, List<double[]>> grid)
-  {
-    for (int i = 0; i + 1 < latLons.length; i += 2)
-    {
-      double lat = latLons[i];
-      double lon = latLons[i + 1];
-      long cx = (long) Math.floor(lat / CORRIDOR_CELL_DEG);
-      long cy = (long) Math.floor(lon / CORRIDOR_CELL_DEG);
-      for (long dx = -1; dx <= 1; dx++)
-      {
-        for (long dy = -1; dy <= 1; dy++)
-        {
-          List<double[]> pts = grid.get(cellKey(cx + dx, cy + dy));
-          if (pts == null)
-            continue;
-          for (double[] pt : pts)
-          {
-            if (distanceMeters(lat, lon, pt[0], pt[1]) <= CORRIDOR_TOLERANCE_M)
-              return true;
-          }
-        }
-      }
-    }
-    return false;
   }
 
   private static double distanceMeters(double lat1, double lon1, double lat2, double lon2)
@@ -606,7 +854,10 @@ public final class MotoTrafficOverlay
       mLayerDrawn = false;
       MapSceneController scene = mMapScene;
       if (scene != null)
+      {
         scene.getTrafficRenderer().clearTraffic();
+        scene.clearRouteTraffic();
+      }
     };
     if (Looper.myLooper() == Looper.getMainLooper())
       r.run();
@@ -617,6 +868,7 @@ public final class MotoTrafficOverlay
   public void shutdown()
   {
     detach();
+    mDebugInjected = false;
     mLastSegments = Collections.emptyList();
     mLayerDrawn = false;
     mMainHandler.removeCallbacksAndMessages(null);

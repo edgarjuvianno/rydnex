@@ -129,7 +129,7 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 3. Valhalla menghitung hingga **3 opsi rute** (utama + 2 alternatif) secara 100% offline. Ketuk garis rute alternatif di peta atau kartunya di panel kiri untuk berpindah seketika, lalu ketuk **Start**.
 
 ### Navigasi 3D Aktif
-- **Ferrostar Core** menjalankan panduan *turn-by-turn* 3D, peringatan batas kecepatan, peringatan tikungan tajam (`100–320 m`, `>55°`), dan **auto-reroute offline 35 m** yang mempertimbangkan arah hadap motor.
+- **Ferrostar Core** menjalankan panduan *turn-by-turn* 3D, peringatan batas kecepatan, peringatan tikungan balik tajam / *hairpin* (`130–280 m`, `>=115°`), dan **auto-reroute offline 35 m** yang mempertimbangkan arah hadap motor.
 - **Panel Kiri:** Menampilkan manuver berikutnya, jarak, ETA, serta tombol **`[＋ Stop | Mute | ✕]`**.
 - **Tempat Tersimpan & Trip Planner:** Buka **Menu → Bookmarks** atau **Trip planner** untuk menampilkan panel mengambang **`★ Saved | Trips`** di atas peta, atau impor rute/track `.gpx` dari Kurviger, Calimoto, maupun `RYDNEX LINK` (`Valhalla trace_route`). Mengetuk baris Trip Planner menampilkan pratinjau rute di peta dan membuka **`Hapus | Ubah | Riding`** (layar `Ubah` memakai satu tombol **`Save trip`**).
 

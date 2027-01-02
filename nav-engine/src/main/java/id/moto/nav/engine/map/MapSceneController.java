@@ -357,6 +357,21 @@ public final class MapSceneController
     });
   }
 
+  public void setRouteTrafficSegments(@NonNull List<TrafficLayerRenderer.FlowSegment> segments)
+  {
+    final List<TrafficLayerRenderer.FlowSegment> copy =
+        segments.isEmpty() ? Collections.emptyList() : new ArrayList<>(segments);
+    mMapView.getMapAsync(map -> {
+      if (mRouteRenderer != null)
+        mRouteRenderer.setRouteTrafficSegments(copy);
+    });
+  }
+
+  public void clearRouteTraffic()
+  {
+    setRouteTrafficSegments(Collections.emptyList());
+  }
+
   public void showPreviewLine(@Nullable double[] flatLatLon, boolean fitCamera)
   {
     NavSessionState.get().setActiveRouteLine(flatLatLon);

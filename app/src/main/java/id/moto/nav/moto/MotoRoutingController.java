@@ -99,6 +99,14 @@ public final class MotoRoutingController
   private boolean mHasSeededNavFix;
   private double mLastNavLat = Double.NaN;
   private double mLastNavLon = Double.NaN;
+  private boolean mHasPrevRawFix;
+  private double mPrevRawLat = Double.NaN;
+  private double mPrevRawLon = Double.NaN;
+  private long mPrevRawTimeMs;
+  private int mMovingStreak;
+  private double mStreakStartLat = Double.NaN;
+  private double mStreakStartLon = Double.NaN;
+  private double mPrevMoveBearing = -1.0;
 
   private MotoRoutingController() {}
 
@@ -485,6 +493,7 @@ public final class MotoRoutingController
       public void onSnapshot(@NonNull NavSnapshot snap)
       {
         final MotoRoutingInfo info = infoFromSnapshot(snap, totalMeters);
+        final String hairpinWarning = snap.sharpBend;
         mMain.post(() -> {
           if (mBridge != bridge || !mNavigating)
             return;
@@ -494,6 +503,8 @@ public final class MotoRoutingController
           mCachedInfo = info;
           if (mMapScene != null)
             mMapScene.onNavSnapshot(snap);
+          if (hairpinWarning != null && !hairpinWarning.isEmpty())
+            MotoBar.notifyHairpin(hairpinWarning);
           MotoBar.onNavigationTick();
         });
       }
@@ -561,6 +572,14 @@ public final class MotoRoutingController
     mHasSeededNavFix = false;
     mLastNavLat = Double.NaN;
     mLastNavLon = Double.NaN;
+    mHasPrevRawFix = false;
+    mPrevRawLat = Double.NaN;
+    mPrevRawLon = Double.NaN;
+    mPrevRawTimeMs = 0L;
+    mMovingStreak = 0;
+    mStreakStartLat = Double.NaN;
+    mStreakStartLon = Double.NaN;
+    mPrevMoveBearing = -1.0;
     mCachedInfo = infoFromOption(chosen);
     MotoLocationState.setMode(MotoLocationState.FOLLOW_AND_ROTATE);
     if (mMapScene != null)
@@ -588,25 +607,84 @@ public final class MotoRoutingController
     FerrostarNavigationBridge b = mBridge;
     if (mNavigating && b != null)
     {
-      boolean moving = loc.hasSpeed() && loc.getSpeed() >= 1.5f;
+      long fixTimeMs = loc.getTime() > 0 ? loc.getTime() : System.currentTimeMillis();
+      double stepM = 0.0;
+      double derivedSpeedMps = 0.0;
+      double derivedBearingDeg = -1.0;
+      if (mHasPrevRawFix && !Double.isNaN(mPrevRawLat))
+      {
+        stepM = GeoMath.haversineMeters(mPrevRawLat, mPrevRawLon, loc.getLatitude(), loc.getLongitude());
+        long dtMs = fixTimeMs - mPrevRawTimeMs;
+        if (dtMs > 0 && dtMs <= 15_000L)
+          derivedSpeedMps = stepM / (dtMs / 1000.0);
+        if (stepM >= 2.5)
+          derivedBearingDeg = GeoMath.bearingDeg(mPrevRawLat, mPrevRawLon, loc.getLatitude(), loc.getLongitude());
+      }
+      mHasPrevRawFix = true;
+      mPrevRawLat = loc.getLatitude();
+      mPrevRawLon = loc.getLongitude();
+      mPrevRawTimeMs = fixTimeMs;
+
+      double effSpeedMps = loc.hasSpeed() ? loc.getSpeed() : derivedSpeedMps;
+      double rawBearing = loc.hasBearing() ? loc.getBearing() : derivedBearingDeg;
+      boolean candidateMoving = effSpeedMps >= 2.0;
+      if (!candidateMoving)
+      {
+        mMovingStreak = 0;
+        mStreakStartLat = Double.NaN;
+        mStreakStartLon = Double.NaN;
+        mPrevMoveBearing = -1.0;
+      }
+      else
+      {
+        if (mMovingStreak == 0 || Double.isNaN(mStreakStartLat))
+        {
+          mMovingStreak = 1;
+          mStreakStartLat = loc.getLatitude();
+          mStreakStartLon = loc.getLongitude();
+        }
+        else if (rawBearing >= 0.0 && mPrevMoveBearing >= 0.0 && angularDiffDeg(rawBearing, mPrevMoveBearing) > 65.0)
+        {
+          mMovingStreak = 1;
+          mStreakStartLat = loc.getLatitude();
+          mStreakStartLon = loc.getLongitude();
+        }
+        else
+        {
+          mMovingStreak++;
+        }
+        if (rawBearing >= 0.0)
+          mPrevMoveBearing = rawBearing;
+      }
+      boolean confirmedMoving = loc.hasSpeed()
+          ? (effSpeedMps >= 2.2 && (mMovingStreak >= 2 || stepM >= 5.0))
+          : (mMovingStreak >= 2 && !Double.isNaN(mStreakStartLat)
+             && GeoMath.haversineMeters(mStreakStartLat, mStreakStartLon, loc.getLatitude(), loc.getLongitude()) >= 8.0);
+      boolean moving = confirmedMoving;
       double acc = loc.hasAccuracy() ? loc.getAccuracy() : 10.0;
-      // Ignore stationary indoor GPS micro-drift and noisy 0..360 deg stationary GPS bearings.
+      // Hold snapped fix behind intersection stop lines while stopped at red lights.
       if (!moving && mHasSeededNavFix && !Double.isNaN(mLastNavLat))
       {
         double driftM = GeoMath.haversineMeters(mLastNavLat, mLastNavLon, loc.getLatitude(), loc.getLongitude());
-        if (driftM < Math.max(5.0, acc * 0.55))
+        if (driftM < Math.max(14.0, acc * 1.0))
           return;
       }
-      double course = (moving && loc.hasBearing()) ? loc.getBearing() : -1.0;
+      double course = (moving && rawBearing >= 0.0) ? rawBearing : -1.0;
       mHasSeededNavFix = true;
       mLastNavLat = loc.getLatitude();
       mLastNavLon = loc.getLongitude();
       b.onLocation(loc.getLatitude(), loc.getLongitude(),
-                   moving ? loc.getSpeed() : 0.0,
+                   moving ? effSpeedMps : 0.0,
                    course,
                    acc,
-                   System.currentTimeMillis());
+                   fixTimeMs);
     }
+  }
+
+  private static double angularDiffDeg(double a, double b)
+  {
+    double d = Math.abs(a - b) % 360.0;
+    return d > 180.0 ? 360.0 - d : d;
   }
 
   public void cancel()
@@ -625,6 +703,14 @@ public final class MotoRoutingController
     mHasSeededNavFix = false;
     mLastNavLat = Double.NaN;
     mLastNavLon = Double.NaN;
+    mHasPrevRawFix = false;
+    mPrevRawLat = Double.NaN;
+    mPrevRawLon = Double.NaN;
+    mPrevRawTimeMs = 0L;
+    mMovingStreak = 0;
+    mStreakStartLat = Double.NaN;
+    mStreakStartLon = Double.NaN;
+    mPrevMoveBearing = -1.0;
     if (mOnNavStopped != null)
       mOnNavStopped.run();
     mBuildState = BuildState.NONE;

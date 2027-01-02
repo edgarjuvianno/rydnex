@@ -554,6 +554,34 @@ public final class MotoMainActivity extends AppCompatActivity
       }
     }
 
+    if (intent.hasExtra("inject_traffic_json"))
+    {
+      final String jsonPath = intent.getStringExtra("inject_traffic_json");
+      if (jsonPath != null && !jsonPath.isEmpty())
+      {
+        mBgExec.execute(() -> {
+          try (InputStream in = new java.io.FileInputStream(new File(jsonPath)))
+          {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0)
+              bos.write(buf, 0, n);
+            org.json.JSONObject obj =
+                new org.json.JSONObject(new String(bos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+            mMain.post(() -> {
+              if (!isDestroyed() && mTrafficOverlay != null)
+                mTrafficOverlay.injectDebugTrafficJson(obj);
+            });
+          }
+          catch (Exception e)
+          {
+            Log.e(TAG, "Failed to read inject_traffic_json from " + jsonPath, e);
+          }
+        });
+      }
+    }
+
     if (intent.hasExtra("cockpit_search"))
     {
       String q = intent.getStringExtra("cockpit_search");
