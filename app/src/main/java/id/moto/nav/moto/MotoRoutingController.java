@@ -517,7 +517,11 @@ public final class MotoRoutingController
       {
         mMain.post(() -> {
           if (mBridge == bridge && mNavigating && !MotoBar.isVoiceMuted())
-            MotoTtsPlayer.INSTANCE.speak(text);
+          {
+            String formatted = MotoNavSpeech.format(mContext, text);
+            if (!formatted.isEmpty())
+              MotoTtsPlayer.INSTANCE.speak(formatted);
+          }
         });
       }
 
@@ -610,6 +614,11 @@ public final class MotoRoutingController
     mBuildGen.incrementAndGet();
     stopBridge();
     boolean wasNav = mNavigating;
+    if (wasNav)
+    {
+      MotoBar.clearSpeechQueue();
+      MotoTtsPlayer.INSTANCE.stop();
+    }
     mNavigating = false;
     mPlanning = false;
     mMotoAutoStart = false;

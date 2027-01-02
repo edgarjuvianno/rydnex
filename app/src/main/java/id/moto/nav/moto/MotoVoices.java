@@ -107,6 +107,7 @@ public final class MotoVoices
   static void reload()
   {
     MotoTtsService.reset();
+    MotoTtsPlayer.reload();
     notifyChanged();
   }
 
@@ -143,6 +144,7 @@ public final class MotoVoices
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_VOICE, v.id).apply();
     // The turn instructions follow the voice's language.
     MotoTtsService.reset();
+    MotoTtsPlayer.reload();
     notifyChanged();
   }
 
@@ -168,7 +170,10 @@ public final class MotoVoices
     if (!d.delete())
       Log.w(TAG, "Unable to delete " + d);
     if (wasSelected)
+    {
       MotoTtsService.reset();
+      MotoTtsPlayer.reload();
+    }
     notifyChanged();
   }
 

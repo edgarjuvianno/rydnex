@@ -227,7 +227,10 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     if (mFolderDialog != null)
       mFolderDialog.dismiss();
     if (mTestTts != null)
+    {
       mTestTts.shutdown();
+      mTestTts = null;
+    }
   }
 
   @Override
@@ -550,6 +553,8 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
   @Override
   public void onVoicesChanged()
   {
+    if (mTestTts != null)
+      mTestTts.reload();
     renderVoices();
   }
 
@@ -568,9 +573,11 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
       {
         if (mTestTts == null)
           mTestTts = new MotoTtsController(this);
-        mTestTts.speak("id".equals(MotoVoices.selected(this).code())
-                           ? "Dua ratus meter lagi, belok kanan. Lalu, Anda telah sampai."
-                           : "In two hundred meters, turn right. Then, you have arrived.");
+        mTestTts.stopSpeaking();
+        String sample = MotoNavSpeech.format(
+            this, "In 0.2 kilometers, Turn right onto Jl. Cihampelas. Then You have arrived at your destination.");
+        if (!sample.isEmpty())
+          mTestTts.speak(sample);
       }
     });
     mVoiceList = column();
@@ -724,7 +731,10 @@ public final class MotoSettingsActivity extends AppCompatActivity implements Mot
     streets.setChecked(getSharedPreferences("moto", MODE_PRIVATE).getBoolean("tts_announce_streets", true));
     streets.setScaleX(1.25f);
     streets.setScaleY(1.25f);
-    streets.setOnCheckedChangeListener((b, on) -> getSharedPreferences("moto", MODE_PRIVATE).edit().putBoolean("tts_announce_streets", on).apply());
+    streets.setOnCheckedChangeListener((b, on) -> {
+      getSharedPreferences("moto", MODE_PRIVATE).edit().putBoolean("tts_announce_streets", on).apply();
+      MotoConfig.TTS.setAnnounceStreets(on);
+    });
     addSetupRow(mVoiceList, MotoI18n.t("Street names"), MotoI18n.t("Read with each turn"), mColors.textDim, streets)
         .setOnClickListener(v -> streets.toggle());
   }

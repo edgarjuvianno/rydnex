@@ -46,6 +46,13 @@ public final class FerrostarNavigationBridge
   private List<double[]> mStops = new ArrayList<>();
   private int mNextStop = 1;
   private boolean mRerouting;
+  private boolean mPendingRerouteAnnouncement;
+  private boolean mHasLastFix;
+  private double mLastLat;
+  private double mLastLon;
+  private double mLastSpeedMps;
+  private double mLastCourseDeg;
+  private double mLastAccuracyM;
   private long mLastRerouteMs;
   private int mRerouteCount;
   private int mOffRouteStreak;
@@ -76,6 +83,8 @@ public final class FerrostarNavigationBridge
       mOffRouteStreak = 0;
       mConsecutiveReroutes = 0;
       mRerouting = false;
+      mPendingRerouteAnnouncement = false;
+      mHasLastFix = false;
       mFinished = false;
       mStopped = false;
       mEngine = ValhallaRouteAdapter.createEngine(options, index, OFF_ROUTE_THRESHOLD_M);
@@ -120,11 +129,19 @@ public final class FerrostarNavigationBridge
       FerrostarEngine engine = mEngine;
       if (engine == null || mFinished)
         return;
+      mLastLat = lat;
+      mLastLon = lon;
+      mLastSpeedMps = speedMps;
+      mLastCourseDeg = courseDeg;
+      mLastAccuracyM = accuracyM;
+      mHasLastFix = true;
       try
       {
         NavSnapshot raw = mEngineStarted ? engine.update(lat, lon, speedMps, courseDeg, accuracyM, timeMs)
                                          : engine.start(lat, lon, speedMps, courseDeg, accuracyM, timeMs);
         mEngineStarted = true;
+        boolean pendingRerouteAck = mPendingRerouteAnnouncement;
+        mPendingRerouteAnnouncement = false;
         NavSnapshot.Builder b = raw.toBuilder();
         b.rerouteCount = mRerouteCount;
         if (raw.state == NavSnapshot.State.NAVIGATING || raw.state == NavSnapshot.State.OFF_ROUTE)
@@ -158,7 +175,6 @@ public final class FerrostarNavigationBridge
             mLastRerouteMs = now;
             mConsecutiveReroutes++;
             triggerReroute = true;
-            speak = "Rerouting";
           }
           if (mRerouting)
             b.state = NavSnapshot.State.REROUTING;
@@ -170,6 +186,8 @@ public final class FerrostarNavigationBridge
         }
         if (raw.spokenText != null && speak == null)
           speak = raw.spokenText;
+        if (pendingRerouteAck && raw.spokenText == null && speak == null)
+          speak = "Route recalculated";
         snap = b.build();
         mLatest = snap;
       }
@@ -232,6 +250,13 @@ public final class FerrostarNavigationBridge
       android.util.Log.i("FerrostarBridge", "offline reroute: routes=" + options.size() + " ms="
                                                  + (System.currentTimeMillis() - t0) + " heading=" + courseDeg);
       Listener listener = mListener;
+      boolean failedNoRoute = false;
+      boolean hasSeed = false;
+      double seedLat = 0;
+      double seedLon = 0;
+      double seedSpeed = 0;
+      double seedCourse = -1;
+      double seedAcc = 10;
       synchronized (mLock)
       {
         if (mFinished || mEngine == null)
@@ -239,28 +264,44 @@ public final class FerrostarNavigationBridge
         if (options.isEmpty() || options.get(0).responseJson == null)
         {
           mRerouting = false;  // retry after the cooldown
-          return;
+          failedNoRoute = true;
         }
-        try
+        else
         {
-          closeEngineLocked();
-          mEngine = ValhallaRouteAdapter.createEngine(options, 0, OFF_ROUTE_THRESHOLD_M);
-          bindRouteLocked();
-          mRerouteCount++;
-          mRerouting = false;
+          try
+          {
+            FerrostarEngine nextEngine = ValhallaRouteAdapter.createEngine(options, 0, OFF_ROUTE_THRESHOLD_M);
+            hasSeed = mHasLastFix;
+            seedLat = mLastLat;
+            seedLon = mLastLon;
+            seedSpeed = mLastSpeedMps;
+            seedCourse = mLastCourseDeg;
+            seedAcc = mLastAccuracyM;
+            closeEngineLocked();
+            mEngine = nextEngine;
+            bindRouteLocked();
+            mPendingRerouteAnnouncement = true;
+            mRerouteCount++;
+            mRerouting = false;
+          }
+          catch (Exception e)
+          {
+            android.util.Log.e("FerrostarBridge", "reroute adopt failed", e);
+            mRerouting = false;
+            failedNoRoute = true;
+          }
         }
-        catch (Exception e)
-        {
-          android.util.Log.e("FerrostarBridge", "reroute adopt failed", e);
-          mRerouting = false;
-          return;
-        }
+      }
+      if (failedNoRoute)
+      {
+        if (listener != null)
+          listener.onSpeak("Rerouting");
+        return;
       }
       if (listener != null)
-      {
         listener.onRouteChanged(options);
-        listener.onSpeak("Route recalculated");
-      }
+      if (hasSeed)
+        onLocation(seedLat, seedLon, seedSpeed, seedCourse, seedAcc, System.currentTimeMillis());
       });
     }
     catch (java.util.concurrent.RejectedExecutionException e)
@@ -316,5 +357,7 @@ public final class FerrostarNavigationBridge
       mEngine = null;
     }
     mScanner = null;
+    mPendingRerouteAnnouncement = false;
+    mHasLastFix = false;
   }
 }

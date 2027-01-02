@@ -2,6 +2,7 @@ package id.moto.nav.moto;
 
 import android.content.Context;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /// Replacement for the Organic Maps TtsPlayer on top of MotoTtsController (Piper engine when a voice is
@@ -23,6 +24,20 @@ public final class MotoTtsPlayer
   {
     sContext = context.getApplicationContext();
     if (sController == null)
+      sController = new MotoTtsController(sContext);
+  }
+
+  @Nullable
+  static Context appContext()
+  {
+    return sContext;
+  }
+
+  public static synchronized void reload()
+  {
+    if (sController != null)
+      sController.reload();
+    else if (sContext != null)
       sController = new MotoTtsController(sContext);
   }
 
@@ -50,7 +65,10 @@ public final class MotoTtsPlayer
     LISTENERS.addIfAbsent(r);
   }
 
-  void refreshLanguages() {}
+  void refreshLanguages()
+  {
+    reload();
+  }
 
   void speak(@NonNull String text)
   {

@@ -1,4 +1,4 @@
-# Panduan Pengguna RYDNEX (`v3.3.1` & RYDNEX LINK `v2.1.1`)
+# Panduan Pengguna RYDNEX (`v3.3.2` & RYDNEX LINK `v2.1.1`)
 
 [Read this guide in English](USER_GUIDE.md)
 
@@ -12,9 +12,9 @@
 
 | Build / Aplikasi | Perangkat Teruji | Kapan Digunakan |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.3.1-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
-| **`rooted-RYDNEX-v3.3.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
-| **`RYDNEX-CAR-v3.3.1-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
+| **`RYDNEX-v3.3.2-<abi>.apk`** | Samsung Galaxy S23 FE | Head unit / HP cadangan motor **tanpa root** |
+| **`rooted-RYDNEX-v3.3.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | Head unit motor **rooted** (Magisk, otomasi kunci kontak) |
+| **`RYDNEX-CAR-v3.3.2-<abi>.apk`** | Android Car Head Units &amp; HP Dashboard Mobil | Varian **mobil** (`id.moto.nav.car`) dengan rute tol &amp; perawatan mobil |
 | **`RYDNEX-LINK-v2.1.1-<abi>.apk`** | Samsung Galaxy S23 FE | **HP utama** Anda (Android 8.0+, `minSdk 26`) |
 
 - Pilih **`arm64-v8a`** untuk HP/head unit 64-bit modern, atau **`armeabi-v7a`** untuk perangkat 32-bit lama.
@@ -53,7 +53,7 @@ Saat instalasi **pertama kali** lewat Browser, File Manager, atau aplikasi Chat,
 
 ### Instalasi `RYDNEX CAR` di Head Unit Android Mobil
 
-1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.3.1-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.3.1-armeabi-v7a.apk`**.
+1. **Pilih `arm64-v8a` vs `armeabi-v7a`:** Head unit octa-core modern (RAM 4–8 GB, mis. `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) memakai **`RYDNEX-CAR-v3.3.2-arm64-v8a.apk`**. Unit quad-core 1–2 GB (`8227L`, `T3L`, `TS7`) sering menjalankan Android 32-bit walau chip-nya 64-bit—jika `arm64-v8a` gagal dengan *"App not installed"*, gunakan **`RYDNEX-CAR-v3.3.2-armeabi-v7a.apk`**.
 2. **Pasang lewat Flashdisk USB atau Wi-Fi:** Salin file `.apk` ke flashdisk USB FAT32, colok ke port USB head unit, lalu pasang melalui **File Manager / APK Installer** bawaan (atau unduh langsung lewat browser dengan hotspot HP).
 3. **Atur sebagai Aplikasi Navigasi (`NAVI`):** Buka **Car Settings → Navigation → Navigation App** (*Aplikasi Navigasi*) dan pilih **`RYDNEX CAR`** agar tombol fisik/layar **`NAVI`** (serta opsi *"Auto-start Navi on boot"* bila tersedia) membuka `RYDNEX CAR` secara langsung, lalu unduh peta di **Settings → Maps** dan suara Piper di **Settings → Voice**.
 
@@ -100,9 +100,9 @@ RYDNEX dirancang layar penuh landscape agar mudah dilihat sekilas dan ramah saru
 
 ## 4. Tombol `P` (Park) di Non-Root vs. Otomasi Root
 
-- **Pada RYDNEX Non-Root (`RYDNEX-v3.3.1-*.apk`):**
+- **Pada RYDNEX Non-Root (`RYDNEX-v3.3.2-*.apk`):**
   Tombol manual **`P` (Park)** di dock kanan **hanya muncul saat terhubung ke RYDNEX LINK** lewat Bluetooth. Ketuk `P` saat parkir untuk mengirim koordinat motor ke HP utama untuk fitur **Find my bike** (ketuk `P` lagi saat berangkat untuk menghapus pin).
-- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.3.1-*.apk`):**
+- **Pada RYDNEX Rooted (`rooted-RYDNEX-v3.3.2-*.apk`):**
   Tombol `P` disembunyikan; RYDNEX mencatat lokasi parkir serta mengatur layar/airplane mode/auto-off secara otomatis lewat **Settings → Ride** saat arus charger/kontak terputus.
 - **Pencarian Ketik Saat Jalan (`Settings → Ride / Drive → Di jalan`):**
   Gunakan toggle **Nonaktifkan pencarian saat berkendara / mengemudi** untuk memilih pencarian suara saja saat melaju (default **ON** di Motor) atau tetap izinkan pencarian ketik saat jalan (default **OFF** di `RYDNEX CAR`).

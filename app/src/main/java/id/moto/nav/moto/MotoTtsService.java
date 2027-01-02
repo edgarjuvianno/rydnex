@@ -186,10 +186,53 @@ public final class MotoTtsService extends TextToSpeechService
   @NonNull
   private static byte[] toPcm(@NonNull float[] samples)
   {
+    if (samples.length == 0)
+      return new byte[0];
+
+    float peak = 0f;
+    double activeSumSq = 0.0;
+    int activeCount = 0;
+    for (float s : samples)
+    {
+      if (Float.isNaN(s) || Float.isInfinite(s))
+        continue;
+      float a = Math.abs(s);
+      if (a > peak)
+        peak = a;
+      if (a > 0.008f)
+      {
+        activeSumSq += (double) s * (double) s;
+        activeCount++;
+      }
+    }
+
+    float gain = 1.0f;
+    if (activeCount > 0)
+    {
+      float activeRms = (float) Math.sqrt(activeSumSq / activeCount);
+      gain = Math.max(1.0f, Math.min(4.2f, 0.20f / Math.max(1e-4f, activeRms)));
+    }
+    else if (peak > 1e-4f)
+    {
+      gain = Math.max(1.0f, Math.min(4.2f, 0.82f / peak));
+    }
+
+    final float knee = 0.82f;
+    final float headroom = 0.14f; // 0.82f + 0.14f = 0.96f soft ceiling
     byte[] out = new byte[samples.length * 2];
     for (int i = 0; i < samples.length; i++)
     {
-      int v = Math.round(Math.max(-1f, Math.min(1f, samples[i])) * 32767f);
+      float s = samples[i];
+      if (Float.isNaN(s) || Float.isInfinite(s))
+        s = 0f;
+      float x = s * gain;
+      float ax = Math.abs(x);
+      if (ax > knee)
+      {
+        float limited = knee + headroom * (float) Math.tanh((ax - knee) / headroom);
+        x = x >= 0f ? limited : -limited;
+      }
+      int v = Math.round(Math.max(-1f, Math.min(1f, x)) * 32767f);
       out[2 * i] = (byte) (v & 0xFF);
       out[2 * i + 1] = (byte) ((v >> 8) & 0xFF);
     }

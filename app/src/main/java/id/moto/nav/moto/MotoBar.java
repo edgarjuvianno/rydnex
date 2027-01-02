@@ -4188,7 +4188,8 @@ public final class MotoBar extends LinearLayout
       case 6 -> MotoI18n.t("Heavy traffic ahead");
       default -> MotoI18n.t("Traffic ahead");
     };
-    String msg = description == null || description.isEmpty() ? MotoI18n.t("Traffic data") : description;
+    boolean hasDesc = description != null && !description.isEmpty();
+    String msg = hasDesc ? description : MotoI18n.t("Traffic data");
     String detail = formatAhead(aheadMeters);
     if (delaySec >= 60)
       detail += " · +" + Math.round(delaySec / 60.0) + " " + MotoI18n.t("min delay");
@@ -4197,7 +4198,8 @@ public final class MotoBar extends LinearLayout
     showBanner(MotoI18n.t("Traffic data"), title, msg, false, 8000L);
     int tile = category == 8 ? 0xFFD32F2F : mColors.accent;
     bannerGlyph(category == 8 ? R.drawable.ic_moto_road_closed : R.drawable.ic_moto_info, tile);
-    speakWarning(title + ". " + msg);
+    String spokenBody = hasDesc ? (detail.isEmpty() ? description : description + " · " + detail) : detail;
+    speakWarning(spokenBody.isEmpty() ? title : title + ". " + spokenBody);
     return true;
   }
 
@@ -4226,12 +4228,15 @@ public final class MotoBar extends LinearLayout
   {
     if (!isVoiceWanted() || MotoTtsPlayer.getState() != MotoTtsPlayer.State.READY_ON)
       return;
+    String formatted = MotoNavSpeech.format(MotoTtsPlayer.appContext(), text);
+    if (formatted.isEmpty())
+      return;
     boolean start;
     synchronized (SPEECH_QUEUE)
     {
       while (SPEECH_QUEUE.size() >= 3)
         SPEECH_QUEUE.pollFirst(); // Drop the oldest queued warning, keep the newest.
-      SPEECH_QUEUE.addLast(text);
+      SPEECH_QUEUE.addLast(formatted);
       start = !sSpeechScheduled;
       sSpeechScheduled = true;
     }
@@ -4265,7 +4270,7 @@ public final class MotoBar extends LinearLayout
     SPEECH_HANDLER.postDelayed(MotoBar::drainSpeechQueue, delayMs);
   }
 
-  private static void clearSpeechQueue()
+  static void clearSpeechQueue()
   {
     synchronized (SPEECH_QUEUE)
     {

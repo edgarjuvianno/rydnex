@@ -1,4 +1,4 @@
-# RYDNEX User Guide (`v3.3.1` & RYDNEX LINK `v2.1.1`)
+# RYDNEX User Guide (`v3.3.2` & RYDNEX LINK `v2.1.1`)
 
 [Baca panduan ini dalam Bahasa Indonesia](USER_GUIDE.id.md)
 
@@ -12,9 +12,9 @@
 
 | Build / App | Tested Device | When to Use |
 | :--- | :--- | :--- |
-| **`RYDNEX-v3.3.1-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
-| **`rooted-RYDNEX-v3.3.1-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
-| **`RYDNEX-CAR-v3.3.1-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
+| **`RYDNEX-v3.3.2-<abi>.apk`** | Samsung Galaxy S23 FE | Standard / **non-rooted** motorcycle head unit or spare phone |
+| **`rooted-RYDNEX-v3.3.2-<abi>.apk`** | Asus Zenfone Max Pro M1 (LineageOS) | **Rooted** (Magisk) motorcycle head unit with ignition automation |
+| **`RYDNEX-CAR-v3.3.2-<abi>.apk`** | Android Car Head Units &amp; Dashboard Phones | **Car** variant (`id.moto.nav.car`) with toll-road routing &amp; car maintenance |
 | **`RYDNEX-LINK-v2.1.1-<abi>.apk`** | Samsung Galaxy S23 FE | Your **main phone** (Android 8.0+, `minSdk 26`) |
 
 - Choose **`arm64-v8a`** for modern 64-bit phones/head units, or **`armeabi-v7a`** for older 32-bit hardware.
@@ -53,7 +53,7 @@ On first-time sideloads from a browser, file manager, or chat app, Android's reg
 
 ### Installing `RYDNEX CAR` on Android Car Head Units
 
-1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.3.1-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.3.1-armeabi-v7a.apk`**.
+1. **Choose `arm64-v8a` vs `armeabi-v7a`:** Modern octa-core head units (4–8 GB RAM, e.g., `TS10`, `TS18`, `FYT 7862/8581`, Teyes, Orca, Sansui, DHD) use **`RYDNEX-CAR-v3.3.2-arm64-v8a.apk`**. Entry-level 1–2 GB quad-core units (`8227L`, `T3L`, `TS7`) often run a 32-bit Android OS even on 64-bit chips—if `arm64-v8a` fails with *"App not installed"*, use **`RYDNEX-CAR-v3.3.2-armeabi-v7a.apk`**.
 2. **Install via USB Flash Drive or Wi-Fi:** Copy the `.apk` onto a FAT32 USB flash drive, plug it into the head unit's USB port, and install via the built-in **File Manager / APK Installer** (or download directly in the head unit's browser via phone hotspot).
 3. **Bind to the Head Unit `NAVI` Setting:** Open **Car Settings → Navigation → Navigation App** and choose **`RYDNEX CAR`** to bind your physical/on-screen **`NAVI`** button (and optional *"Auto-start Navi on boot"*), then download your offline map packs in **Settings → Maps** and a Piper voice in **Settings → Voice**.
 
@@ -100,9 +100,9 @@ RYDNEX uses a full-bleed landscape cockpit designed for gloved operation:
 
 ## 4. Non-Rooted `P` (Park) Button vs. Rooted Ignition Parking
 
-- **On Non-Rooted RYDNEX (`RYDNEX-v3.3.1-*.apk`):**
+- **On Non-Rooted RYDNEX (`RYDNEX-v3.3.2-*.apk`):**
   The manual **`P` (Park)** button in the right dock **only appears when connected to RYDNEX LINK** over Bluetooth. Tap `P` when you park to send your motorcycle's coordinates to your main phone for **Find my bike** (tap `P` again when you return to clear the pin).
-- **On Rooted RYDNEX (`rooted-RYDNEX-v3.3.1-*.apk`):**
+- **On Rooted RYDNEX (`rooted-RYDNEX-v3.3.2-*.apk`):**
   The `P` button is hidden; RYDNEX automatically records your parking spot and manages screen/airplane/power sleep via **Settings → Ride** when ignition/charger power is cut.
 - **Typing Search While Moving (`Settings → Ride / Drive → On the road`):**
   Use **Disable search while riding / driving** to switch between voice-only search while moving (default **ON** on Motorcycle) and allowing full keyboard search while moving (default **OFF** on `RYDNEX CAR`).
